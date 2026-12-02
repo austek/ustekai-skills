@@ -138,6 +138,31 @@ test('next page reaches the PRs that do not fit, with their run now button, then
   await ui.unmount()
 })
 
+test('the pane goes back to page 1 when the listed PRs change or a tab is picked', async ($, on) => {
+  const files = Object.fromEntries([1, 2, 3, 4].map(pr => filed('austek/dotfiles', pr, 'BLOCKED')))
+  seed(on, files)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, scroll: { offset: 0, bodyRows: 12 } } })
+  const label = async () => (await ui.find({ key: 'page' }))?.text
+
+  await ui.press({ key: 'page' })
+  await $.command.run({ command: 'babysit-pane' })
+  expect(await label()).toMatch(/next page 2\/2/)
+
+  await ui.press({ key: 'closed' })
+  await ui.press({ key: 'open' })
+  expect(await label()).toMatch(/next page 1\/2/)
+
+  await ui.press({ key: 'page' })
+  delete files['austek__dotfiles__4.json']
+  await $.command.run({ command: 'babysit-pane' })
+  const [name, body] = filed('austek/dotfiles', 7, 'BLOCKED')
+  files[name] = body
+  await $.command.run({ command: 'babysit-pane' })
+  expect(await label()).toMatch(/next page 1\/2/)
+  await ui.unmount()
+})
+
 test('the pane pages by repo and keeps closed PRs on their own tab', async ($, on) => {
   const files = Object.fromEntries([
     ...[1, 2, 3, 4].map(pr => filed('austek/dotfiles', pr, 'BLOCKED')),

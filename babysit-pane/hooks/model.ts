@@ -122,7 +122,7 @@ const CONTROL_ROWS = 2
 export const pageSizeOf = (bodyRows: number): number =>
   Math.max(1, Math.floor((whole(bodyRows) - CONTROL_ROWS) / ENTRY_ROWS))
 
-/** Cuts text to `width` cells, ending in an ellipsis, so one entry row never wraps into two. */
+/** Cuts text to `width` cells, ending in an ellipsis, so one entry row never wraps into two. Never splits a surrogate pair. */
 export const clip = (text: string, width: number): string =>
   width <= 1 || text.length <= width ? text : `${text.slice(0, width - 1).replace(/[\uD800-\uDBFF]$/, '')}…`
 
@@ -145,6 +145,10 @@ export const isClosed = (e: Entry): boolean => e.state === 'CLOSED'
 
 const inTab = (entries: readonly Entry[], tab: Tab): Entry[] =>
   entries.filter(e => isClosed(e) === (tab === 'closed'))
+
+/** Whether both lists hold the same PRs in the same order. */
+export const isSameList = (a: readonly Entry[], b: readonly Entry[]): boolean =>
+  a.length === b.length && a.every((e, i) => e.repo === b[i]?.repo && e.pr === b[i]?.pr)
 
 export type Shown = {
   items: Entry[]

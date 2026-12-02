@@ -7,6 +7,7 @@ import {
   clip,
   detailOf,
   isClosed,
+  isSameList,
   nextRepo,
   noteOf,
   pageSizeOf,
@@ -71,7 +72,10 @@ async function syncPane($: EngineInterface): Promise<void> {
 async function refresh($: EngineInterface): Promise<number> {
   const now = await $.clock.now()
   const shown = visible(await readEntries($), now)
+  const before = await read($, entries)
   await update($, entries, () => shown)
+  // A page kept across a changed list can hide the entry that now ranks first.
+  if (!isSameList(before, shown)) await update($, view, v => ({ ...v, page: 0 }))
   await syncPane($)
   return shown.length
 }
