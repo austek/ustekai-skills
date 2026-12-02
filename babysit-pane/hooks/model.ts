@@ -131,7 +131,8 @@ export function summaryOf(e: Entry, now: number, width: number): string {
   const threads = `${e.openThreads} thread${e.openThreads === 1 ? '' : 's'}`
   const counts = `${e.pass}✓ ${e.fail}✗ ${e.pending}… · ${threads}`
   const full = `${counts} · ${ageText(e.updatedAt, now)}`
-  return full.length <= width ? full : clip(counts, width)
+  if (full.length <= width) return full
+  return width > 1 ? clip(counts, width) : ''
 }
 
 /** The note row: the review window and the next step, joined; empty when neither exists. */

@@ -148,6 +148,8 @@ test('an entry reads as a summary row and a note row', () => {
   expect(summaryOf(e, NOW, 80)).toBe('7✓ 1✗ 0… · 1 thread · updated 29m ago')
   expect(summaryOf(e, NOW, 30)).toBe('7✓ 1✗ 0… · 1 thread')
   expect(summaryOf(e, NOW, 10)).toBe('7✓ 1✗ 0… …')
+  expect(summaryOf(e, NOW, 1)).toBe('')
+  expect(summaryOf(e, NOW, -3)).toBe('')
   expect(noteOf(e, NOW)).toBe('CodeRabbit window open · next: wait for the homelab install')
   expect(noteOf(entry({ next: undefined, nextReviewAt: undefined }), NOW)).toBe('')
 })
