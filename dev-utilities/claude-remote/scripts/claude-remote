@@ -170,9 +170,9 @@ esac
 if tmux has-session -t "$session" 2>/dev/null; then
   echo "reusing session $session"
 else
-  args=(env)
-  if [[ -n "$config_dir" ]]; then args+=("CLAUDE_CONFIG_DIR=$config_dir"); else args+=(-u CLAUDE_CONFIG_DIR); fi
-  # claude-env-load exports ~/.config/dotfiles/secrets.env; tmux panes never read the shell profile.
+  args=()
+  # claude-env-load exports ~/.config/dotfiles/secrets.env (tmux panes never read the shell profile). It runs
+  # before the account env so that --config-dir wins over a CLAUDE_CONFIG_DIR set in that file.
   env_load="$(find_helper claude-env-load)"
   if [[ -n "$env_load" ]]; then
     # claude-env-load turns this into the account's OTel env; an unrecognised config dir gets none.
@@ -181,9 +181,11 @@ else
     elif [[ "$config_base" == .claude-?* ]]; then otel_account="${config_base#.claude-}"
     else otel_account=
     fi
-    [[ -z "$otel_account" ]] || args+=("CLAUDE_OTEL_ACCOUNT=$otel_account")
+    [[ -z "$otel_account" ]] || args+=(env "CLAUDE_OTEL_ACCOUNT=$otel_account")
     args+=("$env_load")
   fi
+  args+=(env)
+  if [[ -n "$config_dir" ]]; then args+=("CLAUDE_CONFIG_DIR=$config_dir"); else args+=(-u CLAUDE_CONFIG_DIR); fi
   # With --account or --with, claude runs in an interactive zsh so the user's claude function applies the account's API key, OTel env and --with.
   claude_cmd=(claude)
   if [[ -n "$account" || -n "$with" ]]; then
