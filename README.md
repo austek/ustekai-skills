@@ -31,9 +31,10 @@ Then enable whichever plugins you want:
   deletes `CLOSED` files after `BABYSIT_PURGE_HOURS` hours (default 24).
 - `babysit-pane` — a pane and commands (`/babysit-pane` prints the state,
   `/babysit-panel` shows or hides the pane) for the PRs `/babysit-pr-oss`
-  watches. The pane shows two rows per PR, fits its height, cycles through repos
-  with one button and keeps merged PRs on their own tab. Each open PR on screen
-  has a "run now" button that submits `/babysit-pr-oss <repo>#<N> --cycles 1`. It
+  watches. The pane shows two rows per PR, pages to fit its height, cycles
+  through repos with one button and keeps closed and merged PRs on a "closed"
+  tab. Each open PR on screen has a "run now" button that submits
+  `/babysit-pr-oss <repo>#<N> --cycles 1`. It
   needs `pr-workflow-oss` 1.10.0 or later, which writes the state files, and
   shows only in the terminal; web and mobile get the printed text.
 - `architecture` — deep-module design, domain modeling, architecture

@@ -74,7 +74,7 @@ test('run now submits the babysit prompt for that PR, and a CLOSED PR has no but
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'wake-austek/dotfiles#97' })
   expect(ran).toEqual([{ command: 'babysit-pr-oss', args: 'austek/dotfiles#97 --cycles 1' }])
-  await ui.press({ key: 'merged' })
+  await ui.press({ key: 'closed' })
   expect(await ui.find({ type: 'Text', text: /dotfiles#98 CLOSED/ })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'wake-austek/dotfiles#98' })).toBeUndefined()
   await ui.unmount()
@@ -115,7 +115,55 @@ const filed = (repo: string, pr: number, state: string): [string, string] => [
   JSON.stringify({ ...JSON.parse(FILE), repo, pr, state }),
 ]
 
-test('the pane pages by repo and keeps merged PRs on their own tab', async ($, on) => {
+test('next page reaches the PRs that do not fit, with their run now button, then wraps', async ($, on) => {
+  seed(on, Object.fromEntries([1, 2, 3, 4].map(pr => filed('austek/dotfiles', pr, 'BLOCKED'))))
+  const ran: string[] = []
+  on('command.run', (_, e) => {
+    ran.push(e.args)
+    return { text: '' }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, scroll: { offset: 0, bodyRows: 12 } } })
+  expect((await ui.find({ key: 'page' }))?.text).toMatch(/next page 1\/2/)
+
+  await ui.press({ key: 'page' })
+  expect((await ui.find({ key: 'page' }))?.text).toMatch(/next page 2\/2/)
+  expect(await ui.find({ type: 'Text', text: /dotfiles#1 BLOCKED/ })).toBeUndefined()
+  await ui.press({ key: 'wake-austek/dotfiles#4' })
+  expect(ran).toEqual(['austek/dotfiles#4 --cycles 1'])
+
+  await ui.press({ key: 'page' })
+  expect(await ui.find({ type: 'Text', text: /dotfiles#1 BLOCKED/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the pane goes back to page 1 when the listed PRs change or a tab is picked', async ($, on) => {
+  const files = Object.fromEntries([1, 2, 3, 4].map(pr => filed('austek/dotfiles', pr, 'BLOCKED')))
+  seed(on, files)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, scroll: { offset: 0, bodyRows: 12 } } })
+  const label = async () => (await ui.find({ key: 'page' }))?.text
+
+  await ui.press({ key: 'page' })
+  await $.command.run({ command: 'babysit-pane' })
+  expect(await label()).toMatch(/next page 2\/2/)
+
+  await ui.press({ key: 'closed' })
+  await ui.press({ key: 'open' })
+  expect(await label()).toMatch(/next page 1\/2/)
+
+  await ui.press({ key: 'page' })
+  delete files['austek__dotfiles__4.json']
+  await $.command.run({ command: 'babysit-pane' })
+  const [name, body] = filed('austek/dotfiles', 7, 'BLOCKED')
+  files[name] = body
+  await $.command.run({ command: 'babysit-pane' })
+  expect(await label()).toMatch(/next page 1\/2/)
+  await ui.unmount()
+})
+
+test('the pane pages by repo and keeps closed PRs on their own tab', async ($, on) => {
   const files = Object.fromEntries([
     ...[1, 2, 3, 4].map(pr => filed('austek/dotfiles', pr, 'BLOCKED')),
     filed('austek/ebbwise', 5, 'BLOCKED'),
@@ -127,17 +175,19 @@ test('the pane pages by repo and keeps merged PRs on their own tab', async ($, o
   const tall = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, scroll: { offset: 0, bodyRows: 30 } } })
   expect(await tall.find({ type: 'Text', text: /dotfiles#4 BLOCKED/ })).toBeDefined()
   expect(await tall.find({ type: 'Text', text: /ebbwise#5 BLOCKED/ })).toBeDefined()
-  expect(await tall.find({ type: 'Text', text: /more/ })).toBeUndefined()
+  expect(await tall.find({ key: 'page' })).toBeUndefined()
   await tall.unmount()
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, scroll: { offset: 0, bodyRows: 12 } } })
   expect(await ui.find({ type: 'Text', text: /dotfiles#3 BLOCKED/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /dotfiles#4 BLOCKED/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /dotfiles#6/ })).toBeUndefined()
-  expect((await ui.find({ type: 'Text', text: /more/ }))?.text).toBe('  … 2 more')
+  expect((await ui.find({ key: 'page' }))?.text).toMatch(/next page 1\/2/)
   expect((await ui.find({ key: 'repo' }))?.text).toMatch(/all 1\/3/)
 
+  await ui.press({ key: 'page' })
   await ui.press({ key: 'repo' })
+  expect((await ui.find({ key: 'page' }))?.text).toMatch(/next page 1\/2/)
   expect((await ui.find({ key: 'repo' }))?.text).toMatch(/dotfiles 2\/3/)
   expect(await ui.find({ type: 'Text', text: /ebbwise#5 BLOCKED/ })).toBeUndefined()
 
@@ -149,7 +199,8 @@ test('the pane pages by repo and keeps merged PRs on their own tab', async ($, o
   await ui.press({ key: 'repo' })
   expect((await ui.find({ key: 'repo' }))?.text).toMatch(/all 1\/3/)
 
-  await ui.press({ key: 'merged' })
+  await ui.press({ key: 'closed' })
+  expect((await ui.find({ key: 'closed' }))?.text).toMatch(/closed 1/)
   expect(await ui.find({ type: 'Text', text: /dotfiles#6 CLOSED/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /ebbwise#5/ })).toBeUndefined()
   await ui.unmount()

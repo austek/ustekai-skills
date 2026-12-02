@@ -126,7 +126,7 @@ test('the status entry names the first entry and counts the rest', () => {
   expect(statusOf([entry(), entry({ pr: 98 }), entry({ pr: 99 })])).toBe('babysit dotfiles#97 WAITING 1/3 +2')
 })
 
-const OPEN = { tab: 'open', repo: '' } as const
+const OPEN = { tab: 'open', repo: '', page: 0 } as const
 const paged = (entries: readonly Entry[], view: Parameters<typeof select>[1]) => select(entries, view, 3)
 
 test('the page size follows the pane height and never drops below one', () => {
@@ -142,6 +142,11 @@ test('long text is cut to the width with an ellipsis and short text is left alon
   expect(clip('abcdef', 0)).toBe('abcdef')
 })
 
+test('a cut never leaves half of an emoji behind', () => {
+  expect(clip('ab😀cd', 4)).toBe('ab…')
+  expect(clip('ab😀cd', 5)).toBe('ab😀…')
+})
+
 test('an entry reads as a summary row and a note row', () => {
   const e = entry({ pass: 7, fail: 1, pending: 0, openThreads: 1, updatedAt: NOW - 29 * MIN, nextReviewAt: NOW - MIN })
 
@@ -155,13 +160,21 @@ test('an entry reads as a summary row and a note row', () => {
 })
 const many = [1, 2, 3, 4, 5].map(pr => entry({ pr }))
 
-test('a tab holds only its own entries and what does not fit is counted', () => {
+test('a tab holds only its own entries and splits them into pages', () => {
   const all = [...many, entry({ pr: 90, state: 'CLOSED' })]
 
+  expect(paged(all, OPEN)).toMatchObject({ page: 0, pages: 2 })
   expect(paged(all, OPEN).items.map(e => e.pr)).toEqual([1, 2, 3])
-  expect(paged(all, OPEN).more).toBe(2)
-  expect(paged(all, { ...OPEN, tab: 'merged' }).items.map(e => e.pr)).toEqual([90])
-  expect(paged(all, { ...OPEN, tab: 'merged' }).more).toBe(0)
+  expect(paged(all, { ...OPEN, page: 1 }).items.map(e => e.pr)).toEqual([4, 5])
+  expect(paged(all, { ...OPEN, tab: 'closed' }).items.map(e => e.pr)).toEqual([90])
+  expect(paged(all, { ...OPEN, tab: 'closed' }).pages).toBe(1)
+})
+
+test('a page past the end shows the last page', () => {
+  const result = paged(many, { ...OPEN, page: 7 })
+
+  expect(result.page).toBe(1)
+  expect(result.items.map(e => e.pr)).toEqual([4, 5])
 })
 
 test('a repo narrows the view and the repo list keeps every repo of the tab', () => {
@@ -175,11 +188,11 @@ test('a repo narrows the view and the repo list keeps every repo of the tab', ()
 })
 
 test('a repo that vanished falls back to all repos instead of showing nothing', () => {
-  const result = paged(many, { tab: 'open', repo: 'austek/gone' })
+  const result = paged(many, { ...OPEN, repo: 'austek/gone' })
 
   expect(result.repo).toBe('')
   expect(result.items.map(e => e.pr)).toEqual([1, 2, 3])
-  expect(paged([], OPEN)).toMatchObject({ items: [], more: 0, repos: [], at: 0 })
+  expect(paged([], OPEN)).toMatchObject({ items: [], page: 0, pages: 1, repos: [], at: 0 })
 })
 
 test('the repo button cycles all, each repo, then back to all', () => {

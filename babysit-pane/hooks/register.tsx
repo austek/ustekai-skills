@@ -6,7 +6,8 @@ import {
   canWake,
   clip,
   detailOf,
-  isMerged,
+  isClosed,
+  isSameList,
   nextRepo,
   noteOf,
   pageSizeOf,
@@ -32,7 +33,7 @@ const RUN_NOW_CELLS = RUN_NOW.length + 4
 // Change the tag when an Entry's fields change: it declines what an earlier version stored.
 const entries = atom({ plugin: 'babysit-pane', key: 'entries' } as const, [], { shape: 'entries-1' })
 const isPaneShown = atom({ plugin: 'babysit-pane', key: 'isPaneShown' } as const, false)
-const view = atom({ plugin: 'babysit-pane', key: 'view' } as const, { tab: 'open', repo: '' }, { shape: 'view-2' })
+const view = atom({ plugin: 'babysit-pane', key: 'view' } as const, { tab: 'open', repo: '', page: 0 }, { shape: 'view-3' })
 
 const COLOR: Readonly<Record<BabysitState, string>> = {
   BLOCKED: 'error',
@@ -71,7 +72,10 @@ async function syncPane($: EngineInterface): Promise<void> {
 async function refresh($: EngineInterface): Promise<number> {
   const now = await $.clock.now()
   const shown = visible(await readEntries($), now)
+  const before = await read($, entries)
   await update($, entries, () => shown)
+  // A page kept across a changed list can hide the entry that now ranks first.
+  if (!isSameList(before, shown)) await update($, view, v => ({ ...v, page: 0 }))
   await syncPane($)
   return shown.length
 }
@@ -138,12 +142,12 @@ export const register: Register = on => {
     const now = await $.clock.now()
     const current = await read($, view)
     const columns = Math.max(20, Math.floor(e.props.bodyColumns))
-    const { items, more, repos, repo, at } = select(all, current, pageSizeOf(e.props.scroll.bodyRows))
+    const { items, page, pages, repos, repo, at } = select(all, current, pageSizeOf(e.props.scroll.bodyRows))
     const go = (next: Partial<View>) => void update($, view, v => ({ ...v, ...next }))
-    const openCount = all.filter(x => !isMerged(x)).length
+    const openCount = all.filter(x => !isClosed(x)).length
     const tabs: readonly [Tab, string][] = [
       ['open', `open ${openCount}`],
-      ['merged', `merged ${all.length - openCount}`],
+      ['closed', `closed ${all.length - openCount}`],
     ]
     const repoLabel = `${repo === '' ? 'all' : repoName(repo)} ${at + 1}/${repos.length + 1}`
 
@@ -152,15 +156,17 @@ export const register: Register = on => {
         <Box justifyContent="space-between">
           <Box columnGap={1}>
             {tabs.map(([tab, label]) => (
-              <Button key={tab} label={chip(label, tab === current.tab)} onPress={() => go({ tab, repo: '' })} />
+              <Button key={tab} label={chip(label, tab === current.tab)} onPress={() => go({ tab, repo: '', page: 0 })} />
             ))}
           </Box>
           <Box columnGap={1}>
-            {repos.length > 1 && <Button key="repo" label={repoLabel} onPress={() => go({ repo: nextRepo(repos, repo) })} />}
+            {repos.length > 1 && (
+              <Button key="repo" label={repoLabel} onPress={() => go({ repo: nextRepo(repos, repo), page: 0 })} />
+            )}
             <Button key="hide" label="hide" onPress={() => void setPane($, false)} />
           </Box>
         </Box>
-        {items.length === 0 && <Text dimColor>{current.tab === 'open' ? 'No PR is being watched.' : 'No merged PR yet.'}</Text>}
+        {items.length === 0 && <Text dimColor>{current.tab === 'open' ? 'No PR is being watched.' : 'No closed PR yet.'}</Text>}
         {items.map(entry => (
           <Box key={`${entry.repo}#${entry.pr}`} flexDirection="column" marginBottom={1}>
             <Box justifyContent="space-between">
@@ -179,7 +185,11 @@ export const register: Register = on => {
             </Box>
           </Box>
         ))}
-        {more > 0 && <Text dimColor>{`  … ${more} more`}</Text>}
+        {pages > 1 && (
+          <Box>
+            <Button key="page" label={`next page ${page + 1}/${pages}`} onPress={() => go({ page: (page + 1) % pages })} />
+          </Box>
+        )}
       </Box>
     )
   })
