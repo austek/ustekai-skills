@@ -78,29 +78,38 @@ def test_without_a_pane_loop_claude_runs_bare(tmp_path):
     assert command == ["env", "-u", "CLAUDE_CONFIG_DIR", "claude", "--remote-control", "my repo"]
 
 
-def test_claude_runs_under_the_env_loader_outside_the_pane_loop(tmp_path):
+def test_claude_runs_under_the_env_loader_which_wraps_the_account_env(tmp_path):
     command, _, fake_bin = _start(tmp_path, loop_on_path=True, env_load_on_path=True)
-    assert command == ["env", "-u", "CLAUDE_CONFIG_DIR", "CLAUDE_OTEL_ACCOUNT=main", str(fake_bin / "claude-env-load"),
+    assert command == ["env", "CLAUDE_OTEL_ACCOUNT=main", str(fake_bin / "claude-env-load"),
+                       "env", "-u", "CLAUDE_CONFIG_DIR",
                        str(fake_bin / "claude-pane-loop"), "claude", "--remote-control", "my repo"]
 
 
 def test_the_env_loader_is_found_in_the_dotfiles_bin(tmp_path):
     command, home, _ = _start(tmp_path, env_load_in_home=True)
-    assert command[:5] == ["env", "-u", "CLAUDE_CONFIG_DIR", "CLAUDE_OTEL_ACCOUNT=main",
-                           str(home / ".dotfiles" / "bin" / "claude-env-load")]
+    assert command[:4] == ["env", "CLAUDE_OTEL_ACCOUNT=main",
+                           str(home / ".dotfiles" / "bin" / "claude-env-load"), "env"]
 
 
 def test_server_runs_under_the_env_loader(tmp_path):
     command, _, fake_bin = _start(tmp_path, loop_on_path=True, env_load_on_path=True, extra=("--server",))
-    assert command == ["env", "-u", "CLAUDE_CONFIG_DIR", "CLAUDE_OTEL_ACCOUNT=main", str(fake_bin / "claude-env-load"),
-                       "claude", "remote-control", "--name", "my repo"]
+    assert command == ["env", "CLAUDE_OTEL_ACCOUNT=main", str(fake_bin / "claude-env-load"),
+                       "env", "-u", "CLAUDE_CONFIG_DIR", "claude", "remote-control", "--name", "my repo"]
 
 
 def test_a_dot_claude_config_dir_names_the_otel_account(tmp_path):
     config_dir = tmp_path / ".claude-burst"
     config_dir.mkdir()
-    command, _, _ = _start(tmp_path, env_load_on_path=True, extra=("--config-dir", str(config_dir)))
-    assert command[:3] == ["env", f"CLAUDE_CONFIG_DIR={config_dir}", "CLAUDE_OTEL_ACCOUNT=burst"]
+    command, _, fake_bin = _start(tmp_path, env_load_on_path=True, extra=("--config-dir", str(config_dir)))
+    assert command[:5] == ["env", "CLAUDE_OTEL_ACCOUNT=burst", str(fake_bin / "claude-env-load"),
+                           "env", f"CLAUDE_CONFIG_DIR={config_dir}"]
+
+
+def test_a_config_dir_from_secrets_cannot_override_the_chosen_account(tmp_path):
+    config_dir = tmp_path / "acct"
+    config_dir.mkdir()
+    command, _, fake_bin = _start(tmp_path, env_load_on_path=True, extra=("--config-dir", str(config_dir)))
+    assert command[:3] == [str(fake_bin / "claude-env-load"), "env", f"CLAUDE_CONFIG_DIR={config_dir}"]
 
 
 def test_an_unrecognised_config_dir_sets_no_otel_account(tmp_path):
@@ -261,7 +270,25 @@ def test_burst_is_the_burst_account(tmp_path):
 
 def test_with_is_passed_to_the_shell_function(tmp_path):
     command, _, _ = _start(tmp_path, extra=("--with", "idea,sonarqube"))
-    assert command == ["env", "-u", "CLAUDE_CONFIG_DIR", *ZSH, "--with", "idea,sonarqube", "--remote-control", "my repo"]
+    assert command[3:5] == ["zsh", "-ic"]
+    assert command[-4:] == ["--with", "idea,sonarqube", "--remote-control", "my repo"]
+
+
+@pytest.mark.skipif(shutil.which("zsh") is None, reason="zsh not installed")
+@pytest.mark.parametrize("chosen", [True, False])
+def test_with_keeps_the_chosen_account_when_zshrc_sets_another(tmp_path, chosen):
+    config_dir = tmp_path / "acct"
+    config_dir.mkdir()
+    extra = ("--with", "idea", *(("--config-dir", str(config_dir)) if chosen else ()))
+    command, _, _ = _start(tmp_path, extra=extra)
+    (tmp_path / ".zshrc").write_text(
+        "export CLAUDE_CONFIG_DIR=/from/secrets\n"
+        'claude() { print -r -- "${CLAUDE_CONFIG_DIR-unset}|$*" }\n'
+    )
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "ZDOTDIR": str(tmp_path)}
+    result = subprocess.run(command[command.index("zsh"):], env=env, capture_output=True, text=True, check=True)
+    expected = str(config_dir) if chosen else "unset"
+    assert result.stdout.strip() == f"{expected}|--with idea --remote-control my repo"
 
 
 def test_account_and_with_apply_to_the_server(tmp_path):
