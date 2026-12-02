@@ -115,7 +115,7 @@ export function detailOf(e: Entry, now: number): string[] {
 
 /** Rows one entry takes in the pane: the title row, the note row and a blank row. */
 export const ENTRY_ROWS = 3
-/** Rows the pane spends on the header and the `… N more` row. */
+/** Rows the pane spends on the header and the `next page` row. */
 const CONTROL_ROWS = 2
 
 /** How many entries fit a pane body of `bodyRows` rows; one at least, so a squeezed pane still shows something. */
@@ -124,7 +124,7 @@ export const pageSizeOf = (bodyRows: number): number =>
 
 /** Cuts text to `width` cells, ending in an ellipsis, so one entry row never wraps into two. */
 export const clip = (text: string, width: number): string =>
-  width <= 1 || text.length <= width ? text : `${text.slice(0, width - 1)}…`
+  width <= 1 || text.length <= width ? text : `${text.slice(0, width - 1).replace(/[\uD800-\uDBFF]$/, '')}…`
 
 /** The right-hand side of the title row: check counts, threads and the age of the file; the age goes first when `width` is short. */
 export function summaryOf(e: Entry, now: number, width: number): string {
@@ -141,15 +141,17 @@ export function noteOf(e: Entry, now: number): string {
   return parts.filter(p => p !== undefined).join(' · ')
 }
 
-export const isMerged = (e: Entry): boolean => e.state === 'CLOSED'
+export const isClosed = (e: Entry): boolean => e.state === 'CLOSED'
 
 const inTab = (entries: readonly Entry[], tab: Tab): Entry[] =>
-  entries.filter(e => isMerged(e) === (tab === 'merged'))
+  entries.filter(e => isClosed(e) === (tab === 'closed'))
 
 export type Shown = {
   items: Entry[]
-  /** Entries of the view that do not fit `size`. */
-  more: number
+  /** Zero-based page `items` come from. */
+  page: number
+  /** Pages the view splits into; one at least. */
+  pages: number
   /** The repos of the tab, in order; the pane cycles `all` then each of these. */
   repos: string[]
   /** The repo the view shows, `''` for all. */
@@ -158,14 +160,18 @@ export type Shown = {
   at: number
 }
 
-/** What the pane draws: one tab, narrowed to one repo. A repo that no longer exists falls back to all repos. */
+/** What the pane draws: one page of one tab, narrowed to one repo. A vanished repo falls back to all repos, a page past the end to the last. */
 export function select(entries: readonly Entry[], view: View, size: number): Shown {
   const tab = inTab(entries, view.tab)
   const repos = [...new Set(tab.map(e => e.repo))]
   const repo = repos.includes(view.repo) ? view.repo : ''
   const shown = repo === '' ? tab : tab.filter(e => e.repo === repo)
 
-  return { items: shown.slice(0, size), more: Math.max(0, shown.length - size), repos, repo, at: repo === '' ? 0 : repos.indexOf(repo) + 1 }
+  const pages = Math.max(1, Math.ceil(shown.length / size))
+  const page = Math.min(whole(view.page), pages - 1)
+  const items = shown.slice(page * size, (page + 1) * size)
+
+  return { items, page, pages, repos, repo, at: repo === '' ? 0 : repos.indexOf(repo) + 1 }
 }
 
 /** The repo after `repo` in the cycle `all`, each repo, back to `all`; `''` is all. */

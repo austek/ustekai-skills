@@ -16,10 +16,10 @@ export type Entry = {
   updatedAt: number
 }
 
-export type Tab = 'open' | 'merged'
+export type Tab = 'open' | 'closed'
 
-/** What the pane shows: one tab and one repo (`''` for all). */
-export type View = { tab: Tab; repo: string }
+/** What the pane shows: one tab, one repo (`''` for all) and a zero-based page. */
+export type View = { tab: Tab; repo: string; page: number }
 
 declare module 'claude-code' {
   interface PluginState {
