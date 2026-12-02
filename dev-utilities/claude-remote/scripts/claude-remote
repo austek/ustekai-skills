@@ -172,7 +172,7 @@ if tmux has-session -t "$session" 2>/dev/null; then
 else
   args=()
   # claude-env-load exports ~/.config/dotfiles/secrets.env (tmux panes never read the shell profile). It runs
-  # before the account env so that --config-dir wins over a CLAUDE_CONFIG_DIR set in that file.
+  # before the CLAUDE_CONFIG_DIR assignment so that --config-dir wins over a value set in that file.
   env_load="$(find_helper claude-env-load)"
   if [[ -n "$env_load" ]]; then
     # claude-env-load turns this into the account's OTel env; an unrecognised config dir gets none.
@@ -190,6 +190,14 @@ else
   claude_cmd=(claude)
   if [[ -n "$account" || -n "$with" ]]; then
     claude_cmd=(zsh -ic 'claude "$@"' claude)
+    # The rc files re-export secrets.env, and without --account the function keeps whatever CLAUDE_CONFIG_DIR it inherits.
+    if [[ -z "$account" ]]; then
+      pin_config="$(cat <<'ZSH'
+if [[ -n $1 ]]; then export CLAUDE_CONFIG_DIR=$1; else unset CLAUDE_CONFIG_DIR; fi; shift; claude "$@"
+ZSH
+)"
+      claude_cmd=(zsh -ic "$pin_config" claude "$config_dir")
+    fi
     [[ -z "$account" ]] || claude_cmd+=(--account "$account")
     [[ -z "$with" ]] || claude_cmd+=(--with "$with")
   fi
