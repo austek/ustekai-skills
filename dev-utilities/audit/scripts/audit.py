@@ -271,7 +271,12 @@ def _ratios_after(st: dict, a) -> list[float]:
 
 
 def _read_findings(path: str) -> list[dict] | None:
-    return [findings.validate(f) for f in json.loads(Path(path).read_text())] if path else None
+    if not path:
+        return None
+    data = json.loads(Path(path).read_text())
+    if not isinstance(data, list):
+        raise ValueError(f"findings must be a JSON array: {path}")
+    return [findings.validate(f) for f in data]
 
 
 def cmd_record(a) -> int:
@@ -419,11 +424,15 @@ def cmd_reset(a) -> int:
 def cmd_schedule(a) -> int:
     root = _root(a)
     found = shutil.which("claude")
-    # abspath, not realpath: npm's symlink directory is the one that holds `node`.
+    # abspath, not realpath: resolving npm's symlink would leave its bin directory.
     claude = os.path.abspath(found) if found else None
+    node = shutil.which("node")
     if a.install and not claude:
         raise cron.CronError("claude not found on PATH; the scheduled run could not start it")
-    entry = cron.build_entry(a.cron, str(root), a.budget, a.act, claude=claude or "claude")
+    entry = cron.build_entry(
+        a.cron, str(root), a.budget, a.act,
+        claude=claude or "claude", node=os.path.abspath(node) if node else None,
+    )
     if not a.install:
         print(entry)
         return 0

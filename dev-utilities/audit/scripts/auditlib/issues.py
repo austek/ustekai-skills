@@ -111,30 +111,48 @@ def _action(unit: str, items: list[dict], own: list[dict], filed: list[dict], re
     return {**render(unit, fresh), "action": verdict, "existing": own}
 
 
-def _settle(groups: dict[str, list[dict]], owns: dict[str, list[dict]], filed: list[dict]) -> list[dict]:
+def _settle(
+    groups: dict[str, list[dict]], owns: dict[str, list[dict]], filed: list[dict], unchanged: set[int]
+) -> list[dict]:
     # An update replaces an issue's body, so a finding it listed for another unit is covered only by that
     # unit's own action. Each pass can only add updates, so the loop ends within one pass per unit.
     rewritten: set[int] = set()
     while True:
         actions = [_action(u, items, owns[u], filed, rewritten) for u, items in groups.items()]
-        updated = {_target(a["existing"]) for a in actions if a["action"] == "update"}
+        updated = _updated(actions) - unchanged
         if updated <= rewritten:
             return actions
         rewritten |= updated
 
 
-def plan_actions(groups: dict[str, list[dict]], tracker, max_issues: int) -> list[dict]:
-    actions: list[dict] = []
+def _updated(actions: list[dict]) -> set[int]:
+    return {_target(a["existing"]) for a in actions if a["action"] == "update"}
+
+
+def _capped(actions: list[dict], max_issues: int) -> list[dict]:
+    kept: list[dict] = []
     remaining = max_issues
+    for action in actions:
+        if action["action"] == "skip":
+            kept.append(action)
+        elif remaining > 0:
+            kept.append(action)
+            remaining -= 1
+    return kept
+
+
+def plan_actions(groups: dict[str, list[dict]], tracker, max_issues: int) -> list[dict]:
     filed = tracker.filed() if groups else []
     owns = {unit: tracker.search(unit_label(unit)) for unit in groups}
-    for action in _settle(groups, owns, filed):
-        if action["action"] == "skip":
-            actions.append(action)
-        elif remaining > 0:
-            actions.append(action)
-            remaining -= 1
-    return actions
+    # An update that the cap drops leaves its issue's findings covered; `unchanged` keeps them so on the next pass.
+    unchanged: set[int] = set()
+    while True:
+        actions = _settle(groups, owns, filed, unchanged)
+        kept = _capped(actions, max_issues)
+        dropped = _updated(actions) - _updated(kept) - unchanged
+        if not dropped:
+            return kept
+        unchanged |= dropped
 
 
 def apply_actions(actions: list[dict], tracker) -> None:

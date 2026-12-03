@@ -132,10 +132,12 @@ _TRIPLE_DOUBLE = re.compile(r'"""[\s\S]*?"""+')
 _TRIPLE_DOUBLE_ESCAPED = re.compile(r'"""(?:\\[\s\S]|[^\\])*?"""+')
 _TRIPLE_EITHER_ESCAPED = re.compile(r'"""(?:\\[\s\S]|[^\\])*?"""+|' + r"'''(?:\\[\s\S]|[^\\])*?'''")
 _TRIPLE_EITHER = re.compile(r'"""[\s\S]*?"""+|' + r"'''[\s\S]*?'''")
+# A tab-indented line ends the body only under `<<-`; under `<<` it is body text.
 _HEREDOC = re.compile(
-    r"""(?<!<)<<(?!<)-?[ \t]*\\?(['"]?)([A-Za-z_]\w*)\1(?=[\s;&|<>()])"""
-    r"""([^\n]*\n)((?:[^\n]*\n)*?\t*\2(?=\r?\n|$))"""
+    r"""(?<!<)<<(?!<)(-)?[ \t]*\\?(['"]?)([A-Za-z_]\w*)\2(?=[\s;&|<>()])"""
+    r"""([^\n]*\n)((?:[^\n]*\n)*?(?(1)\t*)\3(?=\r?\n|$))"""
 )
+_LUA_LONG_STRING = re.compile(r"\[(=*)\[[\s\S]*?\]\1\]")
 _EXPANSION_TOKENS = re.compile(r"\\.|'[^']*'|\$\{|\}")
 
 IGNORED_DIRS = {
@@ -220,8 +222,8 @@ def _heredoc(source: str, i: int, cfg: dict) -> tuple[int, str] | None:
     if not found:
         return None
     # The rest of the header line is ordinary shell, so a comment there is removed; the body is kept.
-    header = source[i : found.start(3)] + _scan(found.group(3), cfg)
-    return len(found.group(0)), header + found.group(4)
+    header = source[i : found.start(4)] + _scan(found.group(4), cfg)
+    return len(found.group(0)), header + found.group(5)
 
 
 def _verbatim(source: str, i: int, cfg: dict) -> tuple[int, str] | None:
@@ -236,6 +238,9 @@ def literal_span(source: str, i: int, out: list[str], cfg: dict) -> tuple[int, s
     """Return how many source characters the literal at ``i`` spans and the text to emit for it."""
     if cfg.get("verbatim"):
         return _verbatim(source, i, cfg)
+    if cfg.get("long_bracket"):
+        found = _LUA_LONG_STRING.match(source, i)
+        return (len(found.group(0)), found.group(0)) if found else None
     if not cfg.get("regex_literal"):
         return None
     found = _REGEX_LITERAL.match(source, i)
@@ -278,6 +283,8 @@ def _scan(source: str, cfg: dict) -> str:
     raw_rust_hashes = 0
     active_block_open = ""
     active_block_close = ""
+    shell = cfg.get("backslash_escapes")
+    single_escapes = True
 
     while i < n:
         c = source[i]
@@ -285,6 +292,11 @@ def _scan(source: str, cfg: dict) -> str:
         c_next2 = source[i + 2] if i + 2 < n else ""
 
         if state == STATE_CODE:
+            if shell and c == "\\" and c_next:
+                out.append(c + c_next)
+                i += 2
+                continue
+
             if raw_mode == "rust" and c == "r" and (c_next == '"' or c_next == "#"):
                 hashes = 0
                 idx = i + 1
@@ -351,6 +363,8 @@ def _scan(source: str, cfg: dict) -> str:
                     i += 1
                     continue
                 state = STATE_STR_SINGLE
+                # In shell only `$'...'` lets a backslash escape the closing quote.
+                single_escapes = not shell or source[i - 1 : i] == "$"
                 out.append(c)
                 i += 1
                 continue
@@ -395,7 +409,7 @@ def _scan(source: str, cfg: dict) -> str:
 
         elif state == STATE_STR_SINGLE:
             out.append(c)
-            if c == "\\" and i + 1 < n:
+            if c == "\\" and single_escapes and i + 1 < n:
                 out.append(c_next)
                 i += 2
                 continue

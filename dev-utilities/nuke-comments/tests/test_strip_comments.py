@@ -162,3 +162,23 @@ def test_dart_raw_triple_quoted_string_ignores_backslashes():
 
 def test_kotlin_triple_quoted_string_ignores_backslashes():
     assert strip("a.kt", 'val s = """a \\""" // c\n') == 'val s = """a \\""" \n'
+
+
+@pytest.mark.parametrize("code", [
+    "echo 'don'\\''t # x'\n",
+    "echo \\\" '# x'\n",
+    "echo 'a\\' ; echo ' # x'\n",
+    "echo $'a\\' # x'\n",
+    "cat <<EOF\n\tEOF\n# body\nEOF\n",
+])
+def test_shell_quoting_does_not_turn_text_into_a_comment(code):
+    assert strip("a.sh", code) == code
+
+
+@pytest.mark.parametrize("code", [
+    "local q = [[ select 1 -- text ]]\n",
+    "local s = [[ --[[ x ]]\nkeep()\n",
+    "local s = [==[ ]] -- text ]==]\n",
+])
+def test_lua_long_strings_are_kept(code):
+    assert strip("a.lua", code) == code

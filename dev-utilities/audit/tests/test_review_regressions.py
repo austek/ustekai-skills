@@ -116,6 +116,23 @@ def test_finding_listed_by_an_issue_that_stays_unchanged_is_not_filed_again():
     assert [a["action"] for a in acts] == ["skip", "skip"]
 
 
+def test_update_cut_by_the_issue_cap_does_not_duplicate_its_findings():
+    tracker = issues.GitHub(Tracker([filed(1, "OPEN", "A", "f")]))
+    groups = {"B": [f("b.py", "f")], "A": [f("a.py", "g")]}
+    acts = issues.plan_actions(groups, tracker, 1)
+    assert [a["action"] for a in acts] == ["skip", "update"]
+
+
+def test_schedule_adds_the_directory_of_node_to_the_cron_path(repo, tmp_path_factory):
+    root, _ = repo
+    tools = tmp_path_factory.mktemp("tools")
+    fake_bin(tools / "npm", "claude", "true\n")
+    fake_bin(tools / "nvm", "node", "true\n")
+    env = {**os.environ, "PATH": f"{tools / 'npm'}:{tools / 'nvm'}:/usr/bin:/bin"}
+    r = run_env(root, env, "schedule", "--cron", "0 3 * * *")
+    assert f"PATH={tools / 'nvm'}:{tools / 'npm'}:" in r.stdout
+
+
 def test_finding_closed_under_another_unit_is_a_regression():
     acts = plan_for([filed(1, "CLOSED", "src/foo", "a")], {".": [f("src/foo/x.py", "a")]})
     assert [a["action"] for a in acts] == ["regression"]
@@ -205,6 +222,8 @@ def test_resumed_replan_keeps_findings_until_new_results_arrive(repo, tmp_path_f
     (("record", "--unit", "cold"), "not json"),
     (("record", "--unit", "cold"), json.dumps([{"rule": "r"}])),
     (("record-lane", "--lane", "security"), "not json"),
+    (("record", "--unit", "cold"), "{}"),
+    (("record-lane", "--lane", "security"), '""'),
 ])
 def test_invalid_replacement_findings_keep_the_retained_ones(repo, tmp_path_factory, command, replacement):
     root, git = repo
