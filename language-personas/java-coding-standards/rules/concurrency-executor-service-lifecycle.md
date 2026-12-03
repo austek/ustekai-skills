@@ -8,7 +8,7 @@ tags: [concurrency, executor-service, resource-management, lifecycle]
 # Always Shut Down an ExecutorService [HIGH]
 
 ## Description
-An `ExecutorService` owns non-daemon threads that keep running, and keep the JVM alive, until explicitly told to stop. Creating one without ever calling `shutdown()` leaks those threads for the process's lifetime — in a long-running service this exhausts thread pools over time, and in a short-lived tool it prevents the JVM from exiting. `shutdown()` alone only stops accepting new tasks; pair it with `awaitTermination(timeout, unit)` to block until in-flight tasks finish, and fall back to `shutdownNow()` if the timeout expires so stuck tasks don't hang the shutdown indefinitely. Since Java 19, `ExecutorService` extends `AutoCloseable`, and its default `close()` does exactly this sequence — prefer try-with-resources over hand-writing it.
+An `ExecutorService` owns non-daemon threads that keep running, and keep the JVM alive, until explicitly told to stop. Creating one without ever calling `shutdown()` leaks those threads for the process's lifetime — in a long-running service this exhausts thread pools over time, and in a short-lived tool it prevents the JVM from exiting. `shutdown()` alone only stops accepting new tasks; pair it with `awaitTermination(timeout, unit)` to block until in-flight tasks finish, and fall back to `shutdownNow()` if the timeout expires so stuck tasks don't hang the shutdown indefinitely. Since Java 19, `ExecutorService` extends `AutoCloseable`. Its default `close()` calls `shutdown()` and then waits with no time limit, calling `shutdownNow()` only if the waiting thread is interrupted. Prefer try-with-resources when every task is known to finish; keep the timed sequence when shutdown must be bounded.
 
 ## Bad Example
 ```java
@@ -34,7 +34,7 @@ public class ReportGenerator {
                 .map(source -> executor.submit(() -> build(source)))
                 .toList();
             return futures.stream().map(this::join).toList();
-        } // close() shuts down and awaits termination, forcing a stop if interrupted
+        } // close() shuts down and waits without a time limit, requesting cancellation only if interrupted
     }
 }
 ```

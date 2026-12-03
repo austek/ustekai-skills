@@ -31,7 +31,7 @@ const RUN_NOW = 'run now'
 // A terminal draws a Button's label inside `[ ]`.
 const RUN_NOW_CELLS = RUN_NOW.length + 4
 // Change the tag when an Entry's fields change: it declines what an earlier version stored.
-const entries = atom({ plugin: 'babysit-pane', key: 'entries' } as const, [], { shape: 'entries-1' })
+const entries = atom({ plugin: 'babysit-pane', key: 'entries' } as const, [], { shape: 'entries-2' })
 const isPaneShown = atom({ plugin: 'babysit-pane', key: 'isPaneShown' } as const, false)
 const view = atom({ plugin: 'babysit-pane', key: 'view' } as const, { tab: 'open', repo: '', page: 0 }, { shape: 'view-3' })
 

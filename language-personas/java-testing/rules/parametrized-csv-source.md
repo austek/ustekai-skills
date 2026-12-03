@@ -43,7 +43,7 @@ void computesVat(BigDecimal net, BigDecimal rate, BigDecimal expected) {
 ```
 
 ## Notes
-- Use the two-argument form `"sku-1, "` (trailing comma, empty string) to pass an empty string, and `@CsvSource(value = {...}, nullValues = "N/A")` to pass an explicit `null` for a placeholder token.
+- Quote an empty value to pass an empty string: `"sku-1, ''"`. An unquoted empty value, as in `"sku-1, "`, passes `null`, and `@CsvSource(value = {...}, nullValues = "N/A")` also turns a placeholder token into `null`.
 - Whitespace around commas is trimmed by default; align columns for readability without affecting parsed values.
 - `@CsvFileSource(resources = "/vat-scenarios.csv")` moves a large table to a classpath file, keeping the same column semantics.
 

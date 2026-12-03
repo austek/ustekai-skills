@@ -38,9 +38,9 @@ public class RingBuffer<T> {
 ```
 
 ## Notes
-- If an array is unavoidable (implementing `Collection.toArray`, or a hot numeric loop where `List<T>` boxing overhead matters), take a `Class<T>` token from the caller and build the array with `Array.newInstance(componentType, size)` rather than an unchecked cast from `Object[]`.
+- If an array is unavoidable (implementing `Collection.toArray`, or a hot numeric loop where `List<T>` boxing overhead matters), take a `Class<T>` token from the caller and build the array with `Array.newInstance(componentType, size)` rather than casting an `Object[]`. The result still needs one unchecked cast to `T[]`, but its runtime component type is correct.
 - `T... varargs` parameters compile to a generic array under the hood and trigger the same heap-pollution warning — annotate genuinely safe ones with `@SafeVarargs` rather than suppressing the warning at every call site.
-- `List<T>.toArray(T[]::new)` (Java 11+) produces a correctly typed array from a list without any manual cast.
+- `toArray(String[]::new)` (Java 11+) produces a typed array from a `List<String>` without a cast. It needs a concrete element type: `T[]::new` does not compile for a type variable.
 
 ## References
 - [Effective Java, 3rd Edition — Item 28: Prefer lists to arrays](https://www.oreilly.com/library/view/effective-java-3rd/9780134686097/)

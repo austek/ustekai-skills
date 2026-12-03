@@ -14,7 +14,7 @@ A single global percentage across a large codebase is a blunt instrument: it let
 
 ## Bad Example
 ```kotlin
-jacocoTestCoverageVerification {
+tasks.jacocoTestCoverageVerification {
     violationRules {
         rule { limit { minimum = "0.80".toBigDecimal() } } // one repo-wide average
     }
@@ -24,20 +24,24 @@ A new, untested payment module ships because three old, well-tested modules pull
 
 ## Good Example
 ```kotlin
-jacocoTestCoverageVerification {
+tasks.jacocoTestCoverageVerification {
     violationRules {
         rule {
             element = "PACKAGE"
-            includes = listOf("com.example.payments.*") // new/critical package held to a real bar
+            includes = listOf("com.example.payments", "com.example.payments.*") // new/critical packages held to a real bar
             limit { minimum = "0.90".toBigDecimal() }
         }
     }
+}
+tasks.check {
+    dependsOn(tasks.jacocoTestCoverageVerification) // not part of `check` by default
 }
 ```
 
 ## Notes
 - Coverage measures "was this line executed," not "was this behavior verified" — pair it with `ci-quality-gates-mutation-testing.md` for the second half of that picture, since mutation testing catches exactly the assertion-free tests that inflate coverage numbers.
 - `jacocoTestReport` produces the report; `jacocoTestCoverageVerification` is the separate task that turns it into a pass/fail gate — generating the report alone enforces nothing, the same gap `static-analysis-spotbugs-ci-gate.md` describes for an unwired SpotBugs report.
+- Gradle skips `jacocoTestCoverageVerification` when no execution data exists, so a module with no tests passes the gate; require tests for such modules by a separate check.
 - Any legacy-module exemption from the threshold should be visible in the gate's own configuration (an explicit `excludes` list), not an informal understanding — an invisible exemption is indistinguishable from the gate silently not working.
 
 ## References

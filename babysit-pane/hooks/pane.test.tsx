@@ -73,7 +73,8 @@ test('run now submits the babysit prompt for that PR, and a CLOSED PR has no but
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'wake-austek/dotfiles#97' })
-  expect(ran).toEqual([{ command: 'babysit-pr-oss', args: 'austek/dotfiles#97 --cycles 1' }])
+  const args = 'austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask --no-watch'
+  expect(ran).toEqual([{ command: 'babysit-pr-oss', args }])
   await ui.press({ key: 'closed' })
   expect(await ui.find({ type: 'Text', text: /dotfiles#98 CLOSED/ })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'wake-austek/dotfiles#98' })).toBeUndefined()
@@ -131,7 +132,7 @@ test('next page reaches the PRs that do not fit, with their run now button, then
   expect((await ui.find({ key: 'page' }))?.text).toMatch(/next page 2\/2/)
   expect(await ui.find({ type: 'Text', text: /dotfiles#1 BLOCKED/ })).toBeUndefined()
   await ui.press({ key: 'wake-austek/dotfiles#4' })
-  expect(ran).toEqual(['austek/dotfiles#4 --cycles 1'])
+  expect(ran).toEqual(['austek/dotfiles#4 --cycles 1 --autonomy off --coderabbit ask --no-watch'])
 
   await ui.press({ key: 'page' })
   expect(await ui.find({ type: 'Text', text: /dotfiles#1 BLOCKED/ })).toBeDefined()

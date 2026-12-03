@@ -7,7 +7,7 @@
     {
       "name": "language-personas",
       "description": "Java/Kotlin/Python/Rust/Scala coding-standards, testing, and tooling personas, shared JVM base skills, Spring and Ktor standards, plus a JVM systems mentor and a polyglot tutor.",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
@@ -40,7 +40,7 @@
     {
       "name": "babysit-pane",
       "description": "A Claude Code pane, band and commands showing the state of the PRs babysit-pr-oss watches, read from ~/.cache/babysit-pr.",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
@@ -75,7 +75,7 @@
     {
       "name": "dev-utilities",
       "description": "IDE MCP tool selection, comment cleanup, code-claim verification, business analysis, HTML diff explanations, remote Claude sessions, budgeted repo audits, context spend report and guard.",
-      "version": "1.12.1",
+      "version": "1.13.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",

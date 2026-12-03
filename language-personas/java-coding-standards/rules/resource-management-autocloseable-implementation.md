@@ -38,10 +38,8 @@ public class FileArchiver implements AutoCloseable {
             return; // idempotent: a second close() is a no-op, not an error
         }
         closed = true;
-        try {
-            input.close();
-        } finally {
-            output.close(); // always attempted, even if input.close() threw
+        try (output; input) {
+            // closes input, then output; a second failure is suppressed, not lost
         }
     }
 }
@@ -50,7 +48,7 @@ public class FileArchiver implements AutoCloseable {
 ## Notes
 - `AutoCloseable.close()` is permitted to throw any `Exception`; narrow the override's declared throws clause (`IOException` above) whenever the actual implementation only throws a specific type — this is a standard, safe override narrowing.
 - Making `close()` idempotent also protects against a caller wrapping the resource in try-with-resources after already closing it manually in some other path — the second call must not re-attempt cleanup or throw.
-- Prefer composing already-`AutoCloseable` resources (`InputStream`, `OutputStream` above) and closing each in its own `try`/`finally` layer so one's failure doesn't suppress attempting the next.
+- Prefer composing already-`AutoCloseable` resources (`InputStream`, `OutputStream` above) and closing them with `try (output; input) {}` (Java 9+), so each close is attempted and a second failure is attached as suppressed.
 
 ## References
 - [AutoCloseable (Java SE 21)](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/AutoCloseable.html)

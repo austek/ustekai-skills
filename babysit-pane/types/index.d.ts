@@ -1,5 +1,9 @@
 export type BabysitState = 'BLOCKED' | 'EXHAUSTED' | 'WAITING' | 'READY' | 'CLOSED'
 
+export type Autonomy = 'off' | 'low' | 'medium' | 'high'
+
+export type CodeRabbitMode = 'ask' | 'auto'
+
 export type Entry = {
   repo: string
   pr: number
@@ -13,6 +17,10 @@ export type Entry = {
   openThreads: number
   nextReviewAt?: number
   next?: string
+  autonomy?: Autonomy
+  coderabbit?: CodeRabbitMode
+  watch?: boolean
+  maintainer?: boolean
   updatedAt: number
 }
 

@@ -72,7 +72,7 @@ skills/java-coding-standards/
 
 ### Concurrency (HIGH)
 - `concurrency-executor-service-lifecycle` - Always shut down an ExecutorService
-- `concurrency-structured-concurrency` - Use StructuredTaskScope for fan-out/fan-in tasks
+- `concurrency-structured-concurrency` - Try StructuredTaskScope (preview) for fan-out/fan-in outside production
 - `concurrency-scoped-values-over-threadlocal` - Use ScopedValue instead of ThreadLocal for per-request context
 
 ### API Design (HIGH)

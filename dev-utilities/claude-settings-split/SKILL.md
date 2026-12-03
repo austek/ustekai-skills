@@ -21,8 +21,9 @@ This skill assumes the preset-based file-naming convention (`claude_personal.jso
    - **`permissions` / scalars**: Set key. If conflict exists, ask user.
    - **Changed existing keys**: Ask user (not a pure additive move).
 4. **Clean Base**:
-   - Entire diff moving: `git checkout -- claude/.claude/settings.json`
-   - Partial move: Manually remove the moved fragment (reference `git show HEAD:claude/.claude/settings.json`).
+   - Entire diff moving: `git checkout HEAD -- claude/.claude/settings.json` (also drops the staged copy).
+   - Partial move: Manually remove the moved fragment (reference `git show HEAD:claude/.claude/settings.json`). If any
+     of the diff was staged, run `git restore --staged claude/.claude/settings.json` so the index drops it too.
 5. **Validate**:
    ```bash
    python3 -m json.tool claude/.claude/settings.json >/dev/null
