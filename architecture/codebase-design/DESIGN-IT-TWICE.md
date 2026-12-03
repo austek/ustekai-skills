@@ -10,7 +10,7 @@ Write and show the user:
 - Dependencies + categories (from [DEEPENING.md](DEEPENING.md)).
 - Illustrative code sketch (concrete grounding, not a proposal).
 
-Wait for user to read while sub-agents spawn.
+Spawn the sub-agents right after showing it; the user reads the framing while they run.
 
 ### 2. Spawn Sub-Agents (Parallel)
 Spawn ≥3 sub-agents with `model: opus` and a technical brief (files, coupling, dependencies). Enforce domain & [SKILL.md](SKILL.md) vocabulary. Apply distinct constraints:

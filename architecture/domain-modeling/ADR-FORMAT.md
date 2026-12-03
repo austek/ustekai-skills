@@ -1,7 +1,7 @@
 # ADR Format
 
-**Location**: `docs/adr/0001-slug.md` (sequential numbering). Create `docs/adr/` lazily.
-**Numbering**: Scan `docs/adr/`, increment highest existing by 1.
+**Location**: `docs/adr/0001-slug.md` (sequential numbering) in the target context: repo root, or `src/<context>/` when `CONTEXT-MAP.md` routes there (see `CONTEXT-FORMAT.md`). Create the directory lazily.
+**Numbering**: Scan that context's `docs/adr/`, increment highest existing by 1.
 
 ## Template
 ```md
@@ -10,6 +10,8 @@
 ```
 
 **Optional Sections** (Status, Considered Options, Consequences) only if adding genuine value.
+
+A design doc from `/architecture:design-doc` in the same `docs/adr/` takes the next number and opens with this block; its longer sections are its own contract.
 
 ## When to Offer an ADR
 All three MUST be true to warrant an ADR:

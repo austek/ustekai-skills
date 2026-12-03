@@ -9,6 +9,6 @@ How to safely deepen shallow clusters based on dependency categories. Assumes [S
 4. **True external** (3rd-party/Stripe): Deep module takes external dependency as injected port. Tests provide mock adapter.
 
 ## Testing Strategy (Replace, Don't Layer)
-- **Delete** old unit tests on shallow modules once deepened interface tests exist.
+- **Delete** old unit tests on shallow modules once deepened interface tests exist: list them and delete only after the user agrees.
 - **Interface is the test surface**: Assert observable outcomes via the interface, not internal state.
 - **Resilience**: Tests describe behavior, not implementation. They must survive internal refactors.
