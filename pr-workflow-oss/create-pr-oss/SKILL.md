@@ -132,10 +132,10 @@ Confirm the match with the user before naming the branch. Never copy `NOJIRA` fr
 ## 7. Check Monitoring
 Same polling pattern as internal repos — run under bash, not zsh:
 ```bash
-bash -s -- <number> <<'EOF'
+bash -s <<'EOF'
 prev="" settled="" last="" failed=""
 for i in $(seq 1 20); do
-  s=$(gh pr checks "$1" --repo <owner>/<repo> --json name,bucket 2>/dev/null) \
+  s=$(gh pr checks <number> --repo <owner>/<repo> --json name,bucket 2>/dev/null) \
     || { failed=1; echo "checks not available yet"; sleep 30; continue; }
   failed="" last="$s"
   cur=$(jq -r '.[] | select(.bucket!="pending") | "\(.name): \(.bucket)"' <<<"$s" | sort -u)
@@ -148,7 +148,7 @@ if [ -z "$settled" ]; then
   echo "TIMEOUT: checks not settled"
   jq -r 'if length==0 then "no checks reported" else .[] | select(.bucket=="pending") | "\(.name): pending" end' <<<"$last"
   [ -z "$failed" ] || { echo "last poll failed, so any list above is older:"
-    gh pr checks "$1" --repo <owner>/<repo> --json name,bucket 2>&1; }
+    gh pr checks <number> --repo <owner>/<repo> --json name,bucket 2>&1; }
 fi
 EOF
 ```
