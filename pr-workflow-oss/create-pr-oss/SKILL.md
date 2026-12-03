@@ -22,12 +22,14 @@ authoritative. Never impose Collibra's `<JIRA-KEY>: subject` or PR template on a
 - **Safety**: Never commit, push, fork, open, or merge a PR without explicit user instruction.
 
 ## 2. Comment Pass
-Before writing the PR description, check whether the diff touches comments:
+Before writing the PR description, fetch the PR's target branch and check whether the diff touches comments. A stale
+or local base counts upstream comments as yours, or hides yours. Stop if the fetch fails.
 ```bash
-git diff <base>...HEAD -U0 -- . | grep -qE '^\+.*(//|#[^!]|/\*|\*/)'
+git fetch <remote> +refs/heads/<base>:refs/remotes/<remote>/<base>
+git diff <remote>/<base>...HEAD -U0 -- . | grep -qE '^\+.*(//|#[^!]|/\*|\*/)'
 ```
-If it does, `git fetch` the target remote and invoke the `prune-comments` skill with `--added-since <remote>/<base>`
-(the PR's target branch; a stale local base would count upstream comments as yours), then run
+If it does, invoke the `prune-comments` skill with `--added-since <remote>/<base>`. It acts on committed lines only, so
+commit its edits before the push, with the approval for that push. Then run
 `pr-review-toolkit:comment-analyzer` (Agent tool, `model: haiku`) on the diff and fix every comment it flags as
 inaccurate or load-bearing-but-missing before the first push. Self-review (§3b) and CodeRabbit fixes can add or
 change comments, so run the analyzer again on the final diff before any re-push that follows a fix pass.
@@ -131,10 +133,11 @@ Confirm the match with the user before naming the branch. Never copy `NOJIRA` fr
 Same polling pattern as internal repos — run under bash, not zsh:
 ```bash
 bash -s -- <number> <<'EOF'
-prev="" settled=""
+prev="" settled="" last="" failed=""
 for i in $(seq 1 20); do
   s=$(gh pr checks "$1" --repo <owner>/<repo> --json name,bucket 2>/dev/null) \
-    || { echo "checks not available yet"; sleep 30; continue; }
+    || { failed=1; echo "checks not available yet"; sleep 30; continue; }
+  failed="" last="$s"
   cur=$(jq -r '.[] | select(.bucket!="pending") | "\(.name): \(.bucket)"' <<<"$s" | sort -u)
   comm -13 <(printf '%s\n' "$prev") <(printf '%s\n' "$cur") | grep -v '^[[:space:]]*$' || true
   prev="$cur"
@@ -143,7 +146,9 @@ for i in $(seq 1 20); do
 done
 if [ -z "$settled" ]; then
   echo "TIMEOUT: checks not settled"
-  jq -r '.[] | select(.bucket=="pending") | "\(.name): pending"' <<<"$s"
+  jq -r 'if length==0 then "no checks reported" else .[] | select(.bucket=="pending") | "\(.name): pending" end' <<<"$last"
+  [ -z "$failed" ] || { echo "last poll failed, so any list above is older:"
+    gh pr checks "$1" --repo <owner>/<repo> --json name,bucket 2>&1; }
 fi
 EOF
 ```

@@ -23,9 +23,9 @@ adhere strictly to clean code principles where executable architecture replaces 
 
 Resolve `$ARGUMENTS` to a target in this order — stop at the first match:
 
-0. **`--added-since <base>`** → only comments whose text `git diff --merge-base <base> -U0` adds. Pass a freshly
-   fetched `<remote>/<base>`. A comment that was already there stays, even on a line the branch edits, and a refactor
-   covers only the code an added comment describes.
+0. **`--added-since <base>`** → only comments whose text `git diff <base>...HEAD -U0` adds, so uncommitted work is out
+   of scope and stays as it is, also in a file you edit. Pass a freshly fetched `<remote>/<base>`. A comment that was
+   already there stays, even on a line the branch edits, and a refactor covers only the code an added comment describes.
 1. **No argument** → run `git status --porcelain`. Scope to uncommitted changes.
 2. **A filesystem path** → scope to that path.
 3. **A PR reference** → scope to files in that PR's branch.
