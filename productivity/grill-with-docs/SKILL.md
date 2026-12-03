@@ -1,7 +1,9 @@
 ---
 name: grill-with-docs
 description: >-
-  Relentless interview to sharpen a plan/design, concurrently generating docs (ADRs/glossary).
+  Relentless interview to sharpen a plan/design, concurrently generating docs (ADRs/glossary). Use when
+  the user types /grill-with-docs to be grilled and have resolved terms and decisions written down as
+  they settle. Requires the architecture plugin.
 disable-model-invocation: true
 ---
 
@@ -9,4 +11,6 @@ disable-model-invocation: true
 
 # Grill With Docs
 
-Execute a `/grilling` session while simultaneously applying the `/domain-modeling` skill — capture resolved terms in `CONTEXT.md` and offer ADRs inline as they surface, instead of batching documentation for after the interview.
+Requires the `architecture` plugin for `architecture:domain-modeling`. If that skill is not available, stop and tell the user to enable `architecture` or run `/grill-me` instead.
+
+Execute a `productivity:grilling` session while simultaneously applying the `architecture:domain-modeling` skill — capture resolved terms in the glossary files and layout that skill defines and offer ADRs inline as they surface, instead of batching documentation for after the interview.

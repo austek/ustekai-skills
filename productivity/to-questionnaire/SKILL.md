@@ -2,6 +2,7 @@
 name: to-questionnaire
 description: >-
   Turn an unresolved decision into a Markdown questionnaire to extract missing knowledge from a recipient async or in a meeting.
+  Use when the user types /to-questionnaire because a decision is blocked on someone else's knowledge.
 disable-model-invocation: true
 ---
 
@@ -14,7 +15,8 @@ Create a Markdown questionnaire to extract missing knowledge from a recipient. *
 ## Workflow
 1. **Who?** Ask for the recipient's role, expertise, and relationship to the user (sets tone and context depth).
 2. **What?** Ask for the specific decisions/facts the user needs back (sets the content).
-3. **Write**: Draft the document to `to-questionnaire-<slug>.md` (slug derived from topic). Ensure every item from Step 2 is covered. Report the file path.
+3. **Logistics**: Ask for the decision the answers feed, how they will be used, the deadline, and the name to put on the From line. Leave a field out rather than invent it.
+4. **Write**: Draft the document to `${CLAUDE_CONFIG_DIR:-~/.claude}/scratches/questionnaire/to-questionnaire-<slug>.md` (slug derived from topic) unless the user names another path. If the file exists, ask before overwriting. Ensure every item from Step 2 is covered. Report the resolved file path.
 
 ## Document Structure
 Order questions most-important-first. Group under `##` themes if numerous. 
