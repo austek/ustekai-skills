@@ -37,6 +37,7 @@ unsafe_code = "forbid"
 [package]
 name = "my-app-core"
 version = "0.1.0"
+edition = "2024" # a member without it builds as edition 2015
 
 [dependencies]
 tokio = { workspace = true }

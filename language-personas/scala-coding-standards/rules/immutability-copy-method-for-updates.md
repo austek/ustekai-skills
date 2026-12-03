@@ -40,7 +40,7 @@ val paidOrder = markPaid(order)
 - `copy` accepts named arguments only for the fields being changed; every other field keeps its current value automatically — there is no need to repeat the whole constructor call.
 - Nested updates: `order.copy(customer = order.customer.copy(email = newEmail))` is fine at one level of nesting; past that, prefer a lens (`Focus[Order](_.customer.address.city).replace(newCity)(order)` with Monocle) over deeper manual chains.
 - `copy` performs a shallow copy — if a field holds a mutable collection or mutable object, the new instance shares that same mutable reference; this is another reason field types should themselves be immutable (`immutability-immutable-collections-default`).
-- `copy` is generated automatically and does not run through the class's compact constructor validation logic in the same way explicit construction does in some other languages — any invariant checked at construction should be re-checked or structured so `copy` cannot produce an invalid instance (e.g. via a smart constructor rather than relying on the default one alone for validated types).
+- `copy` calls the primary constructor, so it skips any validation that lives in a companion `parse`/`apply`. For a validated type, make the constructor `private` (`api-design-smart-constructors`): in Scala 3 that makes `copy` private as well.
 
 ## References
 - [Scala 3 Book — Case Classes](https://docs.scala-lang.org/scala3/book/taste-modeling.html#case-classes)

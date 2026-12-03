@@ -20,15 +20,15 @@ scalacOptions += "-Xfatal-warnings"
 
 ## Good Example
 ```scala
-// build.sbt — fatal by default, with a deliberate, visible carve-out
+// build.sbt — fatal by default, with a deliberate, visible carve-out scoped to legacy sources
 scalacOptions ++= Seq(
   "-Xfatal-warnings",
-  "-Wconf:cat=deprecation:s"
+  "-Wconf:cat=deprecation&src=.*/legacy/.*:s"
 )
 ```
 
 ## Notes
-- Filter keys include `cat` (category), `site` (a regex over the enclosing symbol), `origin` (a regex over the source of the warning), and `msg` (a regex over the warning text) — combine several to scope a carve-out precisely.
+- Filter keys on both Scala 2.13 and Scala 3 include `cat` (category), `msg` (a regex over the warning text), and `src` (a regex over the source file path); Scala 2.13 adds `site` (enclosing symbol) and `origin` (the deprecated symbol). Combine several with `&` to scope a carve-out precisely.
 - This same selective-fatality pattern is the compiler-flag equivalent of gating wart/style-check adoption incrementally — see [`wartremover-scalastyle-baseline-for-legacy-code`](wartremover-scalastyle-baseline-for-legacy-code.md).
 - Treat `-Wconf` carve-outs as temporary and tracked, not permanent configuration — a shrinking exemption list is the signal that adoption is progressing.
 

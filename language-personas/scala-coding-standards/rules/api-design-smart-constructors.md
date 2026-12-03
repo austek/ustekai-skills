@@ -34,7 +34,7 @@ Email.parse("ada@example.com") // Right(Email(ada@example.com))
 
 ## Notes
 - Marking a case class's primary constructor `private` also privatizes its compiler-generated companion `apply` — `Email(raw)` from outside the type no longer compiles, only `Email.parse(raw)` does.
-- The compiler-generated `copy` method stays public regardless — `email.copy(value = "invalid")` still compiles and bypasses `parse` entirely; if that's a real risk for a given type, define a private `copy` explicitly in the class body (the compiler skips generating one once you've written your own).
+- In Scala 3 the generated `copy` takes the constructor's access too, so `email.copy(value = "invalid")` no longer compiles outside the type. Scala 2.13 keeps `copy` and `apply` public unless compiled with `-Xsource:3-cross` or `-Xsource-features:case-apply-copy-access` (plain `-Xsource:3` no longer does it since 2.13.13); there, define a private `copy` in the class body (the compiler skips generating one once you've written your own).
 - `api-design-opaque-types-for-domain-primitives` covers giving the wrapped value a distinct, zero-cost type; combine the two when a primitive needs both nominal distinctness and a validated invariant.
 - Prefer this over throwing from a public constructor (`error-handling-no-throw-for-control-flow`) — an invalid `Email` should be an ordinary `Left`, not an exception the caller has to know to catch.
 

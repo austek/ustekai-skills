@@ -35,7 +35,7 @@ def buildIndex(orders: List[Order]): Map[String, Order] =
 
 ## Notes
 - `List.of`/`Map.of`-equivalents in Scala are the literal constructors (`List(1, 2, 3)`, `Map("a" -> 1)`) — they already produce immutable collections, so there is no separate "immutable factory" to remember to call.
-- Passing a mutable collection into a method that expects `Seq`/`Map`/`Set` compiles, because the mutable types are subtypes of the immutable read interfaces — this is a trap, not a safety net; it lets a mutable instance leak through an immutable-looking API without a compile error.
+- The default `Seq`/`Map`/`Set` aliases are the immutable types since Scala 2.13, so a mutable collection does not fit them. The trap is `scala.collection.Seq`, `Iterable` and the other `scala.collection` read interfaces: mutable types are subtypes of those, so a parameter typed with them accepts a mutable instance without a compile error.
 - `Vector` is the general-purpose immutable sequence for both random access and append/prepend; reach for `List` specifically for head/tail recursion and pattern matching, not as a default "any sequence" type.
 - `immutability-avoid-mutable-builder-escape` covers the specific failure mode of a mutable accumulator leaking past its construction scope.
 

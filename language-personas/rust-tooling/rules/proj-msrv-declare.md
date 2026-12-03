@@ -27,7 +27,7 @@ edition = "2021"
 name = "my-crate"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.79" # oldest toolchain this crate commits to supporting
+rust-version = "1.85" # oldest toolchain this crate supports; edition 2024 needs at least 1.85
 
 [workspace]
 resolver = "3" # default under edition 2024; makes resolution MSRV-aware
@@ -37,7 +37,7 @@ resolver = "3" # default under edition 2024; makes resolution MSRV-aware
 # .github/workflows/msrv.yml
 - uses: dtolnay/rust-toolchain@master
   with:
-    toolchain: "1.79"
+    toolchain: "1.85"
 - run: cargo check --all-features
 ```
 

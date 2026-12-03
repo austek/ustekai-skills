@@ -8,7 +8,7 @@ tags: [tooling, cargo, workspace, dependencies]
 # Inherit Dependency Versions from the Workspace [HIGH]
 
 ## Description
-In a workspace where each member crate declares its own dependency versions independently, drift is close to inevitable — one crate ends up on `serde 1.0.150`, another on `1.0.188`, with nobody having decided that on purpose. Beyond the maintenance headache, actual different-major-or-incompatible versions of the same crate in one dependency tree mean the final binary links both, compile times grow because both get built, and behavior can subtly differ between the two call sites depending on which version each one got. Workspace dependency inheritance — stable since Rust 1.64 — fixes this at the source: declare a dependency once under `[workspace.dependencies]` in the root `Cargo.toml`, and each member crate opts in with `name.workspace = true`, guaranteeing every crate that inherits it is genuinely on the identical version rather than merely a compatible-looking one.
+In a workspace where each member crate declares its own dependency versions independently, drift is close to inevitable — one crate asks for `serde 1.0.150`, another for `1.0.188`, with nobody having decided that on purpose. Cargo unifies semver-compatible requirements to one version in the lock file, so the cost there is a lower bound nobody tests against: `crate-a` claims to work with 1.0.150 but only ever builds with 1.0.188. Incompatible requirements (`0.11` against `0.12`, or `1` against `2`) are worse: the final binary links both, compile times grow because both get built, and their types do not interoperate. Workspace dependency inheritance — stable since Rust 1.64 — fixes this at the source: declare a dependency once under `[workspace.dependencies]` in the root `Cargo.toml`, and each member crate opts in with `name.workspace = true`, so every crate that inherits it states the same requirement and features.
 
 ## Bad Example
 ```toml
@@ -18,7 +18,7 @@ serde = "1.0.150"
 
 # crate-b/Cargo.toml
 [dependencies]
-serde = "1.0.188"  # different version, decided independently
+serde = "1.0.188"  # a different floor, decided independently
 ```
 
 ## Good Example

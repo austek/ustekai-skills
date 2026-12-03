@@ -43,8 +43,8 @@ workspace = true
 
 ## Notes
 - `{ level = "deny", priority = -1 }` lets you set a whole group (`correctness`, `suspicious`) at once while still overriding individual lints within it at a normal (higher) priority — the group applies first, then the specific overrides win.
-- A binary crate that legitimately wants a looser rule than the workspace default (allowing `unwrap_used` at a `main.rs` entry point where a panic is an acceptable failure mode) can still set `[lints] workspace = true` and then add its own `[lints.clippy] unwrap_used = "allow"` on top — the per-crate override takes precedence over the inherited workspace setting.
-- Run `cargo clippy --workspace --all-targets -- -D warnings` in CI, not just `cargo clippy` in each crate directory — the `--workspace` flag is what actually applies the shared configuration across every member rather than just whichever crate happens to be the current directory.
+- A binary crate that legitimately wants a looser rule than the workspace default (allowing `unwrap_used` at a `main.rs` entry point where a panic is an acceptable failure mode) cannot add `[lints.clippy]` entries next to `[lints] workspace = true`; Cargo rejects that manifest. Override in the crate root with `#![allow(clippy::unwrap_used)]`, or drop `workspace = true` and copy the full table into that crate.
+- Run `cargo clippy --workspace --all-targets -- -D warnings` in CI, not just `cargo clippy` in each crate directory — `--workspace` selects every member package, so no crate escapes the check; the shared lint table itself applies whichever packages are built.
 - Centralizing lints doesn't remove the need to choose sensible defaults — a workspace-wide `deny` on a lint the team hasn't actually agreed on just moves the friction from "unenforced inconsistency" to "one crate's CI blocked on a rule nobody signed off on."
 
 ## References

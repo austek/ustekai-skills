@@ -23,7 +23,7 @@ fn integration_test_full_workflow() {
 ## Good Example
 ```rust
 // tests/integration_test.rs
-use my_crate::{Client, Config}; // only the public API is reachable here
+use my_crate::{Client, Config, Error}; // only the public API is reachable here
 
 #[test]
 fn full_workflow_succeeds_with_default_config() {
@@ -42,7 +42,7 @@ fn strict_config_rejects_invalid_input() {
 
 ## Notes
 - Shared setup code across multiple integration test files goes in `tests/common/mod.rs` — the `mod.rs` filename (rather than `common.rs`) tells Cargo this is a shared module, not another independent test binary to compile and run on its own.
-- Larger suites can nest a directory of files under `tests/`, e.g. `tests/api/auth.rs` and `tests/api/users.rs`, wired together through a `tests/api/mod.rs` that declares them as submodules.
+- Larger suites can nest a directory of files under `tests/`, e.g. `tests/api/auth.rs` and `tests/api/users.rs`, wired together through a `tests/api/main.rs` that declares them with `mod auth; mod users;`. Cargo discovers only `tests/*.rs` and `tests/*/main.rs` as test targets, so a `tests/api/mod.rs` entry point never runs.
 - Run just the integration layer with `cargo test --test '*'`, or a single file with `cargo test --test integration_test`; `cargo test --lib` runs only the in-crate unit tests, which is useful when iterating quickly on internals.
 - Because every file in `tests/` is its own compiled crate, a workspace with many such files pays a real incremental-build cost — keep integration tests focused on cross-module behavior and leave fine-grained cases to unit tests.
 

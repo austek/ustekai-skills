@@ -28,14 +28,15 @@ test("processing an order saves it") {
 
 ## Good Example
 ```scala
-test("processing an order saves it") {
-  val repo = InMemoryOrderRepository.withOrder(pendingOrder)
-
-  OrderService(repo).confirm(orderId)
-
-  assertEquals(repo.findById(orderId).map(_.status), Some(OrderStatus.Confirmed))
-  // asserts only the observable outcome, independent of how many times save() ran
-}
+class OrderServiceSuite extends munit.CatsEffectSuite:
+  test("confirming an order persists the confirmed status") {
+    for
+      repo  <- InMemoryOrderRepository.withOrder(pendingOrder)
+      _     <- OrderService(repo).confirm(pendingOrder.id)
+      saved <- repo.findById(pendingOrder.id)
+    yield assertEquals(saved.map(_.status), Some(OrderStatus.Confirmed))
+    // asserts only the observable outcome, independent of how many times save() ran
+  }
 ```
 
 ## Notes

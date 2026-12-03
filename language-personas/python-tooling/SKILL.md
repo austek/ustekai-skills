@@ -100,7 +100,7 @@ strict = true
 testpaths = ["tests"]
 addopts = ["-v", "--tb=short"]
 
-[tool.pyscn]
+[tool.pyscn.complexity]
 max_complexity = 15
 ```
 

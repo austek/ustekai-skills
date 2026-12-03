@@ -45,7 +45,7 @@ test("rejecting a duplicate order fails") {
 ## Notes
 - `recoverToExceptionIf[ExceptionType](future)` is the sibling assertion when the test also needs to inspect the caught exception's fields, returning `Future[ExceptionType]`.
 - Both helpers require an `ExecutionContext` in scope, the same as any other `Future` combinator used in the test.
-- The `IO`-based equivalent is `IO.attempt`'s resulting `Either`, or MUnit's `intercept`/`interceptMessage` inside a `CatsEffectSuite` test (`async-testing-io-testrunner`).
+- The `IO`-based equivalent is `IO.attempt`'s resulting `Either`, or `interceptIO[E](io)`/`interceptMessageIO[E](msg)(io)` inside a `CatsEffectSuite` test (`async-testing-io-testrunner`); MUnit's plain `intercept` only sees exceptions thrown while building the `IO`, never a failure raised when it runs.
 
 ## References
 - [ScalaTest — RecoverMethods](https://www.scalatest.org/scaladoc/3.2.17/org/scalatest/RecoverMethods.html)

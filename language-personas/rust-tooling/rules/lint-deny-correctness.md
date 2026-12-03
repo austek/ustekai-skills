@@ -8,28 +8,28 @@ tags: [tooling, clippy, correctness, ci]
 # Deny clippy::correctness Instead of Warning [CRITICAL]
 
 ## Description
-`clippy::correctness` is the one clippy group that doesn't deal in style or preference — every lint in it flags code that is actually wrong: comparing a float to `NaN` with `==` (always false), an infinite iterator fed straight into a `for` loop, a reference that outlives the value it points to inside the same block. Leaving these at `warn` means they show up in build output but don't stop a merge, which in practice means they get scrolled past exactly as often as any other warning noise. `deny` turns them into hard compile failures, which is the correct treatment for a class of lint that clippy is not guessing about — it has already determined the code cannot behave as the author intended.
+`clippy::correctness` is the one clippy group that doesn't deal in style or preference — every lint in it flags code that is actually wrong: comparing an expression to itself (`eq_op`), indexing an array past its known length (`out_of_bounds_indexing`), a comparison that is always true or false because of a type's range (`absurd_extreme_comparisons`). Clippy already denies this group by default. The risk is a downgrade: a blanket `-W clippy::all`, a workspace table that lists `correctness = "warn"`, or a copied config can drop these to warnings, which show up in build output but don't stop a merge. Pin the group at `deny` explicitly so a workspace table or copied config cannot weaken it. A `-W clippy::all` in `RUSTFLAGS` still comes after Cargo's `[lints]` and wins; only `#![deny(clippy::correctness)]` at the crate root holds against that.
 
 ## Bad Example
-```rust
-// Compiles and only warns at the default level — easy to merge by accident.
-if x == f64::NAN {  // NaN != NaN always; this branch can never run
-    // unreachable in practice
-}
+```toml
+# Cargo.toml — downgrades proven bugs to warnings that are easy to merge by accident.
+[lints.clippy]
+correctness = "warn"
 ```
 
 ## Good Example
 ```toml
 # Cargo.toml — correctness violations fail the build, not just the linter output.
 [lints.clippy]
-correctness = "deny"
+correctness = { level = "deny", priority = -1 }
 ```
 
 ```rust
 #![deny(clippy::correctness)]
 
-// Now the NaN comparison above is a hard compiler error, not a warning
-// that's easy to miss in a long CI log.
+fn is_negative(len: usize) -> bool {
+    len < 0 // absurd_extreme_comparisons: a hard error, never a warning lost in a CI log
+}
 ```
 
 ## Notes

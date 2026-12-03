@@ -5,6 +5,9 @@ paths:
   - "**/*Spec.scala"
   - "**/*Test.scala"
   - "**/*Suite.scala"
+  - "**/*Tests.scala"
+  - "**/*Props.scala"
+  - "**/src/test/**/*.scala"
 ---
 
 # Scala Testing
@@ -69,7 +72,8 @@ Scope and share test setup without leaking mutable state across tests.
 
 ### Async Testing
 ```scala
-import org.scalatest.concurrent.Eventually.eventually
+import org.scalatest.concurrent.Eventually
+import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.time.{Seconds, Span}
 
 class CacheSuite extends AnyFunSuite with Eventually:
@@ -84,14 +88,15 @@ class CacheSuite extends AnyFunSuite with Eventually:
 
 ### Mocking Discipline
 ```scala
-test("processing an order saves it") {
-  val repo = InMemoryOrderRepository.withOrder(pendingOrder)
-
-  OrderService(repo).confirm(orderId)
-
-  assertEquals(repo.findById(orderId).map(_.status), Some(OrderStatus.Confirmed))
-  // asserts only the observable outcome, independent of how many times save() ran
-}
+class OrderServiceSuite extends munit.CatsEffectSuite:
+  test("confirming an order persists the confirmed status") {
+    for
+      repo  <- InMemoryOrderRepository.withOrder(pendingOrder)
+      _     <- OrderService(repo).confirm(pendingOrder.id)
+      saved <- repo.findById(pendingOrder.id)
+    yield assertEquals(saved.map(_.status), Some(OrderStatus.Confirmed))
+    // asserts only the observable outcome, independent of how many times save() ran
+  }
 ```
 
 ### ScalaCheck
@@ -99,11 +104,9 @@ test("processing an order saves it") {
 import org.scalacheck.Prop.forAll
 
 class SortedInsertSuite extends munit.ScalaCheckSuite:
-  property("inserting into a sorted list keeps it sorted") {
+  property("inserting into a sorted list equals sorting with the element added") {
     forAll { (xs: List[Int], x: Int) =>
-      val sorted = xs.sorted
-      val result = sortedInsert(sorted, x)
-      result.sorted == result && result.sorted(Ordering[Int]) == result
+      sortedInsert(xs.sorted, x) == (x :: xs).sorted
     }
   }
 ```

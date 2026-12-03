@@ -23,6 +23,8 @@ test("cache is populated after an async warm-up") {
 
 ## Good Example
 ```scala
+import org.scalatest.concurrent.Eventually
+import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.time.{Seconds, Span}
 
 class CacheSuite extends AnyFunSuite with Eventually:

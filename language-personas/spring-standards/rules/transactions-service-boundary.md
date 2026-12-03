@@ -32,17 +32,17 @@ class OrderController {
 ## Good Example
 ```java
 import java.util.Optional;
+import org.springframework.data.annotation.Id;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-record OrderId(long value) {}
 record NewOrder(String sku) {}
-record OrderPlaced(OrderId orderId) {}
-record Order(OrderId id, String sku) {
-    static Order from(NewOrder order) { return new Order(new OrderId(0), order.sku()); }
+record OrderPlaced(long orderId) {}
+record Order(@Id long id, String sku) {
+    static Order from(NewOrder order) { return new Order(0, order.sku()); }
 }
-interface OrderRepository extends CrudRepository<Order, OrderId> {}
+interface OrderRepository extends CrudRepository<Order, Long> {}
 interface Outbox { void add(Object event); }
 
 @Service
@@ -63,7 +63,7 @@ class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<Order> find(OrderId id) { return orders.findById(id); }
+    public Optional<Order> find(long id) { return orders.findById(id); }
 }
 ```
 

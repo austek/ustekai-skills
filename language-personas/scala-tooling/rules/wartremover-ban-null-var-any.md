@@ -1,7 +1,7 @@
 ---
 title: Ban Wart.Null, Wart.Var, and Wart.Any at Compile Time
 impact: HIGH
-impactDescription: `null`, `var`, and untyped `Any` fail the build at the call site instead of surfacing as a runtime NPE or a silent type-safety hole
+impactDescription: "`null`, `var`, and untyped `Any` fail the build at the call site instead of surfacing as a runtime NPE or a silent type-safety hole"
 tags: [wartremover, compiler-plugin, null, var, any]
 ---
 
@@ -31,7 +31,7 @@ final class Cache(entries: Map[String, String]) {
 ```
 
 ## Notes
-- Add the plugin with `libraryDependencies += compilerPlugin("org.wartremover" %% "wartremover" % "3.1.6")`, then set `Compile / compile / wartremoverErrors ++= Seq(Wart.Null, Wart.Var, Wart.Any)`.
+- Add the sbt plugin with `addSbtPlugin("org.wartremover" % "sbt-wartremover" % "3.1.6")` in `project/plugins.sbt`; it adds the compiler plugin and defines the `wartremoverErrors` key and `Wart` values. Then set `Compile / compile / wartremoverErrors ++= Seq(Wart.Null, Wart.Var, Wart.Any)`.
 - A specific line that genuinely needs an exempted wart (interop with a Java API returning `null`) can suppress it locally with `@SuppressWarnings(Array("org.wartremover.warts.Null"))` rather than disabling the wart project-wide.
 - On an existing codebase, gate rollout with [`wartremover-scalastyle-baseline-for-legacy-code`](wartremover-scalastyle-baseline-for-legacy-code.md) instead of flipping every wart to `Errors` at once.
 

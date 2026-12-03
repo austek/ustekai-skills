@@ -16,9 +16,8 @@ A `#[cfg(test)] mod tests` block is a child module of the code it tests, and Rus
 mod tests {
     use crate::my_module::public_function;
     use crate::my_module::MyStruct;
-    // Explicit crate-path imports only reach pub items — private helpers
-    // in the same file are unreachable this way even though they're
-    // logically part of what this module is testing.
+    // A hand-maintained import list that hard-codes the module path:
+    // it grows with every new item under test and breaks when the module moves.
 
     #[test]
     fn test_function() {

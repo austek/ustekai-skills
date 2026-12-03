@@ -25,9 +25,12 @@ test("confirms an order") {
 
 ## Good Example
 ```scala
+import cats.effect.{IO, Ref}
+
 final class InMemoryOrderRepository(state: Ref[IO, Map[OrderId, Order]]) extends OrderRepository[IO]:
   def save(order: Order): IO[Unit] = state.update(_ + (order.id -> order))
   def findById(id: OrderId): IO[Option[Order]] = state.get.map(_.get(id))
+  def delete(id: OrderId): IO[Unit] = state.update(_ - id)
 
 object InMemoryOrderRepository:
   def withOrder(order: Order): IO[InMemoryOrderRepository] =
