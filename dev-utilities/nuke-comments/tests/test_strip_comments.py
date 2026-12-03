@@ -81,6 +81,12 @@ def test_java_block_comments_do_not_nest():
     'const r = o.in / 2 + p("/");\nconst u = "http://a";\n',
     "if (a) /[/*]/.test(s)\nkeep()\n",
     "export default /\\/*/\nkeep()\n",
+    'const of = 2;\nconst n = of / f("/)");\nconst u = "http://a";\n',
+    "for (const x of /\\/\\//.exec(s)) keep()\n",
+    "for await (const [a, b] of /\\/\\//g.exec(s)) keep()\n",
+    "for (a.b of /\\/\\//.exec(s)) keep()\n",
+    "for (a[0] of /\\/\\//.exec(s)) keep()\n",
+    'for (let i = of / f("/)"); i; i--) keep()\nconst u = "http://a";\n',
 ])
 def test_javascript_code_around_slashes_survives(code):
     assert strip("a.ts", code) == code
@@ -114,3 +120,45 @@ def test_shell_text_that_only_looks_like_a_comment_survives(code):
 
 def test_shell_comment_after_a_heredoc_is_removed():
     assert strip("a.sh", "cat <<EOF\nx\nEOF\nls # c\nn=$((1<<k)) # d\n") == "cat <<EOF\nx\nEOF\nls \nn=$((1<<k)) \n"
+
+
+def test_shell_comment_on_a_heredoc_header_is_removed():
+    assert strip("a.sh", "cat <<EOF # note\nbody # keep\nEOF\n") == "cat <<EOF \nbody # keep\nEOF\n"
+
+
+@pytest.mark.parametrize("source, expected", [
+    ("printf '%s\\n' '${' # note\n", "printf '%s\\n' '${' \n"),
+    ("echo \\${ # note\n", "echo \\${ \n"),
+    ("echo ${a:-${b}} # note\n", "echo ${a:-${b}} \n"),
+])
+def test_shell_comment_after_a_quoted_or_closed_expansion_is_removed(source, expected):
+    assert strip("a.sh", source) == expected
+
+
+def test_shell_comment_inside_a_nested_expansion_survives():
+    code = "echo ${a:-${b} #c}\n"
+    assert strip("a.sh", code) == code
+
+
+def test_yaml_backslash_does_not_escape_the_space_before_a_comment():
+    assert strip("a.yaml", "path: foo\\ # note\n") == "path: foo\\ \n"
+
+
+@pytest.mark.parametrize("name", ["a.dart", "a.swift"])
+def test_escaped_quotes_do_not_close_a_triple_quoted_string(name):
+    code = 'var s = """a \\""" // literal\nend""";\n'
+    assert strip(name, code) == code
+
+
+@pytest.mark.parametrize("hashes", ["#", "##"])
+def test_swift_extended_delimiter_string_ignores_backslashes(hashes):
+    code = f'let a = {hashes}"""\nx\\"""{hashes}\nlet b = """\nhttp://x\n"""\n'
+    assert strip("a.swift", code) == code
+
+
+def test_dart_raw_triple_quoted_string_ignores_backslashes():
+    assert strip("a.dart", "var s = r'''a \\''' // c\n") == "var s = r'''a \\''' \n"
+
+
+def test_kotlin_triple_quoted_string_ignores_backslashes():
+    assert strip("a.kt", 'val s = """a \\""" // c\n') == 'val s = """a \\""" \n'

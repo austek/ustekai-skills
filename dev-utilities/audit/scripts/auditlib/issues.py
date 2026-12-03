@@ -96,10 +96,13 @@ def _is_open(entry: dict) -> bool:
     return entry["state"].upper() == "OPEN"
 
 
-def _action(unit: str, items: list[dict], tracker, filed: list[dict]) -> dict:
-    own = tracker.search(unit_label(unit))
-    target = next((e for e in own if _is_open(e)), None)
-    elsewhere = _known([e for e in filed if _is_open(e) and (not target or e["number"] != target["number"])])
+def _target(own: list[dict]) -> int | None:
+    return next((e["number"] for e in own if _is_open(e)), None)
+
+
+def _action(unit: str, items: list[dict], own: list[dict], filed: list[dict], rewritten: set[int]) -> dict:
+    covering = [e for e in filed if _is_open(e) and e["number"] not in rewritten | {_target(own)}]
+    elsewhere = _known(covering)
     fresh = [i for i in items if i["fingerprint"] not in elsewhere]
     if not fresh:
         return {**render(unit, items), "action": "skip", "existing": own}
@@ -108,12 +111,24 @@ def _action(unit: str, items: list[dict], tracker, filed: list[dict]) -> dict:
     return {**render(unit, fresh), "action": verdict, "existing": own}
 
 
+def _settle(groups: dict[str, list[dict]], owns: dict[str, list[dict]], filed: list[dict]) -> list[dict]:
+    # An update replaces an issue's body, so a finding it listed for another unit is covered only by that
+    # unit's own action. Each pass can only add updates, so the loop ends within one pass per unit.
+    rewritten: set[int] = set()
+    while True:
+        actions = [_action(u, items, owns[u], filed, rewritten) for u, items in groups.items()]
+        updated = {_target(a["existing"]) for a in actions if a["action"] == "update"}
+        if updated <= rewritten:
+            return actions
+        rewritten |= updated
+
+
 def plan_actions(groups: dict[str, list[dict]], tracker, max_issues: int) -> list[dict]:
     actions: list[dict] = []
     remaining = max_issues
     filed = tracker.filed() if groups else []
-    for unit, items in groups.items():
-        action = _action(unit, items, tracker, filed)
+    owns = {unit: tracker.search(unit_label(unit)) for unit in groups}
+    for action in _settle(groups, owns, filed):
         if action["action"] == "skip":
             actions.append(action)
         elif remaining > 0:

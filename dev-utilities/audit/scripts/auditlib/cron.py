@@ -38,7 +38,7 @@ def _invocation(claude: str) -> str:
     if not directory:
         return shlex.quote(claude)
     # npm installs of claude find `node` beside themselves, so their directory joins PATH.
-    return f"PATH={shlex.quote(directory)}:{SYSTEM_PATH} {shlex.quote(claude)}"
+    return f"PATH={shlex.quote(directory)}:${{PATH:+$PATH:}}{SYSTEM_PATH} {shlex.quote(claude)}"
 
 
 def build_entry(

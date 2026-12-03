@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 
+import pytest
 from auditlib import cron, issues
 from test_cli import populate, run, run_env
 from test_issues import Result, f, marker
@@ -104,6 +105,17 @@ def test_only_unfiled_findings_go_into_the_new_issue():
     assert marker("b") in acts[0]["body"] and marker("a") not in acts[0]["body"]
 
 
+def test_finding_dropped_from_a_rewritten_issue_is_filed_under_its_new_unit():
+    acts = plan_for([filed(1, "OPEN", ".", "a")], {".": [f("y.py", "b")], "src": [f("src/x.py", "a")]})
+    assert [a["action"] for a in acts] == ["update", "create"]
+    assert marker("a") in acts[1]["body"]
+
+
+def test_finding_listed_by_an_issue_that_stays_unchanged_is_not_filed_again():
+    acts = plan_for([filed(1, "OPEN", ".", "a", "b")], {".": [f("y.py", "b")], "src": [f("src/x.py", "a")]})
+    assert [a["action"] for a in acts] == ["skip", "skip"]
+
+
 def test_finding_closed_under_another_unit_is_a_regression():
     acts = plan_for([filed(1, "CLOSED", "src/foo", "a")], {".": [f("src/foo/x.py", "a")]})
     assert [a["action"] for a in acts] == ["regression"]
@@ -144,6 +156,25 @@ def test_schedule_resolves_claude_from_the_current_path(repo, tmp_path_factory):
     assert str(claude) in r.stdout
 
 
+def test_cron_command_keeps_the_crontabs_path(tmp_path):
+    claude = fake_bin(tmp_path / "opt", "claude", 'echo "$PATH"\n')
+    target = tmp_path / "repo"
+    target.mkdir()
+    entry = cron.build_entry("0 3 * * *", str(target), "2M", claude=str(claude))
+    command = entry.split(" ", 5)[5].rsplit(" # audit:", 1)[0]
+    subprocess.run(["/bin/sh", "-c", command], env={"PATH": "/opt/homebrew/bin:/usr/bin:/bin"}, check=True)
+    entries = (target / ".audit" / "cron.log").read_text().strip().split(":")
+    assert {"/opt/homebrew/bin", "/usr/local/bin"} <= set(entries)
+
+
+def test_schedule_makes_a_relative_claude_path_absolute(repo):
+    root, _ = repo
+    claude = fake_bin(root / "bin", "claude", "true\n")
+    env = {**os.environ, "PATH": "bin:/usr/bin:/bin"}
+    r = run_env(root, env, "schedule", "--cron", "0 3 * * *")
+    assert f" {claude} -p " in r.stdout
+
+
 def test_schedule_install_refuses_when_claude_is_missing(repo, tmp_path_factory):
     root, _ = repo
     tools = tmp_path_factory.mktemp("tools")
@@ -168,6 +199,29 @@ def test_resumed_replan_keeps_findings_until_new_results_arrive(repo, tmp_path_f
     assert kept.exists()
     run(root, "record", "--unit", "cold", "--spent", "1")
     assert not kept.exists()
+
+
+@pytest.mark.parametrize("command, replacement", [
+    (("record", "--unit", "cold"), "not json"),
+    (("record", "--unit", "cold"), json.dumps([{"rule": "r"}])),
+    (("record-lane", "--lane", "security"), "not json"),
+])
+def test_invalid_replacement_findings_keep_the_retained_ones(repo, tmp_path_factory, command, replacement):
+    root, git = repo
+    populate(root, git)
+    flags = ("plan", "--budget", "1M", "--small-repo-bytes", "1", "--lanes", "security")
+    run(root, *flags)
+    scratch = tmp_path_factory.mktemp("scratch")
+    (scratch / "f.json").write_text(json.dumps([finding("hot/a.js")]))
+    run(root, "record", "--unit", "hot", "--spent", "1", "--findings", str(scratch / "f.json"))
+    run(root, "record", "--unit", "cold", "--spent", "1")
+    run(root, "record-lane", "--lane", "security", "--spent", "1")
+    run(root, *flags, "--resume")
+    assert state_of(root)["previous_findings"]
+    (scratch / "bad.json").write_text(replacement)
+    r = run(root, *command, "--spent", "1", "--findings", str(scratch / "bad.json"))
+    assert r.returncode != 0
+    assert (root / ".audit" / "findings" / "hot.json").exists()
 
 
 def test_filed_issues_survive_unicode_line_separators_in_a_body():

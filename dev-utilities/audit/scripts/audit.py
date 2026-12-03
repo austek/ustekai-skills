@@ -270,8 +270,8 @@ def _ratios_after(st: dict, a) -> list[float]:
     return [*old, a.spent / max(1, st["units_meta"][a.unit]["est_cost"])]
 
 
-def _read_findings(path: str) -> list[dict]:
-    return json.loads(Path(path).read_text())
+def _read_findings(path: str) -> list[dict] | None:
+    return [findings.validate(f) for f in json.loads(Path(path).read_text())] if path else None
 
 
 def cmd_record(a) -> int:
@@ -279,9 +279,10 @@ def cmd_record(a) -> int:
     st = _load_state(root)
     if a.unit not in st["units_meta"]:
         raise ValueError(f"unknown unit {a.unit!r}")
+    incoming = _read_findings(a.findings)
     st = _before_new_results(root, st)
-    if a.findings:
-        findings.write_unit(audit_dir(root) / "findings", a.unit, _read_findings(a.findings))
+    if incoming is not None:
+        findings.write_unit(audit_dir(root) / "findings", a.unit, incoming)
     updated = state.mark(st, a.unit, a.status, a.spent * _per_token(st))
     state.atomic_write(state_path(root), {**updated, "ratios": _ratios_after(st, a)})
     print(json.dumps({"spent": updated["spent"]}))
@@ -293,9 +294,10 @@ def cmd_record_lane(a) -> int:
     st = _load_state(root)
     if a.lane not in st["lanes"]:
         raise ValueError(f"lane {a.lane!r} is not in the plan: {st['lanes']}")
+    incoming = _read_findings(a.findings)
     st = _before_new_results(root, st)
-    if a.findings:
-        findings.write_unit(audit_dir(root) / "findings", f"lane-{a.lane}", _read_findings(a.findings))
+    if incoming is not None:
+        findings.write_unit(audit_dir(root) / "findings", f"lane-{a.lane}", incoming)
     updated = state.mark_lane(st, a.lane, a.spent * _per_token(st))
     state.atomic_write(state_path(root), updated)
     print(json.dumps({"spent": updated["spent"], "lanes_done": updated["lanes_done"]}))
@@ -416,7 +418,9 @@ def cmd_reset(a) -> int:
 
 def cmd_schedule(a) -> int:
     root = _root(a)
-    claude = shutil.which("claude")
+    found = shutil.which("claude")
+    # abspath, not realpath: npm's symlink directory is the one that holds `node`.
+    claude = os.path.abspath(found) if found else None
     if a.install and not claude:
         raise cron.CronError("claude not found on PATH; the scheduled run could not start it")
     entry = cron.build_entry(a.cron, str(root), a.budget, a.act, claude=claude or "claude")

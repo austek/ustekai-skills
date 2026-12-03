@@ -31,12 +31,20 @@ SYNTAX_CONFIG = {
         "raw_string": None,
     },
     "c_nesting": {
-        "exts": {".scala", ".kt", ".kts", ".swift"},
+        "exts": {".scala", ".kt", ".kts"},
         "line": ["//"],
         "block": [("/*", "*/")],
         "nest_block": True,
         "raw_string": None,
         "verbatim": "triple_double",
+    },
+    "swift": {
+        "exts": {".swift"},
+        "line": ["//"],
+        "block": [("/*", "*/")],
+        "nest_block": True,
+        "raw_string": None,
+        "verbatim": "swift",
     },
     "dart": {
         "exts": {".dart"},
@@ -44,7 +52,7 @@ SYNTAX_CONFIG = {
         "block": [("/*", "*/")],
         "nest_block": True,
         "raw_string": None,
-        "verbatim": "triple_either",
+        "verbatim": "dart",
     },
     "javascript": {
         "exts": {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"},
@@ -70,6 +78,7 @@ SYNTAX_CONFIG = {
         "nest_block": False,
         "raw_string": "python",
         "comment_after": " \t\r\n;&|()<>",
+        "backslash_escapes": True,
         "parameter_expansion": True,
         "verbatim": "heredoc",
     },
@@ -114,12 +123,20 @@ _REGEX_LITERAL = re.compile(
 # `<` is absent so that a JSX closing tag is never read as the start of a regex.
 _BEFORE_REGEX = re.compile(
     r"(?:^|[(,=:\[&|?{};}*%>~^]|(?<![\w)\]])!|(?<!\+)\+|(?<!-)-"
-    r"|(?<![.\w$])(?:return|typeof|case|delete|void|throw|new|in|of|instanceof|yield|await|else|do|default)"
+    r"|(?<![.\w$])(?:return|typeof|case|delete|void|throw|new|in|instanceof|yield|await|else|do|default)"
+    # `of` is also a plain identifier, so it precedes a regex only as the `for...of` separator.
+    r"|\bfor\s*(?:await\s*)?\(\s*(?:(?:const|let|var)\s+)?(?:[\[{][^()]*[\]}]|[^()=;]+?)\s+of"
     r"|\b(?:if|while)\s*\((?:[^()]|\([^()]*\))*\))$"
 )
 _TRIPLE_DOUBLE = re.compile(r'"""[\s\S]*?"""+')
+_TRIPLE_DOUBLE_ESCAPED = re.compile(r'"""(?:\\[\s\S]|[^\\])*?"""+')
+_TRIPLE_EITHER_ESCAPED = re.compile(r'"""(?:\\[\s\S]|[^\\])*?"""+|' + r"'''(?:\\[\s\S]|[^\\])*?'''")
 _TRIPLE_EITHER = re.compile(r'"""[\s\S]*?"""+|' + r"'''[\s\S]*?'''")
-_HEREDOC = re.compile(r"""(?<!<)<<(?!<)-?[ \t]*\\?(['"]?)([A-Za-z_]\w*)\1[^\n]*\n(?:[^\n]*\n)*?\t*\2(?=\r?\n|$)""")
+_HEREDOC = re.compile(
+    r"""(?<!<)<<(?!<)-?[ \t]*\\?(['"]?)([A-Za-z_]\w*)\1(?=[\s;&|<>()])"""
+    r"""([^\n]*\n)((?:[^\n]*\n)*?\t*\2(?=\r?\n|$))"""
+)
+_EXPANSION_TOKENS = re.compile(r"\\.|'[^']*'|\$\{|\}")
 
 IGNORED_DIRS = {
     ".git", "target", "node_modules", ".build", "build", "dist", ".idea", ".vscode",
@@ -150,15 +167,21 @@ def _inside_word(source: str, i: int, cfg: dict) -> bool:
     after = cfg.get("comment_after")
     if not after or i == 0:
         return False
-    escaped = i > 1 and source[i - 2] == "\\"
-    return source[i - 1] not in after or escaped
+    escaped = cfg.get("backslash_escapes") and i > 1 and source[i - 2] == "\\"
+    return source[i - 1] not in after or bool(escaped)
+
+
+def _expansion_depth(text: str) -> int:
+    depth = 0
+    for token in (m.group(0) for m in _EXPANSION_TOKENS.finditer(text)):
+        depth = depth + 1 if token == "${" else max(depth - 1, 0) if token == "}" else depth
+    return depth
 
 
 def _inside_expansion(source: str, i: int, cfg: dict) -> bool:
     if not cfg.get("parameter_expansion"):
         return False
-    before = source[source.rfind("\n", 0, i) + 1 : i]
-    return "${" in before and "}" not in before[before.rfind("${") :]
+    return _expansion_depth(source[source.rfind("\n", 0, i) + 1 : i]) > 0
 
 
 def line_opener(source: str, i: int, cfg: dict) -> str | None:
@@ -168,20 +191,51 @@ def line_opener(source: str, i: int, cfg: dict) -> str | None:
     return found
 
 
-_VERBATIM = {"triple_double": _TRIPLE_DOUBLE, "triple_either": _TRIPLE_EITHER, "heredoc": _HEREDOC}
+def _is_raw_prefix(source: str, i: int) -> bool:
+    return i > 0 and source[i - 1] == "r" and (i == 1 or not re.match(r"[\w$]", source[i - 2]))
 
 
-def literal_span(source: str, i: int, out: list[str], cfg: dict) -> str | None:
-    """Return the literal starting at ``i`` that must be copied without scanning."""
-    kind = cfg.get("verbatim")
-    if kind:
-        found = _VERBATIM[kind].match(source, i)
-        return found.group(0) if found else None
+def _dart_string(source: str, i: int) -> re.Match | None:
+    return (_TRIPLE_EITHER if _is_raw_prefix(source, i) else _TRIPLE_EITHER_ESCAPED).match(source, i)
+
+
+def _swift_string(source: str, i: int) -> re.Match | None:
+    hashes = i - len(source[:i].rstrip("#"))
+    if not hashes:
+        return _TRIPLE_DOUBLE_ESCAPED.match(source, i)
+    # In `#"""` strings a backslash escapes nothing, and only `"""` plus the same `#` run closes them.
+    return re.compile(r'"""[\s\S]*?"""' + "#" * hashes).match(source, i)
+
+
+_VERBATIM = {"triple_double": _TRIPLE_DOUBLE.match, "dart": _dart_string, "swift": _swift_string}
+
+
+def _heredoc(source: str, i: int, cfg: dict) -> tuple[int, str] | None:
+    found = _HEREDOC.match(source, i)
+    if not found:
+        return None
+    # The rest of the header line is ordinary shell, so a comment there is removed; the body is kept.
+    header = source[i : found.start(3)] + _scan(found.group(3), cfg)
+    return len(found.group(0)), header + found.group(4)
+
+
+def _verbatim(source: str, i: int, cfg: dict) -> tuple[int, str] | None:
+    kind = cfg["verbatim"]
+    if kind == "heredoc":
+        return _heredoc(source, i, cfg)
+    found = _VERBATIM[kind](source, i)
+    return (len(found.group(0)), found.group(0)) if found else None
+
+
+def literal_span(source: str, i: int, out: list[str], cfg: dict) -> tuple[int, str] | None:
+    """Return how many source characters the literal at ``i`` spans and the text to emit for it."""
+    if cfg.get("verbatim"):
+        return _verbatim(source, i, cfg)
     if not cfg.get("regex_literal"):
         return None
     found = _REGEX_LITERAL.match(source, i)
     if found and _BEFORE_REGEX.search("".join(out[-256:]).rstrip()):
-        return found.group(0)
+        return len(found.group(0)), found.group(0)
     return None
 
 
@@ -193,7 +247,10 @@ def strip_source(source: str, cfg: dict) -> str:
             return source
         shebang = source[: newline_idx + 1]
         source = source[newline_idx + 1 :]
+    return shebang + remove_comment_blank_lines(source, _scan(source, cfg))
 
+
+def _scan(source: str, cfg: dict) -> str:
     out = []
     i = 0
     n = len(source)
@@ -265,8 +322,9 @@ def strip_source(source: str, cfg: dict) -> str:
 
             literal = literal_span(source, i, out, cfg)
             if literal:
-                out.extend(literal)
-                i += len(literal)
+                consumed, emitted = literal
+                out.extend(emitted)
+                i += consumed
                 continue
 
             if c == '"':
@@ -385,7 +443,7 @@ def strip_source(source: str, cfg: dict) -> str:
                 continue
             i += 1
 
-    return shebang + remove_comment_blank_lines(source, "".join(out))
+    return "".join(out)
 
 
 def remove_comment_blank_lines(original: str, cleaned: str) -> str:
