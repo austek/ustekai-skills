@@ -1,4 +1,4 @@
-import type { BabysitState, Entry, Tab, View } from '../types'
+import type { Autonomy, BabysitState, CodeRabbitMode, Entry, Tab, View } from '../types'
 
 export const SCHEMA_VERSION = 1
 export const STATE_DIR = '.cache/babysit-pr'
@@ -21,6 +21,13 @@ const optionalWords = (value: unknown): string | undefined => (words(value) === 
 
 const optionalTime = (value: unknown): number | undefined => (whole(value) === 0 ? undefined : whole(value))
 
+// The values reach a command line, so anything outside these lists is dropped.
+const AUTONOMY: readonly Autonomy[] = ['off', 'low', 'medium', 'high']
+const CODERABBIT: readonly CodeRabbitMode[] = ['ask', 'auto']
+
+const oneOf = <T extends string>(allowed: readonly T[], value: unknown): T | undefined =>
+  allowed.find(a => a === value)
+
 const jsonOrUndefined = (raw: string): unknown => {
   try {
     return JSON.parse(raw)
@@ -42,6 +49,10 @@ const entryOf = (o: Record<string, unknown>, state: BabysitState): Entry => ({
   openThreads: whole(o.openThreads),
   nextReviewAt: optionalTime(o.nextReviewAt),
   next: optionalWords(o.next),
+  autonomy: oneOf(AUTONOMY, o.autonomy),
+  coderabbit: oneOf(CODERABBIT, o.coderabbit),
+  watch: o.watch === true,
+  maintainer: o.maintainer === true,
   updatedAt: whole(o.updatedAt),
 })
 
@@ -95,8 +106,12 @@ export function ageText(updatedAt: number, now: number): string {
 
 export const WAKE_COMMAND = 'babysit-pr-oss'
 
-/** The arguments that run one babysit cycle now; the carried flags of a scheduled wake-up are not in the state file, so defaults apply. */
-export const wakeArgsOf = (e: Entry): string => `${e.repo}#${e.pr} --cycles 1`
+/** The arguments that run one babysit cycle now; a flag the state file lacks falls back to autonomy off, CodeRabbit ask and no watch. */
+export const wakeArgsOf = (e: Entry): string => {
+  const flags = `--autonomy ${e.autonomy ?? 'off'} --coderabbit ${e.coderabbit ?? 'ask'}`
+  const switches = `${e.maintainer ? ' --maintainer' : ''}${e.watch ? '' : ' --no-watch'}`
+  return `${e.repo}#${e.pr} --cycles 1 ${flags}${switches}`
+}
 
 /** A merged or closed PR has nothing left to wake. */
 export const canWake = (e: Entry): boolean => e.state !== 'CLOSED'

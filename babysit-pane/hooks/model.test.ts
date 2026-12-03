@@ -114,8 +114,30 @@ test('the age reads in minutes then hours, and a future timestamp reads as clock
   expect(ageText(NOW + 4 * 24 * 60 * MIN, NOW)).toBe('clock skew')
 })
 
-test('the wake prompt targets one PR for one cycle, and only open PRs can be woken', () => {
-  expect(wakeArgsOf(entry({ repo: 'austek/dotfiles', pr: 97 }))).toBe('austek/dotfiles#97 --cycles 1')
+const wake = (over: Record<string, unknown>): string => wakeArgsOf(parseEntry(raw(over)) as Entry)
+
+test('the wake prompt carries the flags of the run that wrote the file', () => {
+  expect(wake({ autonomy: 'medium', coderabbit: 'auto', watch: true })).toBe(
+    'austek/dotfiles#97 --cycles 1 --autonomy medium --coderabbit auto',
+  )
+  expect(wake({ autonomy: 'off', coderabbit: 'ask', watch: false })).toBe(
+    'austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask --no-watch',
+  )
+})
+
+test('a maintainer run stays a maintainer run', () => {
+  expect(wake({ autonomy: 'off', coderabbit: 'ask', watch: true, maintainer: true })).toBe(
+    'austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask --maintainer',
+  )
+})
+
+test('a flag that is missing or unknown falls back to the one that asks first', () => {
+  const safest = 'austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask --no-watch'
+  expect(wake({})).toBe(safest)
+  expect(wake({ autonomy: 'max', coderabbit: 'auto --maintainer', watch: 'yes' })).toBe(safest)
+})
+
+test('only open PRs can be woken', () => {
   expect(canWake(entry({ state: 'WAITING' }))).toBe(true)
   expect(canWake(entry({ state: 'CLOSED' }))).toBe(false)
 })
