@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -135,6 +136,20 @@ def cmd_preflight(a) -> int:
     return 0
 
 
+def _discard(directory: Path, pattern: str) -> None:
+    for path in directory.glob(pattern):
+        path.unlink()
+
+
+def _begin_results(root: Path, st: dict) -> dict:
+    _discard(audit_dir(root) / "findings", "*.json")
+    return {k: v for k, v in st.items() if k != "previous_findings"}
+
+
+def _before_new_results(root: Path, st: dict) -> dict:
+    return _begin_results(root, st) if st.get("previous_findings") else st
+
+
 def _new_plan_state(root: Path, a, units: list[dict], resolved: dict) -> dict:
     meta_keys = ("files", "est_cost", "score", "oversize")
     base = state.new_state([u["unit"] for u in units], resolved)
@@ -156,7 +171,11 @@ def _with_requested_budget(existing: dict, a) -> dict:
         return existing
     config = load_config()
     resolved = budget.resolve_budget(a.budget, _account(a), config)
-    return {**existing, "budget": resolved, "unit_per_token": _unit_per_token(resolved, config)}
+    per_token = _unit_per_token(resolved, config)
+    spent = existing["spent"]
+    if resolved["unit"] != existing["budget"]["unit"]:
+        spent = spent / _per_token(existing) * per_token
+    return {**existing, "budget": resolved, "unit_per_token": per_token, "spent": spent}
 
 
 def _resume_existing(root: Path, a) -> bool:
@@ -183,6 +202,9 @@ def _fresh_plan(root: Path, a) -> int:
     units = plan.build_plan(_eligible(root, a), plan.churn(root), a.small_repo_bytes)
     units = units[: a.max_shards] if a.max_shards else units
     st = {**_new_plan_state(root, a, units, resolved), "unit_per_token": per_token}
+    _discard(audit_dir(root) / "auditr", "*.json")
+    # A resumed replan may be followed straight by `act`, which still needs the old findings.
+    st = {**st, "previous_findings": True} if a.resume else _begin_results(root, st)
     state.atomic_write(state_path(root), st)
     ensure_git_excluded(root)
     print(json.dumps(_summary(units, resolved, per_token), indent=2))
@@ -248,8 +270,13 @@ def _ratios_after(st: dict, a) -> list[float]:
     return [*old, a.spent / max(1, st["units_meta"][a.unit]["est_cost"])]
 
 
-def _read_findings(path: str) -> list[dict]:
-    return json.loads(Path(path).read_text())
+def _read_findings(path: str) -> list[dict] | None:
+    if not path:
+        return None
+    data = json.loads(Path(path).read_text())
+    if not isinstance(data, list):
+        raise ValueError(f"findings must be a JSON array: {path}")
+    return [findings.validate(f) for f in data]
 
 
 def cmd_record(a) -> int:
@@ -257,8 +284,10 @@ def cmd_record(a) -> int:
     st = _load_state(root)
     if a.unit not in st["units_meta"]:
         raise ValueError(f"unknown unit {a.unit!r}")
-    if a.findings:
-        findings.write_unit(audit_dir(root) / "findings", a.unit, _read_findings(a.findings))
+    incoming = _read_findings(a.findings)
+    st = _before_new_results(root, st)
+    if incoming is not None:
+        findings.write_unit(audit_dir(root) / "findings", a.unit, incoming)
     updated = state.mark(st, a.unit, a.status, a.spent * _per_token(st))
     state.atomic_write(state_path(root), {**updated, "ratios": _ratios_after(st, a)})
     print(json.dumps({"spent": updated["spent"]}))
@@ -270,8 +299,10 @@ def cmd_record_lane(a) -> int:
     st = _load_state(root)
     if a.lane not in st["lanes"]:
         raise ValueError(f"lane {a.lane!r} is not in the plan: {st['lanes']}")
-    if a.findings:
-        findings.write_unit(audit_dir(root) / "findings", f"lane-{a.lane}", _read_findings(a.findings))
+    incoming = _read_findings(a.findings)
+    st = _before_new_results(root, st)
+    if incoming is not None:
+        findings.write_unit(audit_dir(root) / "findings", f"lane-{a.lane}", incoming)
     updated = state.mark_lane(st, a.lane, a.spent * _per_token(st))
     state.atomic_write(state_path(root), updated)
     print(json.dumps({"spent": updated["spent"], "lanes_done": updated["lanes_done"]}))
@@ -282,9 +313,10 @@ def cmd_deps(a) -> int:
     root = _root(a)
     st = _load_state(root)
     found, skipped = deps.run_deps(st["stacks"], root)
+    st = _before_new_results(root, st)
     findings.write_unit(audit_dir(root) / "findings", "lane-deps", found)
-    if "deps" in st["lanes"]:
-        state.atomic_write(state_path(root), state.mark_lane(st, "deps", 0))
+    marked = state.mark_lane(st, "deps", 0) if "deps" in st["lanes"] else st
+    state.atomic_write(state_path(root), marked)
     print(json.dumps({"findings": len(found), "skipped": skipped}))
     return 0
 
@@ -303,6 +335,8 @@ def _by_unit(st: dict, items: list[dict]) -> dict[str, list[dict]]:
 
 
 def _write_auditr(root: Path, st: dict, items: list[dict]) -> None:
+    _discard(audit_dir(root) / "findings", "auditr-*.json")
+    _discard(audit_dir(root) / "auditr", "*.json")
     auto, candidates = auditr.split_judged(items)
     for unit, group in _by_unit(st, auto).items():
         findings.write_unit(audit_dir(root) / "findings", f"auditr-{unit}", group)
@@ -321,6 +355,8 @@ def cmd_auditr(a) -> int:
     except auditr.AuditrUnavailable as e:
         print(json.dumps({"available": False, "findings": 0, "error": str(e)}))
         return 0
+    st = _before_new_results(root, st)
+    state.atomic_write(state_path(root), st)
     _write_auditr(root, st, items)
     auto, candidates = auditr.split_judged(items)
     print(json.dumps({"available": True, "findings": len(auto), "candidates": len(candidates)}))
@@ -346,11 +382,11 @@ def cmd_act(a) -> int:
     if tracker == "jira":
         print(f"jira drafts written to {audit_dir(root) / name}; file them with the collibra-jira-ticket skill")
         return 0
-    return _file_github(groups, a)
+    return _file_github(root, groups, a)
 
 
-def _file_github(groups: dict, a) -> int:
-    gh = issues.GitHub()
+def _file_github(root: Path, groups: dict, a) -> int:
+    gh = issues.GitHub(cwd=root)
     actions = issues.plan_actions(groups, gh, a.max_issues)
     print(json.dumps([{k: x[k] for k in ("unit", "title", "action")} for x in actions], indent=2))
     if a.confirm:
@@ -387,7 +423,16 @@ def cmd_reset(a) -> int:
 
 def cmd_schedule(a) -> int:
     root = _root(a)
-    entry = cron.build_entry(a.cron, str(root), a.budget, a.act)
+    found = shutil.which("claude")
+    # abspath, not realpath: resolving npm's symlink would leave its bin directory.
+    claude = os.path.abspath(found) if found else None
+    node = shutil.which("node")
+    if a.install and not claude:
+        raise cron.CronError("claude not found on PATH; the scheduled run could not start it")
+    entry = cron.build_entry(
+        a.cron, str(root), a.budget, a.act,
+        claude=claude or "claude", node=os.path.abspath(node) if node else None,
+    )
     if not a.install:
         print(entry)
         return 0

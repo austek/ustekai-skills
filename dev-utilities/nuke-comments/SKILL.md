@@ -45,9 +45,14 @@ or a URL in a string. It needs nothing beyond Python 3's standard library.
 
 Supported by extension:
 - **Rust** (`.rs`) — `//`, `/* */` (nested), and `r"..."` / `r#"..."#` raw strings
-- **C-family** (`.c .h .cpp .hpp .cc .cxx .java .scala .kt .kts .js .jsx .mjs .cjs .ts .tsx .proto .go .cs .swift .php .dart .zig .jsonc`) — `//`, `/* */`
-- **Hash-family** (`.py .pyw .sh .bash .zsh .rb .yaml .yml .toml .r .pl .pm`, `Dockerfile`) — `#`
-- **Dash-family** (`.sql .lua .hs`) — `--`, plus `/* */` for SQL
+- **C-family** (`.c .h .cpp .hpp .cc .cxx .java .proto .go .cs .php .zig .jsonc`) — `//`, `/* */`
+- **Nesting C-family** (`.scala .kt .kts .swift .dart`) — `//`, `/* */` (nested)
+- **JavaScript/TypeScript** (`.js .jsx .mjs .cjs .ts .tsx`) — `//`, `/* */`, with regex literals kept
+- **Hash-family** (`.py .pyw .rb .toml .r .pl .pm`, `Dockerfile`) — `#`
+- **Shell and YAML** (`.sh .bash .zsh .yaml .yml`) — `#` at the start of a word only; shell `${...}` and heredoc bodies are kept
+- **SQL** (`.sql`) — `--`, `/* */`
+- **Lua** (`.lua`) — `--`, `--[[ ]]` at any `=` level
+- **Haskell** (`.hs`) — `--`, `{- -}` (nested); `{-# #-}` pragmas are kept
 
 Anything else (e.g. plain YAML edge cases, exotic languages) is skipped
 silently — the tool never guesses at a syntax it wasn't given.
