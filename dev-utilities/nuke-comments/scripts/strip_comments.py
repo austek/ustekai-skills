@@ -200,7 +200,12 @@ def _dart_string(source: str, i: int) -> re.Match | None:
 
 
 def _swift_string(source: str, i: int) -> re.Match | None:
-    hashes = i - len(source[:i].rstrip("#"))
+    if not source.startswith('"""', i):
+        return None
+    start = i
+    while start > 0 and source[start - 1] == "#":
+        start -= 1
+    hashes = i - start
     if not hashes:
         return _TRIPLE_DOUBLE_ESCAPED.match(source, i)
     # In `#"""` strings a backslash escapes nothing, and only `"""` plus the same `#` run closes them.
