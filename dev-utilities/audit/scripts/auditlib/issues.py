@@ -4,10 +4,13 @@ import hashlib
 import json
 import re
 import subprocess
+from pathlib import Path
 
 from auditlib import plan
 
 _MARKER = re.compile(r"<!-- audit-fp:([0-9a-f]+) -->")
+# The REST issues endpoint also returns pull requests, and a null body for an empty one.
+_ISSUE_ROWS = '.[] | select(.pull_request | not) | {number, state, body: (.body // "")}'
 
 
 class TrackerError(RuntimeError):
@@ -57,12 +60,13 @@ def detect_tracker(remote_url: str) -> str:
 
 
 class GitHub:
-    def __init__(self, runner=subprocess.run):
+    def __init__(self, runner=subprocess.run, cwd: Path | None = None):
         self._runner = runner
+        self._cwd = cwd
 
     def _gh(self, *args: str) -> str:
         try:
-            result = self._runner(["gh", *args], capture_output=True, text=True)
+            result = self._runner(["gh", *args], capture_output=True, text=True, cwd=self._cwd)
         except FileNotFoundError as e:
             raise TrackerError("gh CLI not found") from e
         if result.returncode:
@@ -73,6 +77,13 @@ class GitHub:
         out = self._gh("issue", "list", "--label", label, "--state", "all", "--json", "number,state,body")
         return json.loads(out or "[]")
 
+    def filed(self) -> list[dict]:
+        """Return every issue that carries a finding marker, whichever unit filed it."""
+        out = self._gh("api", "--paginate", "repos/{owner}/{repo}/issues?state=all&per_page=100", "--jq", _ISSUE_ROWS)
+        # `splitlines` would also break on U+0085 and U+2028, which JSON leaves unescaped.
+        entries = [json.loads(line) for line in out.split("\n") if line]
+        return [e for e in entries if _MARKER.search(e["body"])]
+
     def create(self, title: str, body: str, label: str) -> None:
         self._gh("label", "create", label, "--force")
         self._gh("issue", "create", "--title", title, "--body", body, "--label", label)
@@ -81,18 +92,28 @@ class GitHub:
         self._gh("issue", "edit", str(number), "--body", body)
 
 
-def _action(unit: str, items: list[dict], tracker) -> dict:
-    rendered = render(unit, items)
-    existing = tracker.search(rendered["label"])
-    verdict = decide(existing, {i["fingerprint"] for i in items})
-    return {**rendered, "action": verdict, "existing": existing}
+def _is_open(entry: dict) -> bool:
+    return entry["state"].upper() == "OPEN"
+
+
+def _action(unit: str, items: list[dict], tracker, filed: list[dict]) -> dict:
+    own = tracker.search(unit_label(unit))
+    target = next((e for e in own if _is_open(e)), None)
+    elsewhere = _known([e for e in filed if _is_open(e) and (not target or e["number"] != target["number"])])
+    fresh = [i for i in items if i["fingerprint"] not in elsewhere]
+    if not fresh:
+        return {**render(unit, items), "action": "skip", "existing": own}
+    history = own + [e for e in filed if not _is_open(e)]
+    verdict = decide(history, {i["fingerprint"] for i in fresh})
+    return {**render(unit, fresh), "action": verdict, "existing": own}
 
 
 def plan_actions(groups: dict[str, list[dict]], tracker, max_issues: int) -> list[dict]:
     actions: list[dict] = []
     remaining = max_issues
+    filed = tracker.filed() if groups else []
     for unit, items in groups.items():
-        action = _action(unit, items, tracker)
+        action = _action(unit, items, tracker, filed)
         if action["action"] == "skip":
             actions.append(action)
         elif remaining > 0:

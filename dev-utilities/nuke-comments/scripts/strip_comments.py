@@ -8,6 +8,7 @@ Supports:
 """
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -21,33 +22,104 @@ SYNTAX_CONFIG = {
     },
     "c_family": {
         "exts": {
-            ".c", ".h", ".cpp", ".hpp", ".cc", ".cxx", ".java", ".scala", ".kt", ".kts",
-            ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".proto", ".go", ".cs", ".swift",
-            ".php", ".dart", ".zig", ".jsonc",
+            ".c", ".h", ".cpp", ".hpp", ".cc", ".cxx", ".java", ".proto", ".go", ".cs",
+            ".php", ".zig", ".jsonc",
         },
         "line": ["//"],
         "block": [("/*", "*/")],
         "nest_block": False,
         "raw_string": None,
     },
+    "c_nesting": {
+        "exts": {".scala", ".kt", ".kts", ".swift"},
+        "line": ["//"],
+        "block": [("/*", "*/")],
+        "nest_block": True,
+        "raw_string": None,
+        "verbatim": "triple_double",
+    },
+    "dart": {
+        "exts": {".dart"},
+        "line": ["//"],
+        "block": [("/*", "*/")],
+        "nest_block": True,
+        "raw_string": None,
+        "verbatim": "triple_either",
+    },
+    "javascript": {
+        "exts": {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"},
+        "line": ["//"],
+        "block": [("/*", "*/")],
+        "nest_block": False,
+        "raw_string": None,
+        "regex_literal": True,
+    },
     "hash_family": {
         "exts": {
-            ".py", ".pyw", ".sh", ".bash", ".zsh", ".rb", ".yaml", ".yml", ".toml", ".r",
-            ".pl", ".pm", "dockerfile", ".dockerfile",
+            ".py", ".pyw", ".rb", ".toml", ".r", ".pl", ".pm", "dockerfile", ".dockerfile",
         },
         "line": ["#"],
         "block": [],
         "nest_block": False,
         "raw_string": "python",
     },
-    "dash_family": {
-        "exts": {".sql", ".lua", ".hs"},
+    "shell": {
+        "exts": {".sh", ".bash", ".zsh"},
+        "line": ["#"],
+        "block": [],
+        "nest_block": False,
+        "raw_string": "python",
+        "comment_after": " \t\r\n;&|()<>",
+        "parameter_expansion": True,
+        "verbatim": "heredoc",
+    },
+    "yaml": {
+        "exts": {".yaml", ".yml"},
+        "line": ["#"],
+        "block": [],
+        "nest_block": False,
+        "raw_string": "python",
+        "comment_after": " \t\r\n",
+    },
+    "sql": {
+        "exts": {".sql"},
         "line": ["--"],
         "block": [("/*", "*/")],
         "nest_block": False,
         "raw_string": None,
     },
+    "lua": {
+        "exts": {".lua"},
+        "line": ["--"],
+        "block": [],
+        "nest_block": False,
+        "raw_string": None,
+        "long_bracket": True,
+    },
+    "haskell": {
+        "exts": {".hs"},
+        "line": ["--"],
+        "block": [("{-", "-}")],
+        "nest_block": True,
+        "raw_string": None,
+    },
 }
+
+_LUA_LONG_COMMENT = re.compile(r"--\[(=*)\[")
+# Without the trailing lookahead, two divisions on a line read as one regex and hide what follows.
+_REGEX_LITERAL = re.compile(
+    r"/(?![/*>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[dgimsuvy]*"
+    r"(?=[ \t]*(?:[).,;:\]}|&?=!+\r\n<>-]|(?:in|instanceof|as)\b|$)|[ \t]+/[/*])"
+)
+# `<` is absent so that a JSX closing tag is never read as the start of a regex.
+_BEFORE_REGEX = re.compile(
+    r"(?:^|[(,=:\[&|?{};}*%>~^]|(?<![\w)\]])!|(?<!\+)\+|(?<!-)-"
+    r"|(?<![.\w$])(?:return|typeof|case|delete|void|throw|new|in|of|instanceof|yield|await|else|do|default)"
+    r"|\b(?:if|while)\s*\((?:[^()]|\([^()]*\))*\))$"
+)
+_TRIPLE_DOUBLE = re.compile(r'"""[\s\S]*?"""+')
+_TRIPLE_EITHER = re.compile(r'"""[\s\S]*?"""+|' + r"'''[\s\S]*?'''")
+_HEREDOC = re.compile(r"""(?<!<)<<(?!<)-?[ \t]*\\?(['"]?)([A-Za-z_]\w*)\1[^\n]*\n(?:[^\n]*\n)*?\t*\2(?=\r?\n|$)""")
 
 IGNORED_DIRS = {
     ".git", "target", "node_modules", ".build", "build", "dist", ".idea", ".vscode",
@@ -64,6 +136,55 @@ def get_syntax(path: Path):
     return None
 
 
+def block_opener(source: str, i: int, cfg: dict) -> tuple[str, str] | None:
+    if cfg.get("long_bracket"):
+        found = _LUA_LONG_COMMENT.match(source, i)
+        return (found.group(0), f"]{found.group(1)}]") if found else None
+    # The compiler reads Haskell pragmas, so removing one changes the program.
+    if source.startswith("{-#", i):
+        return None
+    return next((pair for pair in cfg["block"] if source.startswith(pair[0], i)), None)
+
+
+def _inside_word(source: str, i: int, cfg: dict) -> bool:
+    after = cfg.get("comment_after")
+    if not after or i == 0:
+        return False
+    escaped = i > 1 and source[i - 2] == "\\"
+    return source[i - 1] not in after or escaped
+
+
+def _inside_expansion(source: str, i: int, cfg: dict) -> bool:
+    if not cfg.get("parameter_expansion"):
+        return False
+    before = source[source.rfind("\n", 0, i) + 1 : i]
+    return "${" in before and "}" not in before[before.rfind("${") :]
+
+
+def line_opener(source: str, i: int, cfg: dict) -> str | None:
+    found = next((d for d in cfg["line"] if source.startswith(d, i)), None)
+    if not found or _inside_word(source, i, cfg) or _inside_expansion(source, i, cfg):
+        return None
+    return found
+
+
+_VERBATIM = {"triple_double": _TRIPLE_DOUBLE, "triple_either": _TRIPLE_EITHER, "heredoc": _HEREDOC}
+
+
+def literal_span(source: str, i: int, out: list[str], cfg: dict) -> str | None:
+    """Return the literal starting at ``i`` that must be copied without scanning."""
+    kind = cfg.get("verbatim")
+    if kind:
+        found = _VERBATIM[kind].match(source, i)
+        return found.group(0) if found else None
+    if not cfg.get("regex_literal"):
+        return None
+    found = _REGEX_LITERAL.match(source, i)
+    if found and _BEFORE_REGEX.search("".join(out[-256:]).rstrip()):
+        return found.group(0)
+    return None
+
+
 def strip_source(source: str, cfg: dict) -> str:
     shebang = ""
     if "#" in cfg["line"] and source.startswith("#!"):
@@ -77,8 +198,6 @@ def strip_source(source: str, cfg: dict) -> str:
     i = 0
     n = len(source)
 
-    line_delims = cfg["line"]
-    block_pairs = cfg["block"]
     nest_block = cfg["nest_block"]
     raw_mode = cfg["raw_string"]
 
@@ -95,6 +214,7 @@ def strip_source(source: str, cfg: dict) -> str:
     state = STATE_CODE
     comment_depth = 0
     raw_rust_hashes = 0
+    active_block_open = ""
     active_block_close = ""
 
     while i < n:
@@ -128,26 +248,25 @@ def strip_source(source: str, cfg: dict) -> str:
                     i += 3
                     continue
 
-            is_line_comment = False
-            for l_delim in line_delims:
-                if source.startswith(l_delim, i):
-                    state = STATE_LINE_COMMENT
-                    i += len(l_delim)
-                    is_line_comment = True
-                    break
-            if is_line_comment:
+            # Block openers go first: Lua's `--[[` also matches its line delimiter.
+            block = block_opener(source, i, cfg)
+            if block:
+                state = STATE_BLOCK_COMMENT
+                active_block_open, active_block_close = block
+                comment_depth = 1
+                i += len(active_block_open)
                 continue
 
-            is_block_comment = False
-            for b_open, b_close in block_pairs:
-                if source.startswith(b_open, i):
-                    state = STATE_BLOCK_COMMENT
-                    active_block_close = b_close
-                    comment_depth = 1
-                    i += len(b_open)
-                    is_block_comment = True
-                    break
-            if is_block_comment:
+            line = line_opener(source, i, cfg)
+            if line:
+                state = STATE_LINE_COMMENT
+                i += len(line)
+                continue
+
+            literal = literal_span(source, i, out, cfg)
+            if literal:
+                out.extend(literal)
+                i += len(literal)
                 continue
 
             if c == '"':
@@ -188,9 +307,9 @@ def strip_source(source: str, cfg: dict) -> str:
             i += 1
 
         elif state == STATE_BLOCK_COMMENT:
-            if nest_block and source.startswith("/*", i):
+            if nest_block and source.startswith(active_block_open, i):
                 comment_depth += 1
-                i += 2
+                i += len(active_block_open)
             elif source.startswith(active_block_close, i):
                 comment_depth -= 1
                 i += len(active_block_close)
