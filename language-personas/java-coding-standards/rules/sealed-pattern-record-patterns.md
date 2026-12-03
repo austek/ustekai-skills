@@ -38,7 +38,7 @@ String describe(PaymentMethod method) {
 ```
 
 ## Notes
-- A component pattern can itself be a type pattern or nested record pattern, e.g. `case Order(Customer(String name), _)` — the `_` unnamed pattern (Java 21+) discards a component the branch does not need.
+- A component pattern can itself be a type pattern or nested record pattern, e.g. `case Order(Customer(String name), _)` — the `_` unnamed pattern (Java 22+, JEP 456) discards a component the branch does not need.
 - Use `var` in a component position (`case Card(var number, var expiry)`) to let the compiler infer each component's declared type rather than restating it.
 - A guarded pattern (`case Card c when c.expiry().isBefore(now)`) adds a boolean condition to a case without giving up exhaustiveness on the unguarded cases.
 

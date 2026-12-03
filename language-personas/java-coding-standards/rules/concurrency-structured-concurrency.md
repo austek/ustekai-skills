@@ -1,16 +1,16 @@
 ---
-title: Use StructuredTaskScope for Fan-Out/Fan-In Tasks
+title: Try StructuredTaskScope (Preview) for Fan-Out/Fan-In Outside Production
 impact: MEDIUM
 impactDescription: subtasks cannot outlive their scope, so cancellation and error propagation are automatic
 tags: [concurrency, structured-concurrency, virtual-threads, preview]
 ---
 
-# Use StructuredTaskScope for Fan-Out/Fan-In Tasks [MEDIUM]
+# Try StructuredTaskScope (Preview) for Fan-Out/Fan-In Outside Production [MEDIUM]
 
 ## Description
 `StructuredTaskScope` treats a group of concurrent subtasks as a single unit of work: they are forked from one scope, and the scope does not exit until every subtask completes, fails, or is cancelled together. This closes the gap that hand-rolled `Future`/`ExecutorService` fan-out leaves open — a sibling task that keeps running after another one fails, or a thread leaked past the method that started it. A `Joiner` policy on the scope (e.g., "fail fast if any subtask fails," "succeed as soon as one does") governs that propagation declaratively instead of via manual bookkeeping.
 
-**Preview status**: StructuredTaskScope is not a stable API. It shipped as a preview feature in Java 21 (JEP 453) and has been revised in every subsequent preview (JEP 462, JEP 480, JEP 499, JEP 505 in Java 25, JEP 525 in Java 26, and JEP 533 in Java 27) — the shape below reflects the JEP 499-and-later `open()`/`Joiner` API, which differs from the `ShutdownOnFailure`/`ShutdownOnSuccess` subclasses of the original JEP 453 preview. It requires `--enable-preview` to compile and run. Check your target JDK's release notes before depending on it in production, and expect the API to still be in motion.
+**Preview status**: StructuredTaskScope is not a stable API. It shipped as a preview feature in Java 21 (JEP 453) and has been revised in every subsequent preview (JEP 462, JEP 480, JEP 499, JEP 505 in Java 25, JEP 525 in Java 26, and JEP 533 in Java 27) — the shape below reflects the `open()`/`Joiner` API of Java 25 (JEP 505) and later, which differs from the `ShutdownOnFailure`/`ShutdownOnSuccess` subclasses of the original JEP 453 preview. It requires `--enable-preview` to compile and run. Keep it out of production (`modern-java-no-preview-in-production`): use it in spikes and experimental source sets, and write production fan-out with `ExecutorService` or `CompletableFuture`.
 
 ## Bad Example
 ```java

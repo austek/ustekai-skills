@@ -40,7 +40,7 @@ Coordinate shared state and background work safely across threads and virtual th
 | Rule | Description |
 |------|-------------|
 | [concurrency-executor-service-lifecycle](rules/concurrency-executor-service-lifecycle.md) | Always shut down an ExecutorService |
-| [concurrency-structured-concurrency](rules/concurrency-structured-concurrency.md) | Use StructuredTaskScope for fan-out/fan-in tasks |
+| [concurrency-structured-concurrency](rules/concurrency-structured-concurrency.md) | Try StructuredTaskScope (preview) for fan-out/fan-in outside production |
 | [concurrency-scoped-values-over-threadlocal](rules/concurrency-scoped-values-over-threadlocal.md) | Use ScopedValue instead of ThreadLocal for per-request context |
 
 ### API Design [HIGH]

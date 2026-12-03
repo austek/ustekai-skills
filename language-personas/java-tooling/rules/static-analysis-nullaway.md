@@ -12,7 +12,7 @@ NullAway (Uber) is an Error Prone check that performs a fast, type-based nullabi
 
 Because it defaults every unannotated type to non-null, turning NullAway on repo-wide against an existing, unannotated codebase produces a wall of findings on day one and stalls adoption. `-XepOpt:NullAway:AnnotatedPackages=com.example.billing` scopes enforcement to specific packages, so a team brings modules under strict null-checking one at a time rather than all at once.
 
-NullAway requires Error Prone already wired into the build (`static-analysis-error-prone-compiler-plugin.md`), since it ships as one of Error Prone's checks rather than a standalone javac plugin — there's no separate compiler integration to configure beyond enabling this one check.
+NullAway requires Error Prone already wired into the build (`static-analysis-error-prone-compiler-plugin.md`), since it runs as an Error Prone plugin rather than a standalone javac plugin. It is not bundled with Error Prone: add `com.uber.nullaway:nullaway` to the `errorprone` configuration, and set exactly one of `NullAway:AnnotatedPackages` or `NullAway:OnlyNullMarked`.
 
 ## Bad Example
 ```java
@@ -28,6 +28,22 @@ void charge(String id) {
 ```
 
 ## Good Example
+```kotlin
+// build.gradle.kts, with the net.ltgt.errorprone plugin applied
+import net.ltgt.gradle.errorprone.errorprone
+
+dependencies {
+    errorprone("com.google.errorprone:error_prone_core:2.53.0")
+    errorprone("com.uber.nullaway:nullaway:0.14.4")
+}
+tasks.withType<JavaCompile>().configureEach {
+    options.errorprone {
+        error("NullAway")
+        option("NullAway:AnnotatedPackages", "com.example.billing")
+    }
+}
+```
+
 ```java
 @Nullable
 Customer lookup(String id) {
