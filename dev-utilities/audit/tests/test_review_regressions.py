@@ -57,7 +57,7 @@ def test_auditr_rescan_clears_findings_of_units_that_are_now_clean(repo, tmp_pat
     tools = tmp_path_factory.mktemp("tools")
     run_env(root, auditr_env(tools, ["hot/a.js"]), "auditr")
     run_env(root, auditr_env(tools, []), "auditr")
-    assert not (root / ".audit" / "findings" / "auditr-hot.json").exists()
+    assert not (root / ".audit" / "findings" / "auditr+hot.json").exists()
     assert not (root / ".audit" / "auditr" / "hot.json").exists()
 
 
@@ -96,31 +96,31 @@ def plan_for(filed_issues, groups):
 
 def test_finding_already_open_under_another_unit_is_not_filed_again():
     acts = plan_for([filed(1, "OPEN", "src/foo", "a")], {".": [f("src/foo/x.py", "a")]})
-    assert [a["action"] for a in acts] == ["skip"]
+    assert [a.kind for a in acts] == ["skip"]
 
 
 def test_only_unfiled_findings_go_into_the_new_issue():
     acts = plan_for([filed(1, "OPEN", "src/foo", "a")], {".": [f("src/foo/x.py", "a"), f("y.py", "b")]})
-    assert acts[0]["action"] == "create"
-    assert marker("b") in acts[0]["body"] and marker("a") not in acts[0]["body"]
+    assert acts[0].kind == "create"
+    assert marker("b") in acts[0].draft.body and marker("a") not in acts[0].draft.body
 
 
 def test_finding_dropped_from_a_rewritten_issue_is_filed_under_its_new_unit():
     acts = plan_for([filed(1, "OPEN", ".", "a")], {".": [f("y.py", "b")], "src": [f("src/x.py", "a")]})
-    assert [a["action"] for a in acts] == ["update", "create"]
-    assert marker("a") in acts[1]["body"]
+    assert [a.kind for a in acts] == ["update", "create"]
+    assert marker("a") in acts[1].draft.body
 
 
 def test_finding_listed_by_an_issue_that_stays_unchanged_is_not_filed_again():
     acts = plan_for([filed(1, "OPEN", ".", "a", "b")], {".": [f("y.py", "b")], "src": [f("src/x.py", "a")]})
-    assert [a["action"] for a in acts] == ["skip", "skip"]
+    assert [a.kind for a in acts] == ["skip", "skip"]
 
 
 def test_update_cut_by_the_issue_cap_does_not_duplicate_its_findings():
     tracker = issues.GitHub(Tracker([filed(1, "OPEN", "A", "f")]))
     groups = {"B": [f("b.py", "f")], "A": [f("a.py", "g")]}
     acts = issues.plan_actions(groups, tracker, 1)
-    assert [a["action"] for a in acts] == ["skip", "update"]
+    assert [a.kind for a in acts] == ["skip", "update"]
 
 
 def test_schedule_adds_the_directory_of_node_to_the_cron_path(repo, tmp_path_factory):
@@ -135,7 +135,7 @@ def test_schedule_adds_the_directory_of_node_to_the_cron_path(repo, tmp_path_fac
 
 def test_finding_closed_under_another_unit_is_a_regression():
     acts = plan_for([filed(1, "CLOSED", "src/foo", "a")], {".": [f("src/foo/x.py", "a")]})
-    assert [a["action"] for a in acts] == ["regression"]
+    assert [a.kind for a in acts] == ["regression"]
 
 
 def test_resume_converts_spend_when_the_budget_unit_changes(repo, tmp_path_factory):
@@ -247,3 +247,20 @@ def test_filed_issues_survive_unicode_line_separators_in_a_body():
     row = {"number": 1, "state": "open", "body": "x\u0085y " + marker("a")}
     gh = issues.GitHub(lambda cmd, **kw: Result(json.dumps(row, ensure_ascii=False) + "\n"))
     assert gh.filed() == [row]
+
+
+@pytest.mark.parametrize("unit", ["auditr-hot", "lane-security"])
+def test_reserved_prefixes_never_collide_with_a_shard_named_like_them(repo, tmp_path_factory, unit):
+    root, git = repo
+    (root / unit).mkdir()
+    (root / unit / "a.js").write_text("x" * 1000)
+    populate(root, git)
+    run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1", "--lanes", "security")
+    tools = tmp_path_factory.mktemp("tools")
+    (tools / "f.json").write_text(json.dumps([finding(f"{unit}/a.js")]))
+    run(root, "record", "--unit", unit, "--spent", "1", "--findings", str(tools / "f.json"))
+    run_env(root, auditr_env(tools, ["hot/a.js"]), "auditr")
+    run(root, "record-lane", "--lane", "security", "--spent", "1", "--findings", str(tools / "f.json"))
+    report = run(root, "report")
+    assert report.returncode == 0, report.stderr
+    assert len(list((root / ".audit" / "findings").glob("*.json"))) == 3

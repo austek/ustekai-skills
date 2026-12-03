@@ -3,6 +3,10 @@ from __future__ import annotations
 import posixpath
 import shlex
 
+from auditlib.errors import CronError
+
+__all__ = ["CronError", "build_entry", "merge"]
+
 SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
 DEFAULT_TOOLS = (
     "Read",
@@ -10,16 +14,14 @@ DEFAULT_TOOLS = (
     "Glob",
     "Skill",
     "Agent",
+    "Edit(.audit/**)",
+    "Edit(//tmp/**)",
     "Bash(python3 *audit.py *)",
     "Bash(git log *)",
     "Bash(git diff *)",
     "Bash(git ls-files *)",
 )
 ALLOWED_ACTS = ("report", "issues")
-
-
-class CronError(ValueError):
-    pass
 
 
 def _check(schedule: str, act: str) -> None:

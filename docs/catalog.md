@@ -123,7 +123,7 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 | `claude-remote` | skill | Start a Remote Control Claude session in tmux, optionally as a systemd user service | Needs tmux; Linux-centric |
 | `claude-settings-split` | skill | Move profile-specific changes out of a shared `settings.json` | Assumes a dotfiles layout with `claude-profiles/` |
 | `context-spend` | skill | Report context cost, estimate the saving from compacting, and warn once per threshold crossing when context passes a threshold | Costs are estimates from static prices; does not run `/compact` or `/clear` for you |
-| `/analysis`, `/pr`, `/story` | command | Draft a technical analysis, PR description or user story | Apply voice rules from your project's `CLAUDE.md`; `/pr` uses a fixed Jira-based template, so it suits Jira workflows only |
+| `/analysis`, `/pr`, `/story` | command | Draft a technical analysis, PR description or user story | Apply voice rules from your project's `CLAUDE.md`; `/pr` uses a Jira-style template and takes the tracker host from its arguments |
 
 ## Keeping this page current
 

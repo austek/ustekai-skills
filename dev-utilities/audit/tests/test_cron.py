@@ -1,5 +1,4 @@
 import pytest
-
 from auditlib import cron
 
 
@@ -51,6 +50,12 @@ def test_percent_budget_is_escaped_for_crontab():
 def test_allowed_tools_never_include_bare_bash():
     assert "Bash" not in cron.DEFAULT_TOOLS
     assert any(t.startswith("Bash(") for t in cron.DEFAULT_TOOLS)
+
+
+def test_allowed_tools_let_a_run_write_findings_and_metrics_only():
+    assert not [t for t in cron.DEFAULT_TOOLS if t.startswith("Write")]
+    edits = [t for t in cron.DEFAULT_TOOLS if t.startswith("Edit")]
+    assert sorted(edits) == ["Edit(.audit/**)", "Edit(//tmp/**)"]
 
 
 def test_entry_starts_a_new_window_each_run():

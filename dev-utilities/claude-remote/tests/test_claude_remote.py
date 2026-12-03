@@ -34,7 +34,7 @@ def _start(tmp_path, *, loop_on_path=False, loop_in_home=False, env_load_on_path
         "PATH": f"{fake_bin}:/usr/bin:/bin",
         "HOME": str(home),
         "TMUX_LOG": str(tmp_path / "tmux.log"),
-        "CLAUDE_REMOTE_SETTINGS": str(tmp_path / "missing.json"),
+        "CLAUDE_REMOTE_SETTINGS": "",
     }
     result = subprocess.run(
         [str(SCRIPT), *extra, str(repo)], env=env, capture_output=True, text=True, check=False
@@ -64,7 +64,7 @@ def test_a_relative_path_entry_still_yields_an_absolute_loop_path(tmp_path):
         "PATH": "bin:/usr/bin:/bin",
         "HOME": str(tmp_path / "home"),
         "TMUX_LOG": str(tmp_path / "tmux.log"),
-        "CLAUDE_REMOTE_SETTINGS": str(tmp_path / "missing.json"),
+        "CLAUDE_REMOTE_SETTINGS": "",
     }
     subprocess.run(
         [str(SCRIPT), str(tmp_path / "my repo")], env=env, cwd=tmp_path, capture_output=True, text=True, check=True,
@@ -155,6 +155,14 @@ def test_spawn_without_server_or_with_a_bad_mode_exits_64(tmp_path, extra):
     assert result.returncode == 64
 
 
+@pytest.mark.parametrize("flag", ["--instal-boot", "-x"])
+def test_an_unknown_flag_exits_64_naming_it(tmp_path, flag):
+    (tmp_path / "repo").mkdir()
+    result = subprocess.run([str(SCRIPT), flag, str(tmp_path / "repo")], capture_output=True, text=True, check=False)
+    assert result.returncode == 64
+    assert flag in result.stderr
+
+
 def test_a_server_never_shares_a_name_with_a_plain_session_on_a_sibling_dir(tmp_path):
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
@@ -162,7 +170,7 @@ def test_a_server_never_shares_a_name_with_a_plain_session_on_a_sibling_dir(tmp_
     (tmp_path / "x" / "repo").mkdir(parents=True)
     (tmp_path / "x" / "repo-server").mkdir()
     env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "TMUX_LOG": str(tmp_path / "tmux.log"),
-           "CLAUDE_REMOTE_SETTINGS": str(tmp_path / "missing.json")}
+           "CLAUDE_REMOTE_SETTINGS": ""}
 
     def name(*args):
         out = subprocess.run([str(SCRIPT), *args], env=env, capture_output=True, text=True, check=True).stdout
@@ -183,7 +191,7 @@ def test_install_boot_bakes_server_and_spawn_into_a_suffixed_unit(tmp_path):
     home.mkdir()
     (tmp_path / "repo").mkdir()
     env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(home), "USER": "tester",
-           "CLAUDE_REMOTE_SETTINGS": str(tmp_path / "missing.json")}
+           "CLAUDE_REMOTE_SETTINGS": ""}
     args = ["--install-boot", "--server", "--spawn", "same-dir", str(tmp_path / "repo")]
     subprocess.run([str(SCRIPT), *args], env=env, capture_output=True, text=True, check=True)
     (unit,) = (home / ".config" / "systemd" / "user").glob("claude-remote-repo-server-*.service")
@@ -206,7 +214,7 @@ def _trust_run(tmp_path, pane_text, *extra):
     _executable(fake_bin / "sleep")
     (tmp_path / "repo").mkdir()
     env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "PANE_TEXT": pane_text,
-           "KEYS_LOG": str(tmp_path / "keys.log"), "CLAUDE_REMOTE_SETTINGS": str(tmp_path / "missing.json")}
+           "KEYS_LOG": str(tmp_path / "keys.log"), "CLAUDE_REMOTE_SETTINGS": ""}
     subprocess.run([str(SCRIPT), "--trust", *extra, str(tmp_path / "repo")], env=env, capture_output=True, text=True, check=True)
     keys = tmp_path / "keys.log"
     return keys.read_text().splitlines() if keys.exists() else []
@@ -231,13 +239,71 @@ def test_plain_session_trust_still_uses_the_folder_dialog(tmp_path):
     assert keys and keys[0].endswith("Down Enter")
 
 
+def test_trust_that_never_sees_a_prompt_exits_70_naming_the_session(tmp_path):
+    with pytest.raises(subprocess.CalledProcessError) as caught:
+        _trust_run(tmp_path, "still loading")
+    assert caught.value.returncode == 70 and "tmux attach -t claude-repo-" in caught.value.stderr
+
+
+def test_a_missing_settings_file_exits_66_before_starting_anything(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    _executable(fake_bin / "tmux", RECORD_TMUX)
+    (tmp_path / "repo").mkdir()
+    env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "TMUX_LOG": str(tmp_path / "tmux.log"),
+           "CLAUDE_REMOTE_SETTINGS": str(tmp_path / "missing.json")}
+    r = subprocess.run([str(SCRIPT), str(tmp_path / "repo")], env=env, capture_output=True, text=True, check=False)
+    assert r.returncode == 66 and "missing.json" in r.stderr
+    assert not (tmp_path / "tmux.log").exists()
+
+
+def test_an_existing_settings_file_is_passed_to_claude(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    _executable(fake_bin / "tmux", RECORD_TMUX)
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "s.json").write_text("{}")
+    env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "TMUX_LOG": str(tmp_path / "tmux.log"),
+           "CLAUDE_REMOTE_SETTINGS": str(tmp_path / "s.json")}
+    subprocess.run([str(SCRIPT), str(tmp_path / "repo")], env=env, capture_output=True, text=True, check=True)
+    command = shlex.split((tmp_path / "tmux.log").read_text().splitlines()[-1])
+    assert command[-2:] == ["--settings", str(tmp_path / "s.json")]
+
+
+def test_a_relative_settings_file_is_passed_as_an_absolute_path(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    _executable(fake_bin / "tmux", RECORD_TMUX)
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "s.json").write_text("{}")
+    env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "TMUX_LOG": str(tmp_path / "tmux.log"),
+           "CLAUDE_REMOTE_SETTINGS": "s.json"}
+    subprocess.run([str(SCRIPT), str(tmp_path / "repo")], env=env, cwd=tmp_path, capture_output=True, text=True, check=True)
+    command = shlex.split((tmp_path / "tmux.log").read_text().splitlines()[-1])
+    assert command[-2:] == ["--settings", str(tmp_path / "s.json")]
+
+
+def test_install_boot_leaves_no_temporary_unit_behind(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    for tool in ("systemctl", "loginctl"):
+        _executable(fake_bin / tool)
+    home = tmp_path / "home"
+    home.mkdir()
+    (tmp_path / "repo").mkdir()
+    env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(home), "USER": "tester", "CLAUDE_REMOTE_SETTINGS": ""}
+    subprocess.run([str(SCRIPT), "--install-boot", str(tmp_path / "repo")], env=env, capture_output=True, text=True, check=True)
+    names = [p.name for p in (home / ".config" / "systemd" / "user").iterdir()]
+    assert len(names) == 1 and names[0].endswith(".service")
+
+
 def _session_name(tmp_path, *extra):
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir(exist_ok=True)
     _executable(fake_bin / "tmux", RECORD_TMUX)
     (tmp_path / "repo").mkdir(exist_ok=True)
     env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "TMUX_LOG": str(tmp_path / "tmux.log"),
-           "CLAUDE_REMOTE_SETTINGS": str(tmp_path / "missing.json")}
+           "CLAUDE_REMOTE_SETTINGS": ""}
     out = subprocess.run([str(SCRIPT), *extra, str(tmp_path / "repo")], env=env, capture_output=True, text=True, check=True)
     return next(line for line in out.stdout.splitlines() if line.startswith("started session ")).split()[-1]
 

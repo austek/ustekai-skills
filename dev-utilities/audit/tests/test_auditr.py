@@ -1,8 +1,8 @@
 import json
 
 import pytest
-
 from auditlib import auditr
+from auditlib.errors import ToolError
 
 
 def report(findings, file="src/a.py"):
@@ -61,7 +61,7 @@ def test_unknown_severity_degrades_to_low():
 
 def test_missing_binary_raises_unavailable(tmp_path):
     def runner(cmd, **kw):
-        raise FileNotFoundError("auditr")
+        raise ToolError(cmd, None, "auditr not found")
 
     with pytest.raises(auditr.AuditrUnavailable):
         auditr.scan(tmp_path, runner)

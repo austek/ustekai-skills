@@ -3,10 +3,11 @@ from __future__ import annotations
 import fnmatch
 import posixpath
 import re
-import subprocess
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
+
+from auditlib import proc
 
 BYTES_PER_TOKEN = 4
 ANALYSIS_MULTIPLIER = 6
@@ -42,6 +43,45 @@ def is_excluded(path: str, globs=()) -> bool:
         or posixpath.splitext(name)[1].lower() in _BINARY_SUFFIXES
         or any(fnmatch.fnmatch(path, g) for g in globs)
     )
+
+
+_GLOB_TOKEN = re.compile(r"\\.|(?:^|(?<=/))\*\*/|/\*\*\Z|\*+|\?|\[!?[^\]/]+\]|.", re.DOTALL)
+_GLOB_PARTS = {"**/": "(?:.*/)?", "/**": "/.*", "?": "[^/]"}
+
+
+def _glob_token(token: str) -> str:
+    if token in _GLOB_PARTS:
+        return _GLOB_PARTS[token]
+    if len(token) == 2 and token.startswith("\\"):
+        return re.escape(token[1])
+    if token.strip("*") == "":
+        return "[^/]*"
+    if len(token) > 1 and token.startswith("["):
+        return "[^" + token[2:] if token.startswith("[!") else token
+    return re.escape(token)
+
+
+def _ignore_rule(line: str) -> tuple[re.Pattern, bool] | None:
+    text = line.rstrip()
+    if not text or text.startswith("#"):
+        return None
+    negated = text.startswith("!")
+    text = text[1:] if negated else text.removeprefix("\\")
+    dir_only = text.endswith("/")
+    text = text.rstrip("/")
+    anywhere = "" if "/" in text else "(?:.*/)?"
+    body = "".join(_glob_token(t) for t in _GLOB_TOKEN.findall(text.lstrip("/")))
+    return re.compile(anywhere + body + ("/.+" if dir_only else "(?:/.*)?") + r"\Z"), negated
+
+
+def ignore_rules(lines: list[str]) -> list[tuple[re.Pattern, bool]]:
+    """Compile ``.gitignore``-style lines: comments, ``!`` negation, ``dir/`` and root-anchored ``/x``."""
+    return [rule for rule in map(_ignore_rule, lines) if rule]
+
+
+def is_ignored(path: str, rules: list[tuple[re.Pattern, bool]]) -> bool:
+    """Whether the last rule matching ``path`` ignores it."""
+    return next((not negated for pattern, negated in reversed(rules) if pattern.match(path)), False)
 
 
 def is_binary(head: bytes) -> bool:
@@ -124,24 +164,21 @@ def build_plan(
     return [u for k, e in ranked for u in _split(k, e, _score(e, churn), cap_tokens)]
 
 
-def tracked_files(root: Path, runner=subprocess.run) -> list[tuple[str, int]]:
-    out = runner(
-        ["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=True, check=True
-    ).stdout
+def tracked_files(root: Path, runner: proc.Runner = proc.run) -> list[tuple[str, int]]:
+    out = proc.output(["git", "-C", str(root), "ls-files", "-z"], runner)
     paths = [p for p in out.split("\0") if p and (root / p).is_file()]
     return [(p, (root / p).stat().st_size) for p in paths]
 
 
-def churn(root: Path, runner=subprocess.run, days: int = 180) -> Counter:
+def churn(root: Path, runner: proc.Runner = proc.run, days: int = 180) -> Counter:
     cmd = [
         "git", "-C", str(root), "log",
         f"--since={days}.days", "--name-only", "--relative", "-z", "--pretty=format:",
     ]
-    result = runner(cmd, capture_output=True, text=True)
+    result = runner(cmd)
     return parse_churn(result.stdout) if result.returncode == 0 else Counter()
 
 
-def changed_since(root: Path, ref: str, runner=subprocess.run) -> list[str]:
-    cmd = ["git", "-C", str(root), "diff", "--name-only", "--relative", "-z", f"{ref}..HEAD"]
-    result = runner(cmd, capture_output=True, text=True, check=True)
-    return [p for p in result.stdout.split("\0") if p]
+def changed_since(root: Path, ref: str, runner: proc.Runner = proc.run) -> list[str]:
+    cmd = ["git", "-C", str(root), "diff", "--name-only", "--relative", "-z", f"{ref}...HEAD"]
+    return [p for p in proc.output(cmd, runner).split("\0") if p]

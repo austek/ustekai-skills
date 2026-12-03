@@ -60,8 +60,7 @@ def test_report_lists_cost_split_and_overhead(tmp_path, transcript):
     path = transcript([usage_entry("claude-opus-5-5", 5000, 0, 0, 1)])
     code, out = ctxspend.main(["report", "--session", "x", "--transcript", str(path)], "")
     assert code == 0
-    for word in ("fixed", "growth", "total", "plug@mkt"):
-        assert word in out
+    assert [w for w in ("fixed", "growth", "total", "plug@mkt") if w not in out] == []
 
 
 def write_session(tmp_path, agents):
@@ -111,8 +110,8 @@ def test_report_marks_unknown_subagent_model_as_estimated(tmp_path):
 def test_report_labels_parent_only_figures(tmp_path):
     main = write_session(tmp_path, {})
     _, out = ctxspend.main(["report", "--transcript", str(main)], "")
-    for label in ("context (parent):", "fixed (parent):", "growth (parent):", "crossing turn (parent):"):
-        assert label in out
+    labels = ("context (parent):", "fixed (parent):", "growth (parent):", "crossing turn (parent):")
+    assert [label for label in labels if label not in out] == []
 
 
 def test_guard_ignores_subagent_files(tmp_path, monkeypatch):
@@ -151,8 +150,30 @@ def test_report_reports_missing_session():
 
 
 def test_report_rejects_bad_session_id():
-    code, _ = ctxspend.main(["report", "--session", "../etc"], "")
+    code, out = ctxspend.main(["report", "--session", "../etc"], "")
     assert code == 1
+    assert "invalid session id" in out
+
+
+def test_report_names_a_missing_transcript_path(tmp_path):
+    code, out = ctxspend.main(["report", "--transcript", str(tmp_path / "gone.jsonl")], "")
+    assert code == 1
+    assert "gone.jsonl" in out
+
+
+def test_hook_boundary_silences_an_unusable_environment():
+    def broken(_: str) -> tuple[int, str]:
+        raise PermissionError("state dir")
+
+    assert ctxspend.hook_boundary(broken, "") == (0, "")
+
+
+def test_hook_boundary_lets_a_bug_propagate():
+    def buggy(_: str) -> tuple[int, str]:
+        raise AttributeError("bug")
+
+    with pytest.raises(AttributeError):
+        ctxspend.hook_boundary(buggy, "")
 
 
 def test_find_session_by_id(tmp_path):
@@ -189,6 +210,14 @@ def test_project_dir_name_replaces_slash_and_dot():
 
 def test_project_dir_name_replaces_every_non_alphanumeric():
     assert ctxspend.project_dir_name(Path("/home/a b/my_proj")) == "-home-a-b-my-proj"
+
+
+def test_report_threshold_zero_overrides_the_env_threshold(transcript, monkeypatch):
+    monkeypatch.setenv("CTX_GUARD_THRESHOLD", "abc")
+    path = transcript([usage_entry("claude-opus-5-5", 5000, 0, 0, 1)])
+    _, with_zero = ctxspend.main(["report", "--threshold", "0", "--transcript", str(path)], "")
+    _, with_one = ctxspend.main(["report", "--threshold", "1", "--transcript", str(path)], "")
+    assert with_zero == with_one
 
 
 def test_report_prints_na_when_saving_is_not_applicable(transcript, monkeypatch):

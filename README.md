@@ -45,8 +45,9 @@ Then enable whichever plugins you want:
   questionnaire generation.
 - `dev-utilities` — misc skills: IDE MCP tool selection, comment
   cleanup, code-claim verification, business analysis, HTML diff explanations,
-  starting remote Claude sessions in tmux, budgeted sharded repo audits
-  (`/audit`, `/full-audit`), and `context-spend` (context cost report plus a
+  starting remote Claude sessions in tmux, moving settings changes into a
+  profile file (`claude-settings-split`), CodeRabbit audits (`/coderabbit-audit`),
+  budgeted sharded repo audits (`/audit`, `/full-audit`), and `context-spend` (context cost report plus a
   `UserPromptSubmit` warning once per `CTX_GUARD_THRESHOLD` crossing, plus an
   optional `statusline` command you wire into your own `statusLine` setting).
 

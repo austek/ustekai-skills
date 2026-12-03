@@ -8,7 +8,7 @@ SUBCOMMANDS = ("preflight", "plan", "next", "record", "record-lane", "deps", "au
 
 def frontmatter(path: Path) -> dict:
     text = path.read_text()
-    block = re.match(r"---\n(.*?)\n---\n", text, re.S).group(1)
+    block = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL).group(1)
     return dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
 
 
@@ -20,8 +20,7 @@ def test_skill_has_name_description_and_hint():
 
 def test_skill_documents_every_cli_subcommand():
     text = (ROOT / "audit" / "SKILL.md").read_text()
-    for sub in SUBCOMMANDS:
-        assert f"AUDIT {sub}" in text, sub
+    assert [sub for sub in SUBCOMMANDS if f"AUDIT {sub}" not in text] == []
 
 
 def test_command_has_hint_and_forwards_arguments():

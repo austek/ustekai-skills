@@ -1,15 +1,39 @@
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
 
-from strip_comments import get_syntax, strip_source
+from stripper import get_syntax, strip_source
 
 
 def strip(name, source):
     return strip_source(source, get_syntax(Path(name)))
+
+
+def run_in_place(*paths):
+    cmd = [sys.executable, str(SCRIPTS / "strip_comments.py"), "-i", *map(str, paths)]
+    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+
+def test_in_place_reports_and_rewrites_only_changed_files(tmp_path):
+    (tmp_path / "clean.c").write_bytes(b"int x;\r\n")
+    (tmp_path / "noisy.c").write_text("int y; // gone\n")
+    result = run_in_place(tmp_path)
+    assert result.stdout.splitlines() == [f"Stripped: {tmp_path / 'noisy.c'}"]
+    assert (tmp_path / "clean.c").read_bytes() == b"int x;\r\n"
+    assert (tmp_path / "noisy.c").read_text() == "int y; \n"
+
+
+def test_in_place_exits_non_zero_when_a_file_cannot_be_read(tmp_path):
+    (tmp_path / "bad.c").write_bytes(b"int x; // \xff\n")
+    (tmp_path / "good.c").write_text("int y; // gone\n")
+    result = run_in_place(tmp_path)
+    assert result.returncode == 1
+    assert (tmp_path / "good.c").read_text() == "int y; \n"
 
 
 @pytest.mark.parametrize("code", [
@@ -189,3 +213,116 @@ def test_shell_quoting_does_not_turn_text_into_a_comment(code):
 ])
 def test_lua_long_strings_are_kept(code):
     assert strip("a.lua", code) == code
+
+
+def test_a_missing_path_exits_2_and_touches_no_file(tmp_path):
+    (tmp_path / "a.c").write_text("int x; // kept\n")
+    result = run_in_place(tmp_path, tmp_path / "missing")
+    assert result.returncode == 2
+    assert "path not found" in result.stderr
+    assert (tmp_path / "a.c").read_text() == "int x; // kept\n"
+
+
+def test_no_path_is_a_usage_error():
+    assert run_in_place().returncode == 2
+
+
+def test_in_place_keeps_the_file_mode(tmp_path):
+    path = tmp_path / "run.sh"
+    path.write_text("echo hi # gone\n")
+    path.chmod(0o755)
+    run_in_place(path)
+    assert path.stat().st_mode & 0o777 == 0o755
+    assert [p.name for p in tmp_path.iterdir()] == ["run.sh"]
+
+
+def test_in_place_through_a_symlink_strips_the_target_and_keeps_the_link(tmp_path):
+    target = tmp_path / "real.c"
+    target.write_text("int y; // gone\n")
+    link = tmp_path / "link.c"
+    link.symlink_to(target)
+    run_in_place(link)
+    assert link.is_symlink()
+    assert target.read_text() == "int y; \n"
+
+
+def test_a_form_feed_in_a_comment_keeps_later_blank_lines():
+    assert strip("a.c", "int a; // x\fy\n\nint b; // c\n") == "int a; \n\nint b; \n"
+
+
+def test_in_place_keeps_crlf_line_endings(tmp_path):
+    path = tmp_path / "a.c"
+    path.write_bytes(b"int x; // a\r\nint y;\r\n/* b\r\n c */\r\nint z;\r\n")
+    run_in_place(path)
+    assert path.read_bytes() == b"int x; \r\nint y;\r\nint z;\r\n"
+
+
+@pytest.mark.parametrize("source, expected", [
+    ("run: |  # gone\n  # kept\n  echo hi\nnext: 1 # gone\n", "run: |  \n  # kept\n  echo hi\nnext: 1 \n"),
+    ("steps:\n  - run: >-\n      # kept\n\n      make\n  # gone\n  - name: x\n",
+     "steps:\n  - run: >-\n      # kept\n\n      make\n  - name: x\n"),
+    ("- |\n  # kept\n# gone\n", "- |\n  # kept\n"),
+])
+def test_yaml_block_scalar_lines_are_content(source, expected):
+    assert strip("a.yml", source) == expected
+
+
+def test_yaml_apostrophe_inside_a_plain_scalar_opens_no_string():
+    source = "key: don't # gone\nother: 'a # kept'\n"
+    assert strip("a.yml", source) == "key: don't \nother: 'a # kept'\n"
+
+
+def test_jsx_apostrophe_in_text_opens_no_string():
+    source = "const a = <p>Don't</p>;\nconst u = 'http://x';\n"
+    assert strip("a.tsx", source) == source
+
+
+def test_minified_string_after_a_keyword_is_still_a_string():
+    source = "function f(x){if(x)return'a//b';throw'c//d'}\n"
+    assert strip("a.js", source) == source
+
+
+@pytest.mark.parametrize("name, source, expected", [
+    ("a.pl", "=head1 NAME\n\nit's and/or 'x\n\n=cut\n\nmy $x = 1; # gone\n", "\n\n\nmy $x = 1; \n"),
+    ("a.pl", "my $x = 1; # gone\n__END__\n# data, not code\n", "my $x = 1; \n__END__\n# data, not code\n"),
+    ("a.pl", "1;\n__END__\n=head1 NAME\n\n  # example\n=cut\nraw\n", "1;\n__END__\n\nraw\n"),
+    ("a.pl", "$x =~ m,/$,;\n# gone\nmy $y = $'; # gone\n", "$x =~ m,/$,;\nmy $y = $'; \n"),
+    ("a.pl", "for (@p) { s,/$,, }    # gone\n# gone\nmy $z = 1;\n", "for (@p) { s,/$,, }    \nmy $z = 1;\n"),
+    ("a.rb", "=begin\nit's\n=end\nx = 1 # gone\n", "x = 1 \n"),
+    ("a.rb", "x = 1 # gone\n__END__\n# data\n", "x = 1 \n__END__\n# data\n"),
+    ("a.rb", "puts 1\n__END__\n# keep\n=begin\ndata\n=end\n", "puts 1\n__END__\n# keep\n=begin\ndata\n=end\n"),
+])
+def test_perl_and_ruby_doc_blocks_go_and_data_sections_stay(name, source, expected):
+    assert strip(name, source) == expected
+
+
+@pytest.mark.parametrize("name, source, expected", [
+    ("a.pl", "$s =~ s/#//g; # gone\n", "$s =~ s/#//g; \n"),
+    ("a.pl", "my $r = qr{#}; # gone\n", "my $r = qr{#}; \n"),
+    ("a.pl", "$s =~ tr{#}{x}; # gone\n", "$s =~ tr{#}{x}; \n"),
+    ("a.pl", "my @p = split /#/, $line;\n", "my @p = split /#/, $line;\n"),
+    ("a.pl", "my %h = (y => 1); # gone\n", "my %h = (y => 1); \n"),
+    ("a.rb", "x = y =~ /a#b/ # gone\n", "x = y =~ /a#b/ \n"),
+    ("a.rb", "r = %r{#x} # gone\n", "r = %r{#x} \n"),
+    ("a.rb", "half = a / 2 # gone\nd = e / f\n", "half = a / 2 \nd = e / f\n"),
+])
+def test_hash_inside_a_perl_or_ruby_regex_is_code(name, source, expected):
+    assert strip(name, source) == expected
+
+
+@pytest.mark.parametrize("name", ["Dockerfile", "app.dockerfile"])
+def test_dockerfile_comments_only_start_a_line(name):
+    source = "# syntax=docker/dockerfile:1\n# gone\nENV X=a#b\n  # gone\nRUN echo don't # kept\n"
+    assert strip(name, source) == "# syntax=docker/dockerfile:1\nENV X=a#b\nRUN echo don't # kept\n"
+
+
+@pytest.mark.parametrize("name, source, expected", [
+    ("a.cs", 'var p = @"C:\\"; // gone\n', 'var p = @"C:\\"; \n'),
+    ("a.cs", 'var q = @"say ""hi"" // kept"; // gone\n', 'var q = @"say ""hi"" // kept"; \n'),
+    ("a.cs", 'var r = """\n\\""" // gone\n', 'var r = """\n\\""" \n'),
+    ("a.go", "p := `C:\\` // gone\n", "p := `C:\\` \n"),
+    ("a.sql", "SELECT 'C:\\' -- gone\n", "SELECT 'C:\\' \n"),
+    ("a.sql", "SELECT E'it\\'s -- kept' -- gone\n", "SELECT E'it\\'s -- kept' \n"),
+])
+def test_backslash_escapes_only_where_the_language_has_them(name, source, expected):
+    assert strip(name, source) == expected

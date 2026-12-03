@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 MARKERS = {
@@ -18,10 +19,21 @@ def _scan_dirs(root: Path) -> list[Path]:
     return [root, *(p for p in kids if not p.name.startswith(".") and p.name not in _SKIP_DIRS)]
 
 
-def _names(root: Path) -> set[str]:
-    return {child.name for d in _scan_dirs(root) for child in d.iterdir()}
+@dataclass(frozen=True)
+class Stack:
+    kind: str
+    root: Path
+
+
+def _kinds(directory: Path) -> list[str]:
+    names = {child.name for child in directory.iterdir()}
+    return [k for k, marks in MARKERS.items() if names.intersection(marks)]
+
+
+def locate(root: Path) -> list[Stack]:
+    """Return one stack per kind and directory that holds its manifest, the repo root first."""
+    return [Stack(kind, d) for d in _scan_dirs(root) for kind in _kinds(d)]
 
 
 def detect_stack(root: Path) -> list[str]:
-    names = _names(root)
-    return sorted(k for k, marks in MARKERS.items() if names.intersection(marks))
+    return sorted({s.kind for s in locate(root)})

@@ -37,7 +37,8 @@ want; don't turn it into a confirmation gate or ask again.
 
 ## How it works
 
-A bundled Python state machine (`scripts/strip_comments.py`) tracks whether
+A bundled Python state machine (`scripts/stripper/`, run through
+`scripts/strip_comments.py`) tracks whether
 the parser is inside a string, a raw/triple-quoted string, a line comment, or
 a block comment (with nesting for Rust's `/* /* */ */`), so it only deletes
 actual comments and never touches `//` or `#` sitting inside a string literal
@@ -75,7 +76,9 @@ Resolve `$ARGUMENTS` to a target in this order — stop at the first match:
 
 1. **No argument** → run `git status --porcelain` (staged and unstaged,
    tracked files). If there are uncommitted changes, target those changed
-   files' paths directly. If there are **none**, say so and stop — don't
+   files' paths directly, dropping paths that no longer exist (deletions and
+   the old side of renames): the script exits 2 on a missing path before
+   stripping anything. If there are **none**, say so and stop — don't
    fall back to stripping the whole repo, that must be requested explicitly
    (case 5).
 2. **A filesystem path** that exists relative to the repo root (a file or
@@ -116,7 +119,9 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/strip_comments.py" -i <path> [<path> ...]
 ## Reporting back
 
 The script prints one `Stripped: <path>` line per file it actually modified,
-plus `Warning:`/`Error:` lines for anything it couldn't read. After running,
+plus an `Error:` line on stderr for each file it couldn't read or write. It
+exits 1 when any file failed, and 2 without touching anything when a path does
+not exist. After running,
 just relay that file list back to the user — that's the whole report. Don't
 open the diff, don't walk through what got removed, don't add anything back.
 That's the point of this skill over the judgment-based cleanup workflow.

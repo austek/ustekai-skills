@@ -5,6 +5,8 @@ import json
 import os
 import re
 import sys
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -35,15 +37,31 @@ def project_dir_name(cwd: Path) -> str:
     return re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
 
 
-def find_session(claude: Path, session_id: str | None, cwd: Path) -> Path | None:
+@dataclass(frozen=True)
+class NotFound:
+    reason: str
+
+
+def _newest(paths: Iterable[Path]) -> Path | None:
+    return max(paths, key=lambda p: p.stat().st_mtime, default=None)
+
+
+def find_session(claude: Path, session_id: str | None, cwd: Path) -> Path | NotFound:
+    """Return the transcript of ``session_id``, or of the newest session of ``cwd`` when no id is given."""
+    if session_id is not None and not SESSION_ID.fullmatch(session_id):
+        return NotFound(f"invalid session id: {session_id!r}")
     if session_id is not None:
-        if not SESSION_ID.fullmatch(session_id):
-            return None
-        matches = (claude / "projects").glob(f"*/{session_id}.jsonl")
-        return max(matches, key=lambda p: p.stat().st_mtime, default=None)
+        found = _newest((claude / "projects").glob(f"*/{session_id}.jsonl"))
+        return found or NotFound(f"no session transcript with id {session_id}")
     project = claude / "projects" / project_dir_name(cwd)
-    files = sorted(project.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
-    return files[-1] if files else None
+    return _newest(project.glob("*.jsonl")) or NotFound(f"no session transcript under {project}")
+
+
+def _transcript(args: argparse.Namespace) -> Path | NotFound:
+    if args.transcript is None:
+        return find_session(claude_dir(), args.session, Path.cwd())
+    path = Path(args.transcript)
+    return path if path.is_file() else NotFound(f"transcript not found: {path}")
 
 
 def money(value: float) -> str:
@@ -84,17 +102,24 @@ def format_report(report: SpendReport, subagents: SubagentSpend, context: int, i
     return "\n".join(lines)
 
 
-def report_cmd(args: argparse.Namespace) -> tuple[int, str]:
-    path = Path(args.transcript) if args.transcript else find_session(
-        claude_dir(), args.session, Path.cwd()
-    )
-    if path is None or not path.is_file():
-        return 1, "no session transcript found"
-    threshold = args.threshold or env_int("CTX_GUARD_THRESHOLD", DEFAULT_THRESHOLD)
+def _report_text(path: Path, threshold: int) -> str:
     turns = load_turns(path)
     report = build_report(turns, threshold)
     subagents = build_subagent_spend(load_subagent_turns(path))
-    return 0, format_report(report, subagents, context_of(turns), rank_overhead(claude_dir()))
+    return format_report(report, subagents, context_of(turns), rank_overhead(claude_dir()))
+
+
+def report_cmd(args: argparse.Namespace) -> tuple[int, str]:
+    path = _transcript(args)
+    if isinstance(path, NotFound):
+        return 1, path.reason
+    threshold = (
+        args.threshold if args.threshold is not None else env_int("CTX_GUARD_THRESHOLD", DEFAULT_THRESHOLD)
+    )
+    try:
+        return 0, _report_text(path, threshold)
+    except (OSError, UnicodeError) as e:
+        return 1, f"cannot read {path}: {e}"
 
 
 def guard_cmd(stdin: str) -> tuple[int, str]:
@@ -106,10 +131,14 @@ def statusline_cmd(stdin: str) -> tuple[int, str]:
     return 0, statusline_text(stdin, env_int("CTX_WINDOW_TOKENS", DEFAULT_WINDOW))
 
 
-def never_fail(command, stdin: str) -> tuple[int, str]:
+def hook_boundary(command: Callable[[str], tuple[int, str]], stdin: str) -> tuple[int, str]:
+    """Run a hook command; an unusable environment yields silence, so the hook never blocks a session.
+
+    Bad input is already handled inside the commands; any other exception is a bug and propagates.
+    """
     try:
         return command(stdin)
-    except Exception:  # noqa: BLE001
+    except (OSError, RuntimeError, ValueError):
         return 0, ""
 
 
@@ -127,9 +156,9 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str], stdin: str) -> tuple[int, str]:
     if argv[:1] == ["guard"]:
-        return never_fail(guard_cmd, stdin)
+        return hook_boundary(guard_cmd, stdin)
     if argv[:1] == ["statusline"]:
-        return never_fail(statusline_cmd, stdin)
+        return hook_boundary(statusline_cmd, stdin)
     if argv[:1] != ["report"]:
         return 2, USAGE
     try:

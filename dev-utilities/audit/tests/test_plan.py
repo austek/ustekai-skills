@@ -1,5 +1,6 @@
 import subprocess
 
+import pytest
 from auditlib import plan
 
 
@@ -104,6 +105,27 @@ def test_changed_since_and_churn_are_relative_to_a_subdirectory(tmp_path):
     assert plan.churn(tmp_path / "sub")["a.js"] >= 1
 
 
+def test_changed_since_ignores_files_changed_only_on_the_ref_side(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       check=True, capture_output=True)
+
+    git("init", "-q", "-b", "main")
+    (tmp_path / "base.js").write_text("0")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    git("checkout", "-qb", "feature")
+    (tmp_path / "mine.js").write_text("1")
+    git("add", ".")
+    git("commit", "-qm", "mine")
+    git("checkout", "-q", "main")
+    (tmp_path / "theirs.js").write_text("2")
+    git("add", ".")
+    git("commit", "-qm", "theirs")
+    git("checkout", "-q", "feature")
+    assert plan.changed_since(tmp_path, "main") == ["mine.js"]
+
+
 def test_parse_churn_accepts_nul_separated_logs():
     assert dict(plan.parse_churn("a.js\0b.js\0\0a.js\0")) == {"a.js": 2, "b.js": 1}
 
@@ -118,3 +140,29 @@ def test_churn_counts_paths_git_would_quote(tmp_path):
     git("add", ".")
     git("commit", "-qm", "one")
     assert plan.churn(tmp_path)['we"ird.js'] >= 1
+
+
+@pytest.mark.parametrize("lines, path, ignored", [
+    (["# notes.js", "", "build/"], "notes.js", False),
+    (["build/"], "app/build/out.js", True),
+    (["build/"], "build.js", False),
+    (["/gen"], "gen/a.js", True),
+    (["/gen"], "src/gen/a.js", False),
+    (["gen"], "src/gen/a.js", True),
+    (["docs/*.md"], "docs/a.md", True),
+    (["docs/*.md"], "docs/sub/a.md", False),
+    (["docs/**/*.md"], "docs/sub/a.md", True),
+    (["*.snap", "!keep.snap"], "a/keep.snap", False),
+    (["*.snap", "!keep.snap"], "a/drop.snap", True),
+    (["\\#odd.js"], "#odd.js", True),
+    (["file[!a].js"], "fileb.js", True),
+    (["app/\\[id\\]/"], "app/[id]/page.js", True),
+    (["app/\\[id\\]/"], "app/i/page.js", False),
+    (["src/**.py"], "src/main.py", True),
+    (["src/**.py"], "src/pkg/main.py", False),
+    (["**/cache"], "a/b/cache/x.js", True),
+    (["logs/**"], "logs/a/b.txt", True),
+    (["logs/**"], "logs.txt", False),
+])
+def test_auditignore_follows_gitignore_rules(lines, path, ignored):
+    assert plan.is_ignored(path, plan.ignore_rules(lines)) is ignored

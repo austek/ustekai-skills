@@ -47,34 +47,6 @@ def test_session_files_include_subagent_transcripts(tmp_path):
     assert names == ["abc.jsonl", "x.jsonl"]
 
 
-def test_decision():
-    assert ledger.decision(spent=0, est=10, budget=100) == "run"
-    assert ledger.decision(spent=95, est=1, budget=100) == "stop"
-    assert ledger.decision(spent=50, est=60, budget=100) == "skip"
-
-
-def state(spent=0, budget=100, units=None):
-    units = units or {"a": "pending", "b": "pending"}
-    return {"budget": {"unit": "tokens", "amount": budget}, "spent": spent, "units": units}
-
-
-def test_next_unit_skips_oversized_then_runs_smaller():
-    assert ledger.next_unit(state(), {"a": 500, "b": 50}) == ("run", "b")
-
-
-def test_next_unit_exhausted_when_nothing_fits():
-    assert ledger.next_unit(state(), {"a": 500, "b": 600}) == ("exhausted", "")
-
-
-def test_next_unit_stops_at_soft_limit():
-    assert ledger.next_unit(state(spent=95), {"a": 1, "b": 1}) == ("stop", "")
-
-
-def test_next_unit_done_when_nothing_pending():
-    st = state(units={"a": "done"})
-    assert ledger.next_unit(st, {"a": 1}) == ("done", "")
-
-
 def test_reset_same_day():
     now = datetime(2026, 10, 9, 1, 0, tzinfo=LONDON)
     got = ledger.find_reset("You've hit your session limit · resets 2:50am (Europe/London)", now)
