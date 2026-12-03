@@ -53,6 +53,13 @@ def test_python_hash_without_a_space_is_still_a_comment():
     assert strip("a.py", "x = 1#c\n") == "x = 1\n"
 
 
+@pytest.mark.parametrize("name", ["a.pl", "a.pm"])
+def test_perl_last_index_sigil_is_code_and_comments_still_go(name):
+    assert strip(name, "my $n = $#array; # count\n") == "my $n = $#array; \n"
+    assert strip(name, "my $m = $#{$ref};\n") == "my $m = $#{$ref};\n"
+    assert strip(name, "my $p = $$; # pid\nprint 1;# c\n") == "my $p = $$; \nprint 1;\n"
+
+
 @pytest.mark.parametrize("name, source", [
     ("a.lua", "a = 1\n--[[\n  explanation text\n]]\nb = 2\n"),
     ("a.lua", "a = 1\n--[==[\n ]] still\n]==]\nb = 2\n"),

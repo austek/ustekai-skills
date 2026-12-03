@@ -9,8 +9,9 @@ description: >-
    code (extract methods, add runtime assertions, use custom exception messages, or rename 
    types) to make that reality executable or structurally obvious. 
    Takes an optional argument scoping the pass: a file or directory path, a PR 
-   number/URL, a branch name, or "full repo"/"repo".
-argument-hint: "[path|branch|#PR|full repo] (optional; defaults to uncommitted changes)"
+   number/URL, a branch name, "full repo"/"repo", or `--added-since <base>` to
+   act only on the comments the current branch adds.
+argument-hint: "[path|branch|#PR|full repo|--added-since <base>] (optional; defaults to uncommitted changes)"
 ---
 
 # Prune Comments (Strict Zero-Tolerance)
@@ -22,6 +23,9 @@ adhere strictly to clean code principles where executable architecture replaces 
 
 Resolve `$ARGUMENTS` to a target in this order — stop at the first match:
 
+0. **`--added-since <base>`** → only comments whose text `git diff --merge-base <base> -U0` adds. Pass a freshly
+   fetched `<remote>/<base>`. A comment that was already there stays, even on a line the branch edits, and a refactor
+   covers only the code an added comment describes.
 1. **No argument** → run `git status --porcelain`. Scope to uncommitted changes.
 2. **A filesystem path** → scope to that path.
 3. **A PR reference** → scope to files in that PR's branch.
@@ -49,6 +53,8 @@ Instead of leaving comments, you must apply these transformations:
 ## What never gets touched
 
 - License/copyright headers.
+- Directives a tool or compiler reads: shebangs, encoding lines, `# noqa`, `# type: ignore`, `# shellcheck`,
+  `// eslint-*`, `// @ts-*`, `//go:*`, `// +build`, `// NOLINT`, `# pragma` and the like. Keep any comment a tool parses.
 - `SAFETY:` / `# Safety` comments strictly required above `unsafe` blocks.
 - Formal doc comments (`///`, `/** */`, docstrings) — these define API contracts and are out of scope.
 - `/* no-op */` block comments that are the sole content of an otherwise-empty body. Never add other block comments; never rewrite this one.
@@ -57,10 +63,10 @@ Instead of leaving comments, you must apply these transformations:
 ## Process
 
 1. Resolve scope from `$ARGUMENTS`.
-2. For each file in scope, find every inline comment.
-3. Edit in place: **Delete all inline comments.** Refactor code, extract methods, or add descriptive exception/assertion messages to absorb any critical constraints previously hidden in the comments. Do not add any new comments.
+2. For each file in scope, find every inline comment the scope covers.
+3. Edit in place: **Delete all those inline comments.** Refactor code, extract methods, or add descriptive exception/assertion messages to absorb any critical constraints previously hidden in the comments. Do not add any new comments.
 4. After editing a file, verify it still parses/compiles/lints cheaply.
-5. Re-scan to ensure zero inline non-doc comments remain, other than the preserved ones.
+5. Re-scan to ensure zero inline non-doc comments remain in scope, other than the preserved ones.
 
 ## Reporting
 

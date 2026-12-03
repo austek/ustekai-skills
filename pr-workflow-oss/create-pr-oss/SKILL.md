@@ -26,7 +26,8 @@ Before writing the PR description, check whether the diff touches comments:
 ```bash
 git diff <base>...HEAD -U0 -- . | grep -qE '^\+.*(//|#[^!]|/\*|\*/)'
 ```
-If it does, invoke the `prune-comments` skill scoped to this branch first, then run
+If it does, `git fetch` the target remote and invoke the `prune-comments` skill with `--added-since <remote>/<base>`
+(the PR's target branch; a stale local base would count upstream comments as yours), then run
 `pr-review-toolkit:comment-analyzer` (Agent tool, `model: haiku`) on the diff and fix every comment it flags as
 inaccurate or load-bearing-but-missing before the first push. Self-review (§3b) and CodeRabbit fixes can add or
 change comments, so run the analyzer again on the final diff before any re-push that follows a fix pass.
@@ -129,19 +130,24 @@ Confirm the match with the user before naming the branch. Never copy `NOJIRA` fr
 ## 7. Check Monitoring
 Same polling pattern as internal repos — run under bash, not zsh:
 ```bash
-bash -s <<'EOF'
-prev=""
+bash -s -- <number> <<'EOF'
+prev="" settled=""
 for i in $(seq 1 20); do
-  s=$(gh pr checks $N --repo <owner>/<repo> --json name,bucket 2>/dev/null) \
+  s=$(gh pr checks "$1" --repo <owner>/<repo> --json name,bucket 2>/dev/null) \
     || { echo "checks not available yet"; sleep 30; continue; }
   cur=$(jq -r '.[] | select(.bucket!="pending") | "\(.name): \(.bucket)"' <<<"$s" | sort -u)
   comm -13 <(printf '%s\n' "$prev") <(printf '%s\n' "$cur") | grep -v '^[[:space:]]*$' || true
   prev="$cur"
-  jq -e 'length>0 and all(.bucket!="pending")' <<<"$s" >/dev/null 2>&1 && break
+  jq -e 'length>0 and all(.bucket!="pending")' <<<"$s" >/dev/null 2>&1 && { settled=1; break; }
   sleep 30
 done
+if [ -z "$settled" ]; then
+  echo "TIMEOUT: checks not settled"
+  jq -r '.[] | select(.bucket=="pending") | "\(.name): pending"' <<<"$s"
+fi
 EOF
 ```
+`TIMEOUT` means the result is unknown, never green: run the loop again or report the pending checks.
 OSS CI often includes a CLA/DCO check bucket — treat it like any other required check, don't skip it.
 
 ## 8. Pre-Completion Checklist

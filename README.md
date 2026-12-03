@@ -34,9 +34,11 @@ Then enable whichever plugins you want:
   watches. The pane shows two rows per PR, pages to fit its height, cycles
   through repos with one button and keeps closed and merged PRs on a "closed"
   tab. Each open PR on screen has a "run now" button that submits
-  `/babysit-pr-oss <repo>#<N> --cycles 1`. It
-  needs `pr-workflow-oss` 1.10.0 or later, which writes the state files, and
-  shows only in the terminal; web and mobile get the printed text.
+  `/babysit-pr-oss <repo>#<N> --cycles 1` with the `--autonomy`, `--coderabbit`,
+  `--maintainer` and watch flags of the PR's last run; a flag the state file lacks becomes
+  `off`, `ask` or `--no-watch`. It needs `pr-workflow-oss` 1.10.0 or later,
+  which writes the state files (1.16.1 or later to keep the flags), and shows
+  only in the terminal; web and mobile get the printed text.
 - `architecture` — deep-module design, domain modeling, architecture
   improvement, spikes, design docs, and scaffolding a repo from a reference.
 - `productivity` — plan-sharpening interviews, agent handoffs, and

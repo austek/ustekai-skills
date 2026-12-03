@@ -64,12 +64,20 @@ SYNTAX_CONFIG = {
     },
     "hash_family": {
         "exts": {
-            ".py", ".pyw", ".rb", ".toml", ".r", ".pl", ".pm", "dockerfile", ".dockerfile",
+            ".py", ".pyw", ".rb", ".toml", ".r", "dockerfile", ".dockerfile",
         },
         "line": ["#"],
         "block": [],
         "nest_block": False,
         "raw_string": "python",
+    },
+    "perl": {
+        "exts": {".pl", ".pm"},
+        "line": ["#"],
+        "block": [],
+        "nest_block": False,
+        "raw_string": "python",
+        "last_index_sigil": True,
     },
     "shell": {
         "exts": {".sh", ".bash", ".zsh"},
@@ -186,9 +194,14 @@ def _inside_expansion(source: str, i: int, cfg: dict) -> bool:
     return _expansion_depth(source[source.rfind("\n", 0, i) + 1 : i]) > 0
 
 
+def _after_sigil(source: str, i: int, cfg: dict) -> bool:
+    return bool(cfg.get("last_index_sigil")) and source[i - 1 : i] == "$"
+
+
 def line_opener(source: str, i: int, cfg: dict) -> str | None:
     found = next((d for d in cfg["line"] if source.startswith(d, i)), None)
-    if not found or _inside_word(source, i, cfg) or _inside_expansion(source, i, cfg):
+    inside_code = _inside_word(source, i, cfg) or _inside_expansion(source, i, cfg) or _after_sigil(source, i, cfg)
+    if not found or inside_code:
         return None
     return found
 

@@ -66,7 +66,7 @@ is the PR flow. A PR number, URL or `--team`/`--my-teams` alongside a local flag
    `gh api -X GET search/issues --paginate -f per_page=100 -f q='is:pr is:open team-review-requested-user:@me' --jq '.items[] | "\(.html_url) \(.title)"'`.
 2. Materialize in an isolated worktree:
    ```bash
-   git fetch origin pull/<number>/head:review-pr-<number>
+   git fetch origin +pull/<number>/head:review-pr-<number>   # `+`: the author may have force-pushed
    git worktree add /tmp/review-pr-<number> review-pr-<number>
    ```
 3. Run git commands inside `/tmp/review-pr-<number>`. Changed files via

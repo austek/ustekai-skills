@@ -61,31 +61,38 @@ Poll checks (same pattern as `create-pr-oss` §7):
 Run the loop with `run_in_background` and read its output when it finishes. The harness blocks foreground `sleep`
 and chained short sleeps; use an `until` loop for any other wait.
 ```bash
-bash -s <<'EOF'
-prev=""
+bash -s -- <number> <<'EOF'
+prev="" settled=""
 for i in $(seq 1 20); do
-  s=$(gh pr checks $N --repo <owner>/<repo> --json name,bucket 2>/dev/null) \
+  s=$(gh pr checks "$1" --repo <owner>/<repo> --json name,bucket 2>/dev/null) \
     || { echo "checks not available yet"; sleep 30; continue; }
   cur=$(jq -r '.[] | select(.bucket!="pending") | "\(.name): \(.bucket)"' <<<"$s" | sort -u)
   comm -13 <(printf '%s\n' "$prev") <(printf '%s\n' "$cur") | grep -v '^[[:space:]]*$' || true
   prev="$cur"
-  jq -e 'length>0 and all(.bucket!="pending")' <<<"$s" >/dev/null 2>&1 && break
+  jq -e 'length>0 and all(.bucket!="pending")' <<<"$s" >/dev/null 2>&1 && { settled=1; break; }
   sleep 30
 done
+if [ -z "$settled" ]; then
+  echo "TIMEOUT: checks not settled"
+  jq -r '.[] | select(.bucket=="pending") | "\(.name): pending"' <<<"$s"
+fi
 EOF
 ```
+`TIMEOUT` means the result is unknown, never green: run the loop again or report the pending checks.
+
 `--skip-check "<workflow name>/<job name>"` (repeatable) names checks a caller such as `babysit-pr-oss` §3c classed as
 environmental. Match on both parts, because two workflows can each have a job with the same name. Leave the matched
 checks out of every step below: no failure-log pull, no fix, no medium fix round, no rerun. Other failing checks,
 including a same-named job in another workflow, are handled as usual.
 
-For each failing check not named by `--skip-check`, pull the actual failure, not just the red X. Select the job, so a
-skipped failing job in the same run adds no log:
+For each failing check not named by `--skip-check`, pull the actual failure, not just the red X. Take the run and job
+IDs from the check's own `link` (`…/actions/runs/<run-id>/job/<job-id>`). Never select runs by branch name, which
+older commits and other PRs share:
 ```bash
-gh run list --repo <owner>/<repo> --branch <branch> --json databaseId,workflowName,conclusion --jq '.[] | select(.conclusion=="failure")'
-gh run view <run-id> --repo <owner>/<repo> --json jobs --jq '.jobs[] | select(.conclusion=="failure") | {databaseId, name}'
+gh pr checks <number> --repo <owner>/<repo> --json name,workflow,bucket,link --jq '.[] | select(.bucket=="fail")'
 gh run view <run-id> --repo <owner>/<repo> --job <job-id> --log-failed
 ```
+A `link` outside `actions/runs` belongs to an external check: open it instead.
 
 ### Reading failures
 A failing matrix leg often cancels the others (fail-fast). Pull the log of the one leg that failed, not the cancelled
