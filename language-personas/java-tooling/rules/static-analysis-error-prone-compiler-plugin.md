@@ -31,11 +31,13 @@ public final class OrderId {
 ## Good Example
 ```kotlin
 // build.gradle.kts
+import net.ltgt.gradle.errorprone.errorprone
+
 plugins {
     id("net.ltgt.errorprone") version "4.0.1"
 }
 dependencies {
-    errorprone("com.google.errorprone:error_prone_core:2.28.0")
+    errorprone("com.google.errorprone:error_prone_core:2.53.0")
 }
 tasks.withType<JavaCompile>().configureEach {
     options.errorprone.error("EqualsHashCode") // promotes a default-WARNING check
@@ -44,7 +46,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 ## Notes
 - On JDK 16+, Error Prone needs `--add-exports` compiler flags to access internal javac APIs; the Gradle (`net.ltgt.errorprone`) and Maven plugins add these automatically, but a hand-invoked `javac -Xplugin:ErrorProne` needs them supplied manually.
-- NullAway (see `static-analysis-nullaway.md`) ships as an Error Prone check, not a standalone tool — Error Prone must already be wired in before NullAway can run.
+- NullAway (see `static-analysis-nullaway.md`) is a separate `errorprone` dependency that runs inside Error Prone, so Error Prone must already be wired in before NullAway can run.
 - `-Xep:CheckName:OFF` disables a specific check per-module when it produces false positives on a particular codebase pattern; prefer this over disabling Error Prone entirely.
 
 ## References

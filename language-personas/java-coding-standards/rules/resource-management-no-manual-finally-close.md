@@ -35,7 +35,7 @@ public String readFirstLine(Path path) throws IOException {
 ```
 
 ## Notes
-- If a resource genuinely does not implement `AutoCloseable` and cannot be made to (a third-party type outside your control), that is the one legitimate case for a manual `try`/`finally` — wrap it in a small `AutoCloseable` adapter instead if it will be used more than once.
+- If a resource genuinely does not implement `AutoCloseable` and cannot be made to (a third-party type outside your control), that is the one legitimate case for a manual `try`/`finally` — wrap it in a small `AutoCloseable` adapter instead if it will be used more than once. Releasing a `Lock` is not closing a resource: keep `lock()` followed by `try`/`finally { lock.unlock(); }`.
 - `Throwable.getSuppressed()` retrieves the suppressed exceptions try-with-resources attaches — worth knowing when reading a stack trace that includes them, since the suppressed exception is often the more informative one.
 - This rule is the direct consequence of `resource-management-try-with-resources` and `resource-management-autocloseable-implementation` — implement `AutoCloseable` correctly, then never write the manual equivalent of what the language already does for you.
 

@@ -14,7 +14,7 @@ A single global percentage across a large codebase is a blunt instrument: it let
 
 ## Bad Example
 ```kotlin
-jacocoTestCoverageVerification {
+tasks.jacocoTestCoverageVerification {
     violationRules {
         rule { limit { minimum = "0.80".toBigDecimal() } } // one repo-wide average
     }
@@ -24,7 +24,7 @@ A new, untested payment module ships because three old, well-tested modules pull
 
 ## Good Example
 ```kotlin
-jacocoTestCoverageVerification {
+tasks.jacocoTestCoverageVerification {
     violationRules {
         rule {
             element = "PACKAGE"
@@ -32,6 +32,9 @@ jacocoTestCoverageVerification {
             limit { minimum = "0.90".toBigDecimal() }
         }
     }
+}
+tasks.check {
+    dependsOn(tasks.jacocoTestCoverageVerification) // not part of `check` by default
 }
 ```
 
