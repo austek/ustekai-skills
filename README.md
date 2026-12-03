@@ -18,7 +18,8 @@ Then enable whichever plugins you want:
 - `language-personas` — Java/Kotlin/Python/Rust/Scala coding-standards, testing,
   and tooling personas. The `jvm-*` skills hold rules shared by Java, Kotlin and
   Scala; `spring-standards` and `ktor-standards` hold framework rules. Also a JVM
-  systems mentor and a polyglot tutor.
+  systems mentor, a polyglot tutor, and persona commands (`/c`, `/jvm`,
+  `/kotlin`, `/python`, `/rust`, `/scala`).
 - `pr-workflow-oss` — open/review/land a PR on a personal or open-source repo,
   and babysit your open PRs across a repo, user, or org (`/babysit-pr-oss`,
   which leaves checks that also fail on the base branch or at the same step on
@@ -41,8 +42,8 @@ Then enable whichever plugins you want:
   only in the terminal; web and mobile get the printed text.
 - `architecture` — deep-module design, domain modeling, architecture
   improvement, spikes, design docs, and scaffolding a repo from a reference.
-- `productivity` — plan-sharpening interviews, agent handoffs, and
-  questionnaire generation.
+- `productivity` — plan-sharpening interviews, agent handoffs, questionnaire
+  generation, and `wait-what` to re-pitch an unclear reply in simpler words.
 - `dev-utilities` — misc skills: IDE MCP tool selection, comment
   cleanup, code-claim verification, business analysis, HTML diff explanations,
   starting remote Claude sessions in tmux, budgeted sharded repo audits
@@ -68,7 +69,8 @@ claude plugin update dev-utilities@ustekai-skills
 
 Claude Code caches each plugin by the `version` in `.claude-plugin/marketplace.json`.
 A skill or command change is not picked up until that plugin's version is
-bumped, so bump it in the same commit as the change.
+bumped, so bump it once in the same PR as the change, from the version on
+`origin/main`.
 
 Some skills in `architecture` and `productivity` are adapted from
 [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) — see
