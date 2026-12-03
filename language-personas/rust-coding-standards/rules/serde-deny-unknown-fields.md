@@ -18,6 +18,7 @@ use serde::{Serialize, Deserialize};
 struct ServerConfig {
     host: String,
     port: u16,
+    #[serde(default)]
     timeout_secs: u64,
 }
 
@@ -38,6 +39,7 @@ use serde::{Serialize, Deserialize};
 struct ServerConfig {
     host: String,
     port: u16,
+    #[serde(default)]
     timeout_secs: u64,
 }
 

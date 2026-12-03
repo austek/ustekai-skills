@@ -35,7 +35,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
-import io.ktor.server.plugins.NotFoundException
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respond
@@ -51,7 +51,7 @@ import org.junit.jupiter.api.Test
 data class OrderView(val id: String)
 
 @Serializable
-data class ErrorBody(val code: String, val message: String)
+data class ErrorBody(val type: String, val title: String, val detail: String = "")
 
 interface OrderService { fun find(id: String): OrderView? }
 
@@ -62,14 +62,15 @@ class FakeOrderService(private val orders: Map<String, OrderView> = emptyMap()) 
 fun Application.module(orderService: OrderService) {
     install(ContentNegotiation) { json() }
     install(StatusPages) {
-        exception<NotFoundException> { call, e ->
-            call.respond(HttpStatusCode.NotFound, ErrorBody("not_found", e.message.orEmpty()))
-        }
+        exception<BadRequestException> { call, _ -> call.respond(HttpStatusCode.BadRequest, ErrorBody("bad_request", "Bad request")) }
     }
     routing {
         get("/orders/{id}") {
-            val order = orderService.find(call.parameters.getOrFail("id")) ?: throw NotFoundException("order not found")
-            call.respond(order)
+            val id = call.parameters.getOrFail("id")
+            when (val order = orderService.find(id)) {
+                null -> call.respond(HttpStatusCode.NotFound, ErrorBody("not_found", "Order not found", id))
+                else -> call.respond(order)
+            }
         }
     }
 }
@@ -86,13 +87,13 @@ class OrderRoutesTest {
     }
 
     @Test
-    fun `maps an unknown order to a 404 body through StatusPages`() = testApplication {
+    fun `maps an unknown order to a 404 problem body`() = testApplication {
         application { module(orderService = FakeOrderService()) }
 
         val response = client.get("/orders/missing")
 
         assertEquals(HttpStatusCode.NotFound, response.status)
-        assertEquals("""{"code":"not_found","message":"order not found"}""", response.bodyAsText())
+        assertEquals("""{"type":"not_found","title":"Order not found","detail":"missing"}""", response.bodyAsText())
     }
 }
 ```

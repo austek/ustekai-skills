@@ -15,7 +15,7 @@ A plain Rust struct's memory layout is unspecified by default — the compiler i
 // No layout guarantee -- may not match the inner u64's ABI.
 struct Handle(u64);
 
-extern "C" {
+unsafe extern "C" {
     fn process_handle(h: Handle); // may not work correctly
 }
 ```
@@ -26,8 +26,8 @@ extern "C" {
 #[repr(transparent)]
 struct Handle(u64);
 
-extern "C" {
-    fn process_handle(h: Handle); // safe: same ABI as u64
+unsafe extern "C" {
+    fn process_handle(h: Handle); // same ABI as u64
 }
 ```
 

@@ -12,7 +12,7 @@ Maven's `<dependencyManagement>` section declares default versions, scopes, and 
 
 Pinning versions per module instead means the same library ends up at different versions in different modules of one reactor, and nothing catches the drift until a runtime `NoSuchMethodError` surfaces a binary incompatibility that Maven's nearest-wins conflict resolution silently papered over. Centralizing in the parent POM's `dependencyManagement` — either hand-maintained or via BOM import — makes that drift a single-file diff instead of a hunt across every module's POM.
 
-BOM import order matters: when two imported BOMs manage the same coordinate, the one imported last wins, so combining BOMs from different ecosystems (e.g. a cloud SDK BOM and a JSON library BOM) requires checking for overlapping coordinates rather than importing blindly.
+BOM import order matters: when two imported BOMs manage the same coordinate, the one declared first wins, so put the authoritative BOM first, and combining BOMs from different ecosystems (e.g. a cloud SDK BOM and a JSON library BOM) requires checking for overlapping coordinates rather than importing blindly.
 
 ## Bad Example
 ```xml

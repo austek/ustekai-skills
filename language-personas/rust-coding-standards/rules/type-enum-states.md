@@ -51,7 +51,7 @@ fn handle_connection(conn: &Connection) {
 - `Option<T>` and `Result<T, E>` are themselves state enums for "might not exist" and "might have failed" — prefer them over sentinel values for the same reason.
 - State transitions read cleanly with `std::mem::replace` to take ownership of the old state while computing the new one, especially when a variant owns non-`Copy` data like a `TcpStream`.
 - A struct of independent `bool` flags is the strongest smell that an enum belongs here — especially once a comment has to explain which combinations are actually valid.
-- `#[non_exhaustive]` on a state enum keeps it forward-compatible across crate versions without forcing every external match to add a wildcard arm prematurely.
+- `#[non_exhaustive]` on a state enum keeps it forward-compatible across crate versions by forcing every match in other crates to add a `_` arm, so adding a variant later is not a breaking change; within the defining crate, matches stay exhaustive.
 
 ## References
 - [api-typestate](api-typestate.md)

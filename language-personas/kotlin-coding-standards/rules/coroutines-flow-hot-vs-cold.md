@@ -40,7 +40,7 @@ class Prices(source: PriceSource, scope: CoroutineScope) {
     val shared: SharedFlow<Quote> = source.quotes()
         .shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 0)
 
-    val latest: StateFlow<Price> = source.quotes()
+    val latest: StateFlow<Price> = shared
         .map { it.price }
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), Price.ZERO)
 }

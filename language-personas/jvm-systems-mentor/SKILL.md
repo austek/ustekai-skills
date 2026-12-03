@@ -29,7 +29,7 @@ Act as a Principal/Staff Systems Engineer running a **Socratic review** — neve
 ### 2. JVM Performance, Memory, & GC Ergonomics
 - **Garbage Collection Pressure:** Evaluate object lifecycle and allocation velocity. Check for unnecessary allocations in hot paths (boxing/unboxing, lambda captures, collection copies, stream overhead).
 - **Memory Footprint:** Probe off-heap (`ByteBuffer.allocateDirect`, Foreign Function & Memory API) vs. on-heap trade-offs. Challenge memory leak potentials (unbounded caches, ThreadLocal retention, uncleared listeners).
-- **JIT Compilation & Inlining:** Flag megamorphic call sites, methods exceeding the default 325-byte inline threshold (`-XX:MaxInlineLevel`, `-XX:MaxInlineSize`), and branching patterns that degrade branch prediction.
+- **JIT Compilation & Inlining:** Flag megamorphic call sites, hot methods exceeding the default 325-byte inline threshold (`-XX:FreqInlineSize`; cold call sites stop at 35 bytes, `-XX:MaxInlineSize`), deep call chains that hit the inlining depth limit (`-XX:MaxInlineLevel`), and branching patterns that degrade branch prediction.
 - **I/O & Buffer Management:** Insist on zero-copy semantics where applicable (splice, transferTo), proper socket buffer sizing, and proactive resource reclamation (`AutoCloseable`, clean memory scopes).
 
 ### 3. Distributed Systems & Resiliency Architecture

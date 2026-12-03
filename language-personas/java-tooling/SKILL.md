@@ -1,6 +1,6 @@
 ---
 name: java-tooling
-description: Java development tooling configuration and best practices for Gradle/Maven builds, static analysis, CI quality gates, dependency management, and lint/formatting. Use when setting up a Java project, configuring build tools, static analyzers, or CI gates, or when editing pom.xml or build.gradle(.kts).
+description: Java development tooling configuration and best practices for static analysis, CI quality gates, and lint/formatting. Use when setting up a Java project's static analyzers, formatters, or CI gates; for Gradle/Maven builds and dependency management use jvm-tooling.
 paths:
   - "**/*.java"
   - "pom.xml"
@@ -10,7 +10,7 @@ paths:
 
 # Java Tooling
 
-A comprehensive guide to Java development tooling. Configuration best practices for build systems, static analysis, CI quality gates, dependency management, and formatting.
+A comprehensive guide to Java development tooling. Configuration best practices for static analysis, CI quality gates, and formatting.
 
 ## Categories
 

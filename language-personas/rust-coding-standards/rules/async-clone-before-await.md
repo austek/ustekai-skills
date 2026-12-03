@@ -12,10 +12,10 @@ A reference held across an `.await` point extends into the generated future's ca
 
 ## Bad Example
 ```rust
-use std::sync::Arc;
+use std::rc::Rc;
 
-async fn process(data: Arc<Data>) {
-    // Borrow extends across await — future is not Send
+async fn process(data: Rc<Data>) {
+    // Borrow of !Send Rc contents extends across await — future is not Send
     let slice = &data.items[..];
     expensive_async_operation().await;  // Await with an active borrow
     use_slice(slice);
@@ -36,11 +36,13 @@ async fn process(data: Arc<Data>) {
     use_items(&items);
 }
 
-// Or clone the Arc itself when the whole thing is needed afterward
-async fn share_data(data: Arc<Data>) {
-    let data = data.clone();  // Cheap: another handle to the same allocation
-    some_async_work().await;
-    process(&data);
+// Or clone the Arc itself when a spawned task needs the whole value
+fn spawn_share(data: &Arc<Data>) {
+    let data = Arc::clone(data);  // Cheap: another handle to the same allocation
+    tokio::spawn(async move {
+        some_async_work().await;
+        use_data(&data);
+    });
 }
 ```
 

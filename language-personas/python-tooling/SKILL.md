@@ -79,7 +79,7 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = []
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = ["ruff", "mypy", "pytest", "pytest-cov", "pyscn"]
 
 [tool.ruff]
@@ -125,6 +125,7 @@ pytest                          # Run tests
 pytest --cov=src                # With coverage
 
 # Package management (uv)
-uv pip install -e ".[dev]"      # Install with dev deps
-uv pip compile pyproject.toml -o requirements.lock
+uv add --dev pytest             # Add a dev dependency
+uv sync                         # Install project and dev group from uv.lock
+uv sync --locked                # CI: fail if uv.lock is out of date
 ```

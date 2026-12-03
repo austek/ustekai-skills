@@ -58,11 +58,11 @@ max_complexity = 15
 
 ```bash
 # Install dev dependencies
-uv pip install -e ".[dev]"
+uv sync
 
 # Run all checks
-ruff check . --fix      # Lint and auto-fix
-ruff format .           # Format code
+ruff check .            # Lint
+ruff format --check .   # Verify formatting
 mypy .                  # Type check
 pytest                  # Run tests
 pyscn check .           # Quality gate

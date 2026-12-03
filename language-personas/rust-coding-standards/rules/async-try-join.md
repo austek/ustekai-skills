@@ -35,7 +35,7 @@ async fn fetch_all() -> Result<(A, B, C)> {
 
 ## Notes
 - All futures passed to `try_join!` must share one error type (or be mapped to one with `.map_err(Error::from)` beforehand) — this is the price of the fail-fast `?` at the end, unlike `join!` which tolerates mixed `Result` types since it never short-circuits.
-- On error, the still-running futures are dropped, not stopped instantly — they stop at their next internal `.await` point, so any cleanup code written after an `.await` inside one of them may never run; use a `Drop` guard for cleanup that must happen unconditionally.
+- On error, the still-pending futures are dropped and never polled again — each stays wherever its last `.await` suspended it, so any cleanup code written after that `.await` never runs; use a `Drop` guard for cleanup that must happen unconditionally.
 - For a dynamic-length collection, `futures::future::try_join_all` is the equivalent of `try_join!` for a `Vec` of futures rather than a fixed, named set.
 - When partial success is acceptable — collect whichever calls succeeded and just log the failures — plain `join_all` followed by `filter_map` over the results fits better than `try_join!`'s all-or-nothing semantics.
 - `FuturesUnordered` from the `futures` crate is the right choice when results should be processed as they arrive rather than only once the whole batch resolves, while still supporting fail-fast by returning early from the `while let Some(...)` loop on the first error.

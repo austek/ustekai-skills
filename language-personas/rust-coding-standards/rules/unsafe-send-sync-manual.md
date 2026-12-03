@@ -26,14 +26,12 @@ unsafe impl Send for SharedCounter {} // likewise
 
 ## Good Example
 ```rust
-use std::marker::PhantomData;
 use std::sync::Mutex;
 
-// Prefer opting OUT of Send/Sync via PhantomData when a type logically
-// owns a non-owning raw pointer — no unsafe impl needed at all.
+// A raw-pointer field already makes the type !Send + !Sync, so the
+// default is safe: write no unsafe impl unless you can prove one.
 struct IntrusiveRef<T> {
     ptr: *const T,
-    _marker: PhantomData<*const T>, // makes this !Send + !Sync, matching *const T
 }
 
 /// A buffer owned exclusively by one thread at a time. The raw pointer
@@ -44,12 +42,12 @@ struct OwnedBuffer {
     len: usize,
 }
 
-// SAFETY: OwnedBuffer owns its allocation exclusively (no aliasing), and
-// access is protected by the caller's Mutex<OwnedBuffer> at usage sites.
+// SAFETY: OwnedBuffer uniquely owns its allocation and no other pointer to
+// it exists, so moving the struct moves sole ownership like a Box<[u8]>.
 unsafe impl Send for OwnedBuffer {}
 
-// SAFETY: OwnedBuffer exposes no shared mutation — every method requires
-// &mut self, so concurrent & references cannot mutate the buffer.
+// SAFETY: OwnedBuffer has no interior mutability: its API only writes
+// through &mut self, so shared &OwnedBuffer references can only read.
 unsafe impl Sync for OwnedBuffer {}
 
 // Prefer wrapping in Arc<Mutex<T>> over manual impls wherever possible —

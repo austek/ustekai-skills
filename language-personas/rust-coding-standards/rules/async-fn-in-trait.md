@@ -38,8 +38,8 @@ trait Repo {
     async fn get(&self, id: u64) -> anyhow::Result<String>;
 }
 
-// Needs dyn dispatch or Send futures on a multi-threaded runtime:
-// bound the return type explicitly instead of reaching for async-trait.
+// Needs Send futures on a multi-threaded runtime: bound the return type
+// explicitly. This form is still not dyn-compatible (see Notes).
 trait SendRepo {
     fn get(&self, id: u64) -> impl Future<Output = anyhow::Result<String>> + Send;
 }

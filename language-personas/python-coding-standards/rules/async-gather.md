@@ -46,13 +46,17 @@ async def fetch_all_data_safe() -> dict[str, dict]:
     )
 
     data: dict[str, dict] = {}
+    failures: list[Exception] = []
     for name, result in zip(sources, results):
         if isinstance(result, asyncio.CancelledError):
             raise result  # preserve cancellation instead of treating it as data
         if isinstance(result, Exception):
-            logger.error("Failed to fetch %s: %s", name, result)
-            continue  # or re-raise, retry, use a default...
-        data[name] = result
+            result.add_note(f"while fetching {name}")
+            failures.append(result)
+        else:
+            data[name] = result
+    if failures:
+        raise ExceptionGroup("fetch_all_data_safe failed", failures)
     return data
 ```
 

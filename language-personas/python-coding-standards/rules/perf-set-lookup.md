@@ -44,7 +44,7 @@ user_set: set[str] = set(user_list)  # O(n) conversion, then O(1) lookups
 - Set elements must be hashable (immutable)
 - If order matters, use `dict.fromkeys()` or `dict` in Python 3.7+
 - `frozenset` is immutable and can be used as dict keys or set elements
-- Sets also deduplicate: `unique = list(set(items))`
+- Sets also deduplicate but lose order: `unique = list(set(items))`; keep order with `list(dict.fromkeys(items))`
 
 ## References
 - [Python Docs - Set Types](https://docs.python.org/3/library/stdtypes.html#set)

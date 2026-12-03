@@ -54,11 +54,19 @@ async fn good_example(
             n = stream.read(&mut buf[filled..]) => {
                 // `read` (not read_exact) is cancel-safe: it either
                 // reads some bytes or returns immediately.
-                filled += n?;
-                if filled == buf.len() { filled = 0; }
+                let n = n?;
+                if n == 0 {
+                    return Ok(());
+                }
+                filled += n;
+                if filled == buf.len() {
+                    handle_frame(&buf);
+                    filled = 0;
+                }
             }
             msg = rx.recv() => {
-                println!("got message: {:?}", msg);
+                let Some(msg) = msg else { return Ok(()) };
+                println!("got message: {msg:?}");
             }
         }
     }

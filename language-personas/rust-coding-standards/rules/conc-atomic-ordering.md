@@ -8,11 +8,11 @@ tags: [concurrency, atomics, memory-ordering, lock-free]
 # Use the Weakest Correct Memory Ordering for Atomics [HIGH]
 
 ## Description
-Defaulting every atomic operation to `Ordering::SeqCst` is a correctness-first shortcut with a real cost: on ARM and RISC-V, `SeqCst` compiles to full memory barriers, while weaker orderings map to cheaper instructions. The bigger risk runs the other way — picking an ordering that's too weak is a correctness bug the compiler cannot catch, since it silently permits a data race instead of failing to compile. Choosing the right level requires understanding what each one actually guarantees, not defaulting to the strongest one out of caution.
+Defaulting every atomic operation to `Ordering::SeqCst` is a correctness-first shortcut with a real cost: on weakly ordered targets such as ARM and RISC-V, `SeqCst` can need extra fences (notably for stores and read-modify-write operations on older ARM and RISC-V) that weaker orderings avoid. The bigger risk runs the other way — picking an ordering that's too weak is a correctness bug the compiler cannot catch, since it silently permits a data race instead of failing to compile. Choosing the right level requires understanding what each one actually guarantees, not defaulting to the strongest one out of caution.
 
 ## Bad Example
 ```rust
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 static READY: AtomicBool = AtomicBool::new(false);
 static mut DATA: u64 = 0;

@@ -25,13 +25,13 @@ async fn bad_update(state: &Mutex<State>) {
 
 ## Good Example
 ```rust
-use tokio::sync::Mutex;
+use std::sync::Mutex;
 
 async fn good_update(state: &Mutex<State>) {
     // Async work happens with no lock held.
     let data = fetch_from_network().await;
     // Lock scope covers only the synchronous write.
-    state.lock().await.value = data;
+    state.lock().unwrap().value = data;
 }
 ```
 

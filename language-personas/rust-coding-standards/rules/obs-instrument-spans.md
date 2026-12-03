@@ -44,7 +44,7 @@ async fn fetch_user(user_id: u64, db: &DbPool) -> Result<String, DbError> {
 ```
 
 ## Notes
-- When a span's name needs to be built at runtime (not known at compile time the way `#[instrument]` needs it), build the span manually and attach it with `.instrument(span)` on the future rather than entering it — the future combinator handles the cross-await reattachment correctly.
+- Span names must be `&'static str`, so a value known only at runtime belongs in a field: build the span manually (`info_span!("job", name = %job_name)`) and attach it with `.instrument(span)` on the future rather than entering it — the future combinator handles the cross-await reattachment correctly.
 - `skip(arg)` or `skip_all` on `#[instrument]` keeps large types (connection pools, byte buffers) and sensitive values out of the auto-captured span fields; `fields(key = value)` adds fields beyond what the function's own arguments provide.
 - Spans nest automatically, so a child span entered inside a parent's scope preserves that parent-child relationship in trace visualizations (Jaeger, Tempo) without any extra wiring — this only works reliably when the nesting itself follows the same guard-vs-`.instrument()` rule at every level.
 

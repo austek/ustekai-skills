@@ -16,7 +16,7 @@ fn is_unit_length(x: f64, y: f64) -> bool {
     (x * x + y * y).sqrt() == 1.0 // almost always false due to rounding
 }
 
-fn sort_scores(scores: &mut Vec<f64>) {
+fn sort_scores(scores: &mut [f64]) {
     scores.sort_by(|a, b| a.partial_cmp(b).unwrap()); // panics if any score is NaN
 }
 ```
@@ -32,8 +32,8 @@ fn is_unit_length(x: f64, y: f64) -> bool {
 }
 
 // total_cmp defines a strict order over all floats, including NaN -- never panics
-fn sort_scores(scores: &mut Vec<f64>) {
-    scores.sort_by(|a, b| a.total_cmp(b));
+fn sort_scores(scores: &mut [f64]) {
+    scores.sort_by(f64::total_cmp);
 }
 ```
 

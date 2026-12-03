@@ -35,14 +35,21 @@ public class RequestTracker {
 /**
  * Tracks in-flight requests per client.
  *
- * <p>Thread-safe: individual methods may be called concurrently from multiple
- * threads without external synchronization. {@code isUnderLimit} followed by
- * {@code increment} is <b>not</b> atomic as a pair — callers needing a combined
- * check-and-increment should synchronize externally or use
- * {@link #incrementIfUnderLimit}.
+ * <p>Thread-safe: every method synchronizes on this instance, so methods may be
+ * called concurrently without external synchronization. {@code isUnderLimit}
+ * followed by {@code increment} is <b>not</b> atomic as a pair — callers needing
+ * a combined check-and-increment should use {@link #incrementIfUnderLimit}.
  */
 public class RequestTracker {
-    private final Map<String, Integer> counts = new ConcurrentHashMap<>();
+    private final Map<String, Integer> counts = new HashMap<>();
+
+    public synchronized int increment(String clientId) {
+        return counts.merge(clientId, 1, Integer::sum);
+    }
+
+    public synchronized boolean isUnderLimit(String clientId, int limit) {
+        return counts.getOrDefault(clientId, 0) < limit;
+    }
 
     public synchronized boolean incrementIfUnderLimit(String clientId, int limit) {
         int current = counts.getOrDefault(clientId, 0);

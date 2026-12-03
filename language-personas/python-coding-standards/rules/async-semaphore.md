@@ -39,7 +39,7 @@ async def fetch_all_urls(urls: list[str], max_concurrent: int = 10) -> list[dict
 class RateLimitedClient:
     def __init__(self, max_concurrent: int = 10) -> None:
         self._max_concurrent = max_concurrent
-        # One Semaphore per event loop; WeakKeyDictionary drops closed loops.
+        # One Semaphore per event loop; WeakKeyDictionary drops a loop's entry once the loop is garbage-collected.
         self._semaphores: WeakKeyDictionary[
             asyncio.AbstractEventLoop,
             asyncio.Semaphore,

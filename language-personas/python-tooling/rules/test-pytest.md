@@ -30,7 +30,7 @@ markers = [
 ]
 filterwarnings = [
     "error",
-    "ignore::DeprecationWarning",
+    "ignore::DeprecationWarning:some_third_party_pkg.*",
 ]
 ```
 

@@ -16,7 +16,7 @@ Before Rust 2024, every function declared in an `extern "C" { }` block was impli
 extern "C" {
     fn strlen(s: *const std::ffi::c_char) -> usize;
     fn memcpy(dst: *mut u8, src: *const u8, n: usize) -> *mut u8;
-    static errno: std::ffi::c_int;
+    static environ: *const *const std::ffi::c_char;
 }
 ```
 
@@ -34,12 +34,13 @@ unsafe extern "C" {
     pub safe fn rust_version_major() -> u32;
 
     // Statics are unsafe unless the caller can guarantee no data races.
-    pub unsafe static errno: std::ffi::c_int;
+    pub unsafe static environ: *const *const std::ffi::c_char;
 }
 
-fn copy_bytes(dst: *mut u8, src: *const u8, n: usize) {
-    // SAFETY: dst and src are non-overlapping, both valid for n bytes.
-    unsafe { memcpy(dst, src, n) };
+fn copy_bytes(dst: &mut [u8], src: &[u8]) {
+    assert_eq!(dst.len(), src.len(), "length mismatch");
+    // SAFETY: both slices are valid for src.len() bytes, and a &mut slice cannot alias src.
+    unsafe { memcpy(dst.as_mut_ptr(), src.as_ptr(), src.len()) };
 }
 
 fn show_version() {

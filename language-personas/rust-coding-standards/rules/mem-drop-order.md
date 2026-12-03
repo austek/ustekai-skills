@@ -47,8 +47,8 @@ struct DatabaseSession {
 // drop explicitly:
 fn process(conn: Connection, txn: Transaction, guard: LockGuard) {
     do_work(&txn);
-    drop(guard);   // Release lock explicitly before txn commits
-    txn.commit();  // Runs before conn closes
+    txn.commit();  // Commits while the lock is still held
+    drop(guard);   // Releases the lock only after the commit
 } // conn drops here
 ```
 

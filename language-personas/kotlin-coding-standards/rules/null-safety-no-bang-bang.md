@@ -27,20 +27,23 @@ fun describe(user: User, repository: Repository, id: String): String {
 class User(val id: String, val email: String?)
 class Account(val name: String)
 class Repository { fun find(id: String): Account? = null }
-class MissingEmail(val userId: String) : Exception()
-class NotFound(message: String) : Exception(message)
+sealed interface Description {
+    data class Found(val text: String) : Description
+    data class MissingEmail(val userId: String) : Description
+    data class AccountNotFound(val id: String) : Description
+}
 
-fun describe(user: User, repository: Repository, id: String, env: Map<String, String>): Result<String> {
-    val email = user.email ?: return Result.failure(MissingEmail(user.id))
-    val name = repository.find(id)?.name ?: throw NotFound("user $id")
+fun describe(user: User, repository: Repository, id: String, env: Map<String, String>): Description {
+    val email = user.email ?: return Description.MissingEmail(user.id)
+    val name = repository.find(id)?.name ?: return Description.AccountNotFound(id)
     val config = requireNotNull(env["API_URL"]) { "API_URL must be set" }
-    return Result.success("$email $name $config")
+    return Description.Found("$email $name $config")
 }
 ```
 
 ## Notes
 - Allowed in tests only, where a null is itself the failure.
-- Prefer returning `Result` or a sealed type over throwing for expected absence.
+- Return a sealed type over throwing for expected absence (see `error-handling-sealed-errors-over-exceptions`).
 
 ## References
 - [Kotlin null safety](https://kotlinlang.org/docs/null-safety.html)

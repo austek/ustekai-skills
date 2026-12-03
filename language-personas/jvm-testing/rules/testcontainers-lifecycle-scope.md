@@ -32,8 +32,12 @@ class OrderRepositoryTest {
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16"); // static: one startup for the whole class
 
     @AfterEach
-    void cleanUp() {
-        jdbcTemplate.execute("TRUNCATE orders CASCADE"); // explicit per-test isolation, container itself is shared
+    void cleanUp() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+             Statement statement = connection.createStatement()) {
+            statement.execute("TRUNCATE orders CASCADE"); // explicit per-test isolation, container itself is shared
+        }
     }
 }
 ```

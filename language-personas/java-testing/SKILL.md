@@ -155,4 +155,4 @@ class InMemoryOrderRepository implements OrderRepository {
 ## See Also
 
 - [java-coding-standards](../java-coding-standards/SKILL.md) - General Java coding standards and best practices
-- [java-tooling](../java-tooling/SKILL.md) - Build, static analysis, CI quality gate, dependency management, and formatting rules
+- [java-tooling](../java-tooling/SKILL.md) - Static analysis, CI quality gate, and formatting rules

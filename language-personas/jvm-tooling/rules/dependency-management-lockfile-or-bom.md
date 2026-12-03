@@ -1,7 +1,7 @@
 ---
 title: Pick One Source of Truth — Dependency Lockfile or BOM, Not Neither
 impact: HIGH
-impactDescription: prevents a BOM version bump from silently having no effect because the lockfile still pins the old graph
+impactDescription: prevents builds from running unlocked or failing resolution after a BOM bump because locking was never enabled or the lockfile was never regenerated
 tags: [gradle, dependency-locking, bom, dependency-management]
 ---
 
@@ -10,7 +10,7 @@ tags: [gradle, dependency-locking, bom, dependency-management]
 ## Description
 Gradle dependency locking (`./gradlew dependencies --write-locks`) records the exact resolved version of every dependency — including transitives — for each configuration, so a build resolves identically on every machine and every CI run until someone deliberately regenerates the lockfile. A BOM (`build-maven-dependency-management-bom.md` for Maven; Gradle's platform support for the equivalent) is a different mechanism: it pins the versions your build *declares*, but doesn't freeze what transitive resolution actually *picks* when two dependencies request conflicting versions of the same transitive. Locking captures the resolved graph; a BOM only constrains the inputs feeding into that resolution.
 
-The two are complementary but not interchangeable, and a team needs to be deliberate about which one answers "what version is actually running." A stale lockfile — one not regenerated after a BOM version bump — silently keeps pinning the pre-bump transitive graph, so the BOM update has no runtime effect even though the declared version looks current. CI should verify the lockfile still matches what resolution would currently produce (a verify-mode check), the same way `lint-format-spotless-apply-check.md`'s `spotlessCheck` verifies formatting without rewriting anything — regenerating the lockfile is a local, reviewed action, not something CI does silently.
+The two are complementary but not interchangeable, and a team needs to be deliberate about which one answers "what version is actually running." Locking only takes effect once `dependencyLocking` is enabled in the build; without it, `--write-locks` writes nothing and the build silently runs unlocked. With locking on, a lockfile not regenerated after a BOM version bump fails resolution, because the declared versions no longer match the lock state. `LockMode.STRICT` also fails a configuration that has no lock state, so CI verifies the lockfile on every build, the same way `spotlessCheck` (java-tooling `lint-format-spotless-apply-check`) verifies formatting without rewriting anything — regenerating the lockfile is a local, reviewed action, not something CI does silently.
 
 ## Bad Example
 ```kotlin
@@ -18,7 +18,7 @@ The two are complementary but not interchangeable, and a team needs to be delibe
 dependencies {
     implementation(platform("com.example:platform-bom:3.0.0"))
 }
-// ...but gradle.lockfile still lists the 2.x-era resolved graph, never regenerated
+// ...but gradle.lockfile still lists the 2.x-era resolved graph, so resolution fails in CI
 ```
 
 ## Good Example
@@ -28,10 +28,9 @@ dependencies {
 git add gradle.lockfile
 ```
 ```kotlin
-tasks.check {
-    doFirst {
-        // fails if the committed lockfile doesn't match current resolution
-    }
+dependencyLocking {
+    lockAllConfigurations()
+    lockMode = LockMode.STRICT
 }
 ```
 

@@ -26,18 +26,23 @@ public class OrderClient {
 ## Good Example
 ```java
 public final class JsonMappers {
-    public static final ObjectMapper DEFAULT = JsonMapper.builder()
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
             .addModule(new JavaTimeModule())
             .addModule(new Jdk8Module()) // Optional support
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true)
             .configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false)
             .serializationInclusion(JsonInclude.Include.NON_ABSENT)
             .build();
+
+    public static final ObjectReader READER = MAPPER.reader();
+    public static final ObjectWriter WRITER = MAPPER.writer();
+
+    private JsonMappers() {}
 }
 
 public class OrderClient {
     public Order parse(String json) throws JsonProcessingException {
-        return JsonMappers.DEFAULT.readValue(json, Order.class);
+        return JsonMappers.READER.forType(Order.class).readValue(json);
     }
 }
 ```

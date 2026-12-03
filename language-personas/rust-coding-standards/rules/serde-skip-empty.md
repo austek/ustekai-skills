@@ -45,7 +45,7 @@ struct ApiResponse {
 
 ## Notes
 - The predicate given to `skip_serializing_if` just needs to resolve to a `fn(&T) -> bool` — the common cases are `Option::is_none`, `Vec::is_empty`, and `String::is_empty`, but nothing stops it from pointing at a hand-written function for a more specific condition.
-- Because `#[serde(skip)]` removes a field from both serialization and deserialization, the struct needs a `Default` implementation so deserialization has something to put there when the field never appears in the input at all. The narrower `#[serde(skip_serializing)]` and `#[serde(skip_deserializing)]` cover just one direction, which fits a field that's still read from legacy input but should never be written out again going forward.
+- Because `#[serde(skip)]` removes a field from both serialization and deserialization, the skipped field's type needs a `Default` implementation (or the field needs `#[serde(default = "path")]`) so deserialization has something to put there when the field never appears in the input at all. The narrower `#[serde(skip_serializing)]` and `#[serde(skip_deserializing)]` cover just one direction, which fits a field that's still read from legacy input but should never be written out again going forward.
 - `skip_serializing_if` on its own only changes serialization — pairing it with `#[serde(default)]` on the same field makes deserialization tolerate the key being absent too, instead of treating the now-omittable field as still required on input.
 
 ## References

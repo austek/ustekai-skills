@@ -1,14 +1,14 @@
 ---
 title: Use watch for Broadcasting the Latest Value
 impact: MEDIUM
-impactDescription: Slow observers skip stale intermediate values instead of lagging or blocking
+impactDescription: Slow observers skip stale intermediate values instead of lagging
 tags: [async, watch, channels, tokio]
 ---
 
 # Use watch for Broadcasting the Latest Value [MEDIUM]
 
 ## Description
-`tokio::sync::watch` is built for the specific case where observers only ever care about the current value, not the sequence of updates that produced it — configuration, connection state, health status. A slow `watch` receiver doesn't lag behind or apply backpressure to the sender: calling `changed().await` after missing several updates simply resolves once, against whatever the latest value now is, silently skipping the intermediate ones. That's the opposite of `broadcast`, which delivers every message and makes a slow receiver either lag (and miss messages once its buffer overflows) or block the sender — the right choice when history matters, but wasted and even harmful work when only the current state does.
+`tokio::sync::watch` is built for the specific case where observers only ever care about the current value, not the sequence of updates that produced it — configuration, connection state, health status. A slow `watch` receiver doesn't lag behind or apply backpressure to the sender: calling `changed().await` after missing several updates simply resolves once, against whatever the latest value now is, silently skipping the intermediate ones. That's the opposite of `broadcast`, which queues every message for every receiver, so a slow receiver works through a backlog of stale values and, once the buffer overflows, gets `Lagged` and misses messages — the right choice when history matters, but wasted and even harmful work when only the current state does.
 
 ## Bad Example
 ```rust

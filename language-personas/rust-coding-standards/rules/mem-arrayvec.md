@@ -13,7 +13,7 @@ tags: [memory, allocation, arrayvec, no-heap]
 ## Bad Example
 ```rust
 // Vec always heap-allocates, even though the count is capped at 8
-fn parse_options(input: &str) -> Vec<Option> {
+fn parse_options(input: &str) -> Vec<Option<u32>> {
     let mut options = Vec::new();  // Heap allocation
     for part in input.split(',').take(8) {
         options.push(parse_option(part));
