@@ -12,7 +12,7 @@ Import order has zero effect on compiled program behavior, but a real effect on 
 
 Wildcard imports (`import java.util.*;`) compound the problem in a different way: they hide exactly which types a file actually depends on, defeating the purpose of an import list as an explicit, greppable declaration of a class's dependencies. A wildcard import can also silently change a file's meaning if a new type is later added to the wildcard-imported package under a name that collides with something already in scope — a failure mode an explicit import list cannot produce, since adding a name to a package doesn't retroactively make an unrelated file import it.
 
-Both concerns are fully mechanical, so neither belongs in review. google-java-format expands wildcards and sorts imports on reformat; Checkstyle's `ImportOrder` and `AvoidStarImport` checks enforce the same rules for teams not using that formatter.
+Both concerns are fully mechanical, so neither belongs in review. google-java-format sorts imports on reformat but leaves wildcards in place, so Checkstyle's `AvoidStarImport` check rejects those; its `ImportOrder` check covers ordering for teams not using that formatter.
 
 ## Bad Example
 ```java
@@ -31,7 +31,7 @@ import java.util.Map;
 
 ## Notes
 - Set the IDE's auto-import "use wildcard when N+ classes imported" threshold high enough to never trigger (e.g. 999 in IntelliJ) — otherwise the IDE inserts a wildcard the formatter or CI gate then rejects, creating friction on every save.
-- Enforce it with `lint-format-google-java-format.md` (formatter-driven, fixed order) or `lint-format-checkstyle-config.md` (linter-driven, configurable groups) — pick one enforcement point, not both, to avoid the two-source-of-truth conflict described in the Checkstyle rule.
+- Enforce it with `lint-format-google-java-format.md` (formatter-driven, fixed order) or `lint-format-checkstyle-config.md` (linter-driven, configurable groups) — pick one enforcement point, not both, to avoid the two-source-of-truth conflict described in the Checkstyle rule. This applies to ordering: with the formatter, still enable `AvoidStarImport`.
 - Static imports are conventionally grouped and ordered separately from regular imports; most style guides exempt them from the "no wildcard" rule for a small, fixed set of cases like `static org.assertj.core.api.Assertions.*` in test code, though the stricter reading forbids that too.
 
 ## References

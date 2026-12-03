@@ -34,7 +34,7 @@ public final class OrderId {
 import net.ltgt.gradle.errorprone.errorprone
 
 plugins {
-    id("net.ltgt.errorprone") version "4.0.1"
+    id("net.ltgt.errorprone") version "5.2.0"
 }
 dependencies {
     errorprone("com.google.errorprone:error_prone_core:2.53.0")
@@ -45,6 +45,7 @@ tasks.withType<JavaCompile>().configureEach {
 ```
 
 ## Notes
+- Error Prone 2.53.0 must run on JDK 21 or newer; target older releases with `--release`. Use `net.ltgt.errorprone` 4.4.0 or later, which passes the compiler flags this version needs.
 - On JDK 16+, Error Prone needs `--add-exports` compiler flags to access internal javac APIs; the Gradle (`net.ltgt.errorprone`) and Maven plugins add these automatically, but a hand-invoked `javac -Xplugin:ErrorProne` needs them supplied manually.
 - NullAway (see `static-analysis-nullaway.md`) is a separate `errorprone` dependency that runs inside Error Prone, so Error Prone must already be wired in before NullAway can run.
 - `-Xep:CheckName:OFF` disables a specific check per-module when it produces false positives on a particular codebase pattern; prefer this over disabling Error Prone entirely.

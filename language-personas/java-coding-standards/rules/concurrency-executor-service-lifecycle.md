@@ -34,7 +34,7 @@ public class ReportGenerator {
                 .map(source -> executor.submit(() -> build(source)))
                 .toList();
             return futures.stream().map(this::join).toList();
-        } // close() shuts down and waits without a time limit, forcing a stop only if interrupted
+        } // close() shuts down and waits without a time limit, requesting cancellation only if interrupted
     }
 }
 ```
