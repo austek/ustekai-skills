@@ -125,9 +125,10 @@ def test_sweep_looks_at_no_more_than_the_limit(tmp_path):
     assert len(calls) == 3
 
 
-def _aged(path, entry, ms_ago):
-    """A CLOSED file whose `updatedAt` and mtime both read `ms_ago` before NOW."""
-    path.write_text(json.dumps({**entry, "state": "CLOSED", "updatedAt": NOW - ms_ago}))
+def _aged(path, entry, ms_ago, updated_at=None):
+    """A CLOSED file whose mtime reads `ms_ago` before NOW, and whose `updatedAt` does too unless given."""
+    stamp = NOW - ms_ago if updated_at is None else updated_at
+    path.write_text(json.dumps({**entry, "state": "CLOSED", "updatedAt": stamp}))
     seconds = (NOW - ms_ago) / 1000
     os.utime(path, (seconds, seconds))
     return path
@@ -150,6 +151,29 @@ def test_retention_reads_hours_from_babysit_purge_hours(value, expected_hours):
 def test_retention_falls_back_to_24_hours_for_a_missing_or_unusable_value(value):
     env = {} if value is None else {"BABYSIT_PURGE_HOURS": value}
     assert sweep_mod.retention_ms(env) == sweep_mod.RETENTION_MS == 24 * 3_600_000
+
+
+@pytest.mark.parametrize("value", ["1e-7", "0.0000002"], ids=["exponent", "decimal"])
+def test_retention_falls_back_to_24_hours_when_the_value_rounds_to_zero_ms(value):
+    assert sweep_mod.retention_ms({"BABYSIT_PURGE_HOURS": value}) == 24 * 3_600_000
+
+
+def test_parse_state_rejects_a_repo_with_a_trailing_newline():
+    assert sweep_mod.parse_state(json.dumps(_entry(repo="austek/dotfiles\n"))) is None
+
+
+def test_gh_state_never_runs_gh_for_a_repo_with_a_trailing_newline():
+    calls = []
+    assert sweep_mod.gh_state("austek/dotfiles\n", 1, run=lambda *a, **k: calls.append(a)) is None
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "stamp", [float("nan"), NOW + 2 * 24 * 3_600_000, 10**400, -(10**400)], ids=["nan", "future", "huge", "huge-negative"]
+)
+def test_sweep_ages_a_closed_file_by_its_mtime_when_updated_at_is_unusable(tmp_path, stamp):
+    path = _aged(tmp_path / "austek__dotfiles__1.json", _entry(pr=1), sweep_mod.RETENTION_MS + 1000, updated_at=stamp)
+    assert sweep_mod.sweep(tmp_path, lambda repo, pr: None, NOW).deleted == [path.name]
 
 
 def test_sweep_uses_the_retention_it_is_given(tmp_path):
@@ -247,27 +271,28 @@ def test_main_exits_zero_when_the_state_directory_is_missing(tmp_path):
     assert sweep_mod.main(home=tmp_path, lookup=lambda repo, pr: "MERGED", now_ms=NOW, env={}) == 0
 
 
-def test_main_deletes_expired_closed_files_under_home(tmp_path):
+@pytest.fixture
+def state_dir(tmp_path):
     directory = tmp_path / ".cache/babysit-pr"
     directory.mkdir(parents=True)
-    old = _aged(directory / "austek__dotfiles__1.json", _entry(pr=1), sweep_mod.RETENTION_MS + 1000)
+    return directory
+
+
+def test_main_deletes_expired_closed_files_under_home(tmp_path, state_dir):
+    old = _aged(state_dir / "austek__dotfiles__1.json", _entry(pr=1), sweep_mod.RETENTION_MS + 1000)
     assert sweep_mod.main(home=tmp_path, lookup=lambda repo, pr: None, now_ms=NOW, env={}) == 0
     assert not old.exists()
 
 
-def test_main_takes_the_retention_from_the_environment(tmp_path):
-    directory = tmp_path / ".cache/babysit-pr"
-    directory.mkdir(parents=True)
-    path = _aged(directory / "austek__dotfiles__1.json", _entry(pr=1), 2 * 3_600_000)
+def test_main_takes_the_retention_from_the_environment(tmp_path, state_dir):
+    path = _aged(state_dir / "austek__dotfiles__1.json", _entry(pr=1), 2 * 3_600_000)
     assert sweep_mod.main(home=tmp_path, lookup=lambda r, p: None, now_ms=NOW, env={}) == 0
     assert path.exists()
     assert sweep_mod.main(home=tmp_path, lookup=lambda r, p: None, now_ms=NOW, env={"BABYSIT_PURGE_HOURS": "1"}) == 0
     assert not path.exists()
 
 
-def test_main_sweeps_the_state_directory_under_home(tmp_path):
-    directory = tmp_path / ".cache/babysit-pr"
-    directory.mkdir(parents=True)
-    path = _write(directory, "austek__dotfiles__180.json", _entry())
+def test_main_sweeps_the_state_directory_under_home(tmp_path, state_dir):
+    path = _write(state_dir, "austek__dotfiles__180.json", _entry())
     assert sweep_mod.main(home=tmp_path, lookup=lambda repo, pr: "MERGED", now_ms=NOW, env={}) == 0
     assert _read(path)["state"] == "CLOSED"

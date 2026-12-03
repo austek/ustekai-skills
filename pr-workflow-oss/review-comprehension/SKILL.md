@@ -1,6 +1,6 @@
 ---
 name: review-comprehension
-description: Adds a skippable comprehension layer (brief, predict, verify, quiz) to PR reviews. Invoked by review-pr-team and review-pr-oss; not user-invoked.
+description: Adds a skippable comprehension layer (brief, predict, verify, quiz) to a PR review. Triggers only when a host review skill that supplies the Context Contract below invokes it; review-pr-oss does not. Not user-invoked.
 ---
 
 # Review Comprehension
@@ -26,7 +26,7 @@ The host skill provides a 12-field context record:
 
 **Skipping:** The user may type `skip` at any prompt to skip a phase. Skips are recorded in the output but never penalized. No phase blocks posting.
 
-**Area Definition:** An `area` is the module directory: the nearest ancestor path containing a build file, an area `CLAUDE.md`, or a plugin manifest directory (`.claude-plugin/`). If none exists, use the top-level path segment. Examples: `iam/iam-session`, `claude/plugins/.curated/data-product`.
+**Area Definition:** An `area` is the module directory: the nearest ancestor path containing a build file, an area `CLAUDE.md`, or a plugin manifest directory (`.claude-plugin/`). If none exists, use the top-level path segment. Examples: `services/auth-session`, `plugins/data-product`.
 
 **Log Rules:** Read the calibration log at `$HOME/.claude/scratches/review-calibration.jsonl`. Tolerate unparsable lines and treat them as empty. Append new records using `>>` with one JSON object per line.
 
@@ -127,7 +127,8 @@ Rules:
 - Questions must be answerable from the worktree code, not from the brief alone.
 - Every answer key cites a resolvable `path:line`. Show the key and citation only after the user answers, so the user can check the grade against the code.
 - Grade `correct`, `partial` or `wrong`. On `partial` or `wrong`, explain the mechanism with citations. Never hand over a fix.
-- `skip` ends the quiz. Record each unanswered question as `skipped`, never as wrong.
+- `skip` ends the quiz. Record the question it answers as `skipped`, never as wrong. Questions never presented count
+  in neither `asked` nor `skipped`.
 - Count every presented question in `asked`, so `asked = correct + partial + wrong + skipped` in each bucket.
 
 After the quiz, append the output record to the calibration log.
@@ -137,11 +138,11 @@ After the quiz, append the output record to the calibration log.
 Append exactly one JSON line per run to the calibration log. Field names must match across phases.
 
 ```json
-{"date":"2026-10-02","repo":"collibra/dgc","pr":22700,"area":["iam/iam-session"],
+{"date":"2026-10-02","repo":"octo-org/app","pr":22700,"area":["services/auth-session"],
  "brief":"opened|skipped","primer":"cached|rebuilt|skipped","predict":"done|skipped","predictHits":2,"predictMisses":1,
  "verify":{"asked":2,"confirmed":1,"refuted":1,"unsure":0,"skipped":false},
  "quiz":{
-  "byArea":{"iam/iam-session":{"asked":4,"correct":2,"partial":1,"wrong":0,"skipped":1}},
+  "byArea":{"services/auth-session":{"asked":4,"correct":2,"partial":1,"wrong":0,"skipped":1}},
   "pr":{"asked":1,"correct":1,"partial":0,"wrong":0,"skipped":0}}}
 ```
 
