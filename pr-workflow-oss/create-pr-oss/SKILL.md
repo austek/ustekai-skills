@@ -26,7 +26,7 @@ Before writing the PR description, fetch the PR's target branch and check whethe
 or local base counts upstream comments as yours, or hides yours. Stop if the fetch fails.
 ```bash
 git fetch <remote> +refs/heads/<base>:refs/remotes/<remote>/<base>
-git diff <remote>/<base>...HEAD -U0 -- . | grep -qE '^\+.*(//|#[^!]|/\*|\*/)'
+git diff <remote>/<base>...HEAD -U0 -- . | grep -qE '^\+(.*(//|#[^!]|/\*|\*/|<!--|--)|[[:space:]]*\*)'
 ```
 If it does, invoke the `prune-comments` skill with `--added-since <remote>/<base>`. It acts on committed lines only, so
 commit its edits before the push, with the approval for that push. Then run
