@@ -10,7 +10,6 @@ export type Entry = {
   state: BabysitState
   cycle: number
   cycles: number
-  head: string
   pass: number
   fail: number
   pending: number
@@ -26,8 +25,8 @@ export type Entry = {
 
 export type Tab = 'open' | 'closed'
 
-/** What the pane shows: one tab, one repo (`''` for all) and a zero-based page. */
-export type View = { tab: Tab; repo: string; page: number }
+/** What the pane shows: one tab, one repo (none for all) and a zero-based page. */
+export type View = { tab: Tab; repo?: string; page: number }
 
 declare module 'claude-code' {
   interface PluginState {

@@ -21,6 +21,10 @@ const optionalWords = (value: unknown): string | undefined => (words(value) === 
 
 const optionalTime = (value: unknown): number | undefined => (whole(value) === 0 ? undefined : whole(value))
 
+const optionalFlag = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined)
+
+const REPO = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+$/
+
 // The values reach a command line, so anything outside these lists is dropped.
 const AUTONOMY: readonly Autonomy[] = ['off', 'low', 'medium', 'high']
 const CODERABBIT: readonly CodeRabbitMode[] = ['ask', 'auto']
@@ -42,7 +46,6 @@ const entryOf = (o: Record<string, unknown>, state: BabysitState): Entry => ({
   state,
   cycle: whole(o.cycle),
   cycles: whole(o.cycles),
-  head: words(o.head).slice(0, 7),
   pass: whole(o.pass),
   fail: whole(o.fail),
   pending: whole(o.pending),
@@ -51,18 +54,19 @@ const entryOf = (o: Record<string, unknown>, state: BabysitState): Entry => ({
   next: optionalWords(o.next),
   autonomy: oneOf(AUTONOMY, o.autonomy),
   coderabbit: oneOf(CODERABBIT, o.coderabbit),
-  watch: o.watch === true,
+  watch: optionalFlag(o.watch),
   maintainer: o.maintainer === true,
   updatedAt: whole(o.updatedAt),
 })
 
-/** Reads one state file; anything that is not a version-1 entry with a repo, a PR and a known state is dropped. */
+/** Parses one state file's text; anything that is not a version-1 entry with an `owner/repo`, a PR and a known state is dropped. */
 export function parseEntry(raw: string): Entry | undefined {
   const json = jsonOrUndefined(raw)
   if (typeof json !== 'object' || json === null) return undefined
   const o = json as Record<string, unknown>
-  const valid = o.v === SCHEMA_VERSION && isState(o.state) && whole(o.pr) > 0 && words(o.repo) !== ''
-  return valid && isState(o.state) ? entryOf(o, o.state) : undefined
+  const { state } = o
+  const valid = o.v === SCHEMA_VERSION && whole(o.pr) > 0 && REPO.test(words(o.repo))
+  return valid && isState(state) ? entryOf(o, state) : undefined
 }
 
 const LIFETIME_MS: Readonly<Record<BabysitState, number>> = {
@@ -73,7 +77,9 @@ const LIFETIME_MS: Readonly<Record<BabysitState, number>> = {
   CLOSED: HOUR_MS,
 }
 
-const isFresh = (e: Entry, now: number): boolean => now - e.updatedAt < LIFETIME_MS[e.state]
+const lifetimeOf = (e: Entry): number => (e.state === 'WAITING' && e.watch === false ? STALE_MS : LIFETIME_MS[e.state])
+
+const isFresh = (e: Entry, now: number): boolean => now - e.updatedAt < lifetimeOf(e)
 
 const rank = (e: Entry): number => ORDER.indexOf(e.state)
 
@@ -106,15 +112,15 @@ export function ageText(updatedAt: number, now: number): string {
 
 export const WAKE_COMMAND = 'babysit-pr-oss'
 
-/** The arguments that run one babysit cycle now; a flag the state file lacks falls back to autonomy off, CodeRabbit ask and no watch. */
+// The new run replaces a live watch, so it takes over the cycles that watch had left.
+const wakeCycles = (e: Entry): number => (e.watch === true ? Math.max(1, e.cycles - e.cycle) : 1)
+
+/** The arguments that run babysit now, with the cycles a live watch had left; a flag the state file lacks falls back to autonomy off, CodeRabbit ask and no watch. */
 export const wakeArgsOf = (e: Entry): string => {
   const flags = `--autonomy ${e.autonomy ?? 'off'} --coderabbit ${e.coderabbit ?? 'ask'}`
   const switches = `${e.maintainer ? ' --maintainer' : ''}${e.watch ? '' : ' --no-watch'}`
-  return `${e.repo}#${e.pr} --cycles 1 ${flags}${switches}`
+  return `${e.repo}#${e.pr} --cycles ${wakeCycles(e)} ${flags}${switches}`
 }
-
-/** A merged or closed PR has nothing left to wake. */
-export const canWake = (e: Entry): boolean => e.state !== 'CLOSED'
 
 /** The title row of an entry. */
 export const titleOf = (e: Entry): string => `${labelOf(e)} ${e.state}${cycleText(e)}`
@@ -156,6 +162,7 @@ export function noteOf(e: Entry, now: number): string {
   return parts.filter(p => p !== undefined).join(' · ')
 }
 
+/** A merged or closed PR: it sits in the closed tab and has nothing left to wake. */
 export const isClosed = (e: Entry): boolean => e.state === 'CLOSED'
 
 const inTab = (entries: readonly Entry[], tab: Tab): Entry[] =>
@@ -173,8 +180,8 @@ export type Shown = {
   pages: number
   /** The repos of the tab, in order; the pane cycles `all` then each of these. */
   repos: string[]
-  /** The repo the view shows, `''` for all. */
-  repo: string
+  /** The repo the view shows, undefined for all. */
+  repo: string | undefined
   /** Zero-based place in the cycle `all`, `repos[0]`, `repos[1]`, and so on. */
   at: number
 }
@@ -183,20 +190,21 @@ export type Shown = {
 export function select(entries: readonly Entry[], view: View, size: number): Shown {
   const tab = inTab(entries, view.tab)
   const repos = [...new Set(tab.map(e => e.repo))]
-  const repo = repos.includes(view.repo) ? view.repo : ''
-  const shown = repo === '' ? tab : tab.filter(e => e.repo === repo)
+  const repo = repos.find(r => r === view.repo)
+  const shown = repo === undefined ? tab : tab.filter(e => e.repo === repo)
 
   const pages = Math.max(1, Math.ceil(shown.length / size))
   const page = Math.min(whole(view.page), pages - 1)
   const items = shown.slice(page * size, (page + 1) * size)
 
-  return { items, page, pages, repos, repo, at: repo === '' ? 0 : repos.indexOf(repo) + 1 }
+  return { items, page, pages, repos, repo, at: repo === undefined ? 0 : repos.indexOf(repo) + 1 }
 }
 
-/** The repo after `repo` in the cycle `all`, each repo, back to `all`; `''` is all. */
-export function nextRepo(repos: readonly string[], repo: string): string {
-  const next = repos.indexOf(repo) + 1
-  return repo !== '' && next === 0 ? '' : (repos[next] ?? '')
+/** The repo after `repo` in the cycle `all`, each repo, back to `all`; undefined is all. A repo not in `repos` goes back to all. */
+export function nextRepo(repos: readonly string[], repo: string | undefined): string | undefined {
+  if (repo === undefined) return repos[0]
+  const at = repos.indexOf(repo)
+  return at < 0 ? undefined : repos[at + 1]
 }
 
 /** The one-line status entry: the entry that needs a person most, and how many more are watched. */

@@ -1,4 +1,8 @@
 import { expect, test } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
+
+type On = Parameters<TestBody>[1]
+type Harness = Parameters<TestBody>[0]
 
 const NOW = 1_800_000_000_000
 
@@ -18,41 +22,54 @@ const FILE = JSON.stringify({
   updatedAt: NOW - 60_000,
 })
 
-const calls = { open: 0, close: 0 }
-const state = { placed: false }
+const COMPOSER = { origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } } as const
 
-function seed(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, isPlaced = true): void {
+const run = (command: string) => ({ command, args: '', ...COMPOSER })
+
+type Pane = { opens: number; closes: number; isPlaced: boolean }
+
+type World = { now: number; listing: Error | undefined }
+
+function stubFiles(on: On, files: Record<string, string>, world: World): void {
   on('env.get', () => ({ value: '/home/t' }))
   on('fs.exists', () => ({ value: true }))
-  on('fs.list', () => ({
-    value: Object.keys(files).map(name => ({ name, kind: 'file', size: 1, mtimeMs: NOW, isLink: false })),
-  }))
-  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: NOW } }))
+  on('fs.list', () => {
+    if (world.listing !== undefined) throw world.listing
+    return { value: Object.keys(files).map(name => ({ name, kind: 'file', size: 1, mtimeMs: NOW, isLink: false })) }
+  })
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: NOW, isLink: false } }))
   on('fs.read', (_, e) => ({ value: files[e.path.split('/').at(-1) ?? ''] ?? '' }))
-  on('clock.now', () => ({ value: NOW }))
-  on('clock.every', () => ({ value: { cancel: () => undefined } }))
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
-  calls.open = 0
-  calls.close = 0
-  state.placed = false
+}
+
+function stubPane(on: On, placeable: boolean): Pane {
+  const pane = { opens: 0, closes: 0, isPlaced: false }
   on('ui.open', () => {
-    calls.open += 1
-    state.placed = isPlaced
-    return { value: { isPlaced } }
+    pane.opens += 1
+    pane.isPlaced = placeable
+    return { value: placeable ? { isPlaced: true } : { isPlaced: false, reason: 'no dock' } }
   })
   on('ui.close', () => {
-    calls.close += 1
-    state.placed = false
+    pane.closes += 1
+    pane.isPlaced = false
     return { value: undefined }
   })
   on('ui.panes', () => ({
-    value: [{ id: 'babysit-pane', title: 'Babysit', isShown: true, isFocused: false, isPlaced: state.placed }],
+    value: [{ id: 'babysit-pane', title: 'Babysit', isShown: true, isFocused: false, isPlaced: pane.isPlaced }],
   }))
-  on('ui.status', () => ({ value: undefined }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  return pane
 }
 
-async function band($: Parameters<Parameters<typeof test>[1]>[0]) {
+function seed(on: On, files: Record<string, string>, placeable = true, world: World = { now: NOW, listing: undefined }): Pane {
+  stubFiles(on, files, world)
+  on('clock.now', () => ({ value: world.now }))
+  on('clock.every', () => ({ value: undefined }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  return stubPane(on, placeable)
+}
+
+async function band($: Harness) {
   return $.ui.mount({
     plugin: 'babysit-pane',
     component: 'AbovePrompt',
@@ -61,14 +78,27 @@ async function band($: Parameters<Parameters<typeof test>[1]>[0]) {
   } as never)
 }
 
+test('a session opens the pane for a watched PR but not for closed PRs alone', async ($, on) => {
+  const closed = JSON.stringify({ ...JSON.parse(FILE), state: 'CLOSED' })
+  const pane = seed(on, { 'austek__dotfiles__97.json': closed })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(pane.opens).toBe(0)
+})
+
+test('a session with a watched PR opens the pane', async ($, on) => {
+  const pane = seed(on, { 'austek__dotfiles__97.json': FILE })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(pane.opens).toBe(1)
+})
+
 test('babysit-pane only prints the state and leaves the pane alone', async ($, on) => {
-  seed(on, { 'austek__dotfiles__97.json': FILE })
+  const pane = seed(on, { 'austek__dotfiles__97.json': FILE })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  const opensAtStart = calls.open
-  const result = await $.command.run({ command: 'babysit-pane' })
-  expect(calls.open).toBe(opensAtStart)
-  expect(calls.close).toBe(0)
+  const opensAtStart = pane.opens
+  const result = await $.command.run(run('babysit-pane'))
+  expect(pane.opens).toBe(opensAtStart)
+  expect(pane.closes).toBe(0)
   expect(result.text).toContain('dotfiles#97 BLOCKED 2/3')
   expect(result.text).toContain('next: approve the drafted fix')
   expect(result.text).not.toContain('pane hidden')
@@ -79,11 +109,11 @@ test('babysit-panel hides an open pane, shows it again, and prints the state bot
   seed(on, { 'austek__dotfiles__97.json': FILE })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  const hidden = await $.command.run({ command: 'babysit-panel' })
+  const hidden = await $.command.run(run('babysit-panel'))
   expect(hidden.text).toContain('Babysit pane hidden')
   expect(hidden.text).toContain('dotfiles#97 BLOCKED 2/3')
 
-  const shown = await $.command.run({ command: 'babysit-panel' })
+  const shown = await $.command.run(run('babysit-panel'))
   expect(shown.text).toContain('Babysit pane shown')
 })
 
@@ -91,7 +121,7 @@ test('with nothing watched the state command says so', async ($, on) => {
   seed(on, {})
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  expect((await $.command.run({ command: 'babysit-pane' })).text).toContain('No PR is being watched.')
+  expect((await $.command.run(run('babysit-pane'))).text).toContain('No PR is being watched.')
 })
 
 test('the band shows the status and a show-pane button only while the pane is hidden', async ($, on) => {
@@ -107,7 +137,7 @@ test('the band shows the status and a show-pane button only while the pane is hi
   expect(await whileShown.find({ type: 'Text', text: /babysit dotfiles#97/ })).toBeUndefined()
   await whileShown.unmount()
 
-  await $.command.run({ command: 'babysit-panel' })
+  await $.command.run(run('babysit-panel'))
   const whileHidden = await band($)
   expect(await whileHidden.find({ type: 'Text', text: /babysit dotfiles#97 BLOCKED 2\/3/ })).toBeDefined()
   expect(await whileHidden.find({ type: 'Button', text: /show pane/ })).toBeDefined()
@@ -124,15 +154,37 @@ test('the band stays visible when the surface does not place the pane', async ($
 })
 
 test('a pane placed later is picked up, so the toggle hides it', async ($, on) => {
-  seed(on, { 'austek__dotfiles__97.json': FILE }, false)
+  const pane = seed(on, { 'austek__dotfiles__97.json': FILE }, false)
   on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine band</Text>
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  state.placed = true
-  const result = await $.command.run({ command: 'babysit-panel' })
+  pane.isPlaced = true
+  const result = await $.command.run(run('babysit-panel'))
   expect(result.text).toContain('Babysit pane hidden')
-  expect(calls.close).toBe(1)
+  expect(pane.closes).toBe(1)
+})
+
+test('the state command prints the last read state when the state folder cannot be read', async ($, on) => {
+  const world: World = { now: NOW, listing: undefined }
+  seed(on, { 'austek__dotfiles__97.json': FILE }, true, world)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  world.listing = new Error('EACCES')
+  expect((await $.command.run(run('babysit-pane'))).text).toContain('dotfiles#97 BLOCKED 2/3')
+})
+
+test('an entry that goes stale while the state folder cannot be read leaves the band', async ($, on) => {
+  const world: World = { now: NOW, listing: undefined }
+  const waiting = JSON.stringify({ ...JSON.parse(FILE), state: 'WAITING' })
+  seed(on, { 'austek__dotfiles__97.json': waiting }, false, world)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  world.listing = new Error('EACCES')
+  world.now = NOW + 3 * 3_600_000
+  const ui = await band($)
+  expect(await ui.find({ type: 'Text', text: /babysit dotfiles#97/ })).toBeUndefined()
+  await ui.unmount()
 })
