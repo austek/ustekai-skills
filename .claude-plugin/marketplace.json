@@ -7,7 +7,7 @@
     {
       "name": "language-personas",
       "description": "Java/Kotlin/Python/Rust/Scala coding-standards, testing, and tooling personas, shared JVM base skills, Spring and Ktor standards, plus a JVM systems mentor and a polyglot tutor.",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
