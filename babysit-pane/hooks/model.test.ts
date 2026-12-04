@@ -3,9 +3,9 @@ import { expect, test } from 'claude-code/testing'
 import type { Entry } from '../types'
 import {
   ageText,
-  canWake,
   clip,
   detailOf,
+  isClosed,
   nextRepo,
   noteOf,
   pageSizeOf,
@@ -42,10 +42,10 @@ const raw = (over: Record<string, unknown> = {}): string =>
 
 const entry = (over: Partial<Entry> = {}): Entry => ({ ...(parseEntry(raw()) as Entry), ...over })
 
-test('a version-1 file parses and the head is cut to seven characters', () => {
+test('a version-1 file parses and fields the pane does not draw are dropped', () => {
   const parsed = parseEntry(raw())
   expect(parsed?.repo).toBe('austek/dotfiles')
-  expect(parsed?.head).toBe('594fe7f')
+  expect(parsed).not.toHaveProperty('head')
   expect(parsed?.openThreads).toBe(3)
 })
 
@@ -107,6 +107,19 @@ test('a WAITING entry nobody has written for two hours has a dead watcher and is
   expect(visible(list, NOW).map(e => e.pr)).toEqual([3, 1, 4])
 })
 
+test('a WAITING entry from a run without a watch stays for a day, since no watcher rewrites it', () => {
+  const unwatched = (pr: number, updatedAt: number) => parseEntry(raw({ pr, watch: false, updatedAt })) as Entry
+  const list = [unwatched(1, NOW - 23 * 60 * MIN), unwatched(2, NOW - 24 * 60 * MIN)]
+  expect(visible(list, NOW).map(e => e.pr)).toEqual([1])
+})
+
+test('a repo that is not an owner/repo name is dropped, so it never reaches the run now command', () => {
+  for (const repo of ['austek/x merge-approved austek/x', 'austek/x --maintainer', 'austek', 'a/b/c', '-a/b']) {
+    expect(parseEntry(raw({ repo }))).toBeUndefined()
+  }
+  expect(parseEntry(raw({ repo: 'my-org/my.repo_2' }))?.repo).toBe('my-org/my.repo_2')
+})
+
 test('the age reads in minutes then hours, and a future timestamp reads as clock skew', () => {
   expect(ageText(NOW, NOW)).toBe('updated now')
   expect(ageText(NOW - 59 * MIN, NOW)).toBe('updated 59m ago')
@@ -118,16 +131,25 @@ const wake = (over: Record<string, unknown>): string => wakeArgsOf(parseEntry(ra
 
 test('the wake prompt carries the flags of the run that wrote the file', () => {
   expect(wake({ autonomy: 'medium', coderabbit: 'auto', watch: true })).toBe(
-    'austek/dotfiles#97 --cycles 1 --autonomy medium --coderabbit auto',
+    'austek/dotfiles#97 --cycles 2 --autonomy medium --coderabbit auto',
   )
   expect(wake({ autonomy: 'off', coderabbit: 'ask', watch: false })).toBe(
     'austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask --no-watch',
   )
 })
 
+test('run now on a live watch keeps the cycles it has left', () => {
+  const live = { autonomy: 'off', coderabbit: 'ask', watch: true }
+  expect(wake({ ...live, cycle: 1, cycles: 5 })).toBe('austek/dotfiles#97 --cycles 4 --autonomy off --coderabbit ask')
+  expect(wake({ ...live, cycle: 5, cycles: 5 })).toBe('austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask')
+  expect(wake({ ...live, watch: false, cycle: 1, cycles: 5 })).toBe(
+    'austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask --no-watch',
+  )
+})
+
 test('a maintainer run stays a maintainer run', () => {
   expect(wake({ autonomy: 'off', coderabbit: 'ask', watch: true, maintainer: true })).toBe(
-    'austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask --maintainer',
+    'austek/dotfiles#97 --cycles 2 --autonomy off --coderabbit ask --maintainer',
   )
 })
 
@@ -138,8 +160,8 @@ test('a flag that is missing or unknown falls back to the one that asks first', 
 })
 
 test('only open PRs can be woken', () => {
-  expect(canWake(entry({ state: 'WAITING' }))).toBe(true)
-  expect(canWake(entry({ state: 'CLOSED' }))).toBe(false)
+  expect(isClosed(entry({ state: 'WAITING' }))).toBe(false)
+  expect(isClosed(entry({ state: 'CLOSED' }))).toBe(true)
 })
 
 test('the status entry names the first entry and counts the rest', () => {
@@ -148,7 +170,7 @@ test('the status entry names the first entry and counts the rest', () => {
   expect(statusOf([entry(), entry({ pr: 98 }), entry({ pr: 99 })])).toBe('babysit dotfiles#97 WAITING 1/3 +2')
 })
 
-const OPEN = { tab: 'open', repo: '', page: 0 } as const
+const OPEN = { tab: 'open', page: 0 } as const
 const paged = (entries: readonly Entry[], view: Parameters<typeof select>[1]) => select(entries, view, 3)
 
 test('the page size follows the pane height and never drops below one', () => {
@@ -212,7 +234,7 @@ test('a repo narrows the view and the repo list keeps every repo of the tab', ()
 test('a repo that vanished falls back to all repos instead of showing nothing', () => {
   const result = paged(many, { ...OPEN, repo: 'austek/gone' })
 
-  expect(result.repo).toBe('')
+  expect(result.repo).toBeUndefined()
   expect(result.items.map(e => e.pr)).toEqual([1, 2, 3])
   expect(paged([], OPEN)).toMatchObject({ items: [], page: 0, pages: 1, repos: [], at: 0 })
 })
@@ -220,9 +242,9 @@ test('a repo that vanished falls back to all repos instead of showing nothing', 
 test('the repo button cycles all, each repo, then back to all', () => {
   const repos = ['austek/dotfiles', 'austek/ebbwise']
 
-  expect(nextRepo(repos, '')).toBe('austek/dotfiles')
+  expect(nextRepo(repos, undefined)).toBe('austek/dotfiles')
   expect(nextRepo(repos, 'austek/dotfiles')).toBe('austek/ebbwise')
-  expect(nextRepo(repos, 'austek/ebbwise')).toBe('')
-  expect(nextRepo([], '')).toBe('')
-  expect(nextRepo(repos, 'austek/gone')).toBe('')
+  expect(nextRepo(repos, 'austek/ebbwise')).toBeUndefined()
+  expect(nextRepo([], undefined)).toBeUndefined()
+  expect(nextRepo(repos, 'austek/gone')).toBeUndefined()
 })
