@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator, Mapping
-from datetime import datetime, timedelta
+from collections.abc import Iterator
+from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-SOFT_LIMIT = 0.9
 _COUNTED = ("input_tokens", "output_tokens", "cache_creation_input_tokens")
 _RESET = re.compile(r"resets\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([^)]+)\))?", re.IGNORECASE)
 
@@ -43,26 +42,7 @@ def session_files(project_dir: Path, session_id: str) -> list[Path]:
     return [p for p in [main, *nested] if p.exists()]
 
 
-def decision(spent: float, est: float, budget: float) -> str:
-    if spent >= budget * SOFT_LIMIT:
-        return "stop"
-    return "skip" if spent + est > budget else "run"
-
-
-def next_unit(state: dict, est: Mapping[str, int]) -> tuple[str, str]:
-    pending = [u for u, s in state["units"].items() if s == "pending"]
-    if not pending:
-        return ("done", "")
-    for unit in pending:
-        verdict = decision(state["spent"], est[unit], state["budget"]["amount"])
-        if verdict == "stop":
-            return ("stop", "")
-        if verdict == "run":
-            return ("run", unit)
-    return ("exhausted", "")
-
-
-def _zone(name: str, fallback):
+def _zone(name: str, fallback: tzinfo | None) -> tzinfo | None:
     try:
         return ZoneInfo(name) if name else fallback
     except ZoneInfoNotFoundError:

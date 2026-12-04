@@ -20,8 +20,7 @@ def test_skill_has_name_description_and_hint():
 
 def test_skill_documents_every_cli_subcommand():
     text = (ROOT / "audit" / "SKILL.md").read_text()
-    for sub in SUBCOMMANDS:
-        assert f"AUDIT {sub}" in text, sub
+    assert [sub for sub in SUBCOMMANDS if f"AUDIT {sub}" not in text] == []
 
 
 def test_command_has_hint_and_forwards_arguments():

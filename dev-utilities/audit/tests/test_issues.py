@@ -2,6 +2,18 @@ import json
 
 import pytest
 from auditlib import issues
+from auditlib.errors import ToolError
+
+
+def test_choose_actions_needs_no_tracker_and_leaves_its_inputs_alone():
+    groups = {"a": [{"file": "a.py", "fingerprint": "x", "severity": "high", "rule": "r", "summary": "s",
+                     "anchor": "n", "confidence": 1, "effort": "S", "fixable": True}]}
+    owns: dict = {"a": []}
+    filed: list = []
+    snapshot = repr((groups, owns, filed))
+    acts = issues.choose_actions(groups, owns, filed, 5)
+    assert [(a.draft.unit, a.kind, a.target) for a in acts] == [("a", issues.Kind.CREATE, None)]
+    assert repr((groups, owns, filed)) == snapshot
 
 
 def f(file, fp="abc", sev="high"):
@@ -41,9 +53,9 @@ def test_group_one_issue_per_shard():
 
 def test_render_embeds_markers_label_and_acceptance_criteria():
     r = issues.render("src", [f("src/a.js", fp="abc")])
-    assert "<!-- audit-fp:abc -->" in r["body"]
-    assert r["label"] == issues.unit_label("src") and r["label"].startswith("audit-fp:")
-    assert "Given `src` is re-audited" in r["body"]
+    assert "<!-- audit-fp:abc -->" in r.body
+    assert r.label == issues.unit_label("src") and r.label.startswith("audit-fp:")
+    assert "Given `src` is re-audited" in r.body
 
 
 def test_unit_label_is_stable_and_distinct():
@@ -84,8 +96,8 @@ def test_plan_actions_is_read_only_and_capped():
     run = Fake()
     groups = {"a": [f("a/x.js", "1")], "b": [f("b/y.js", "2")], "c": [f("c/z.js", "3")]}
     acts = issues.plan_actions(groups, issues.GitHub(run), max_issues=2)
-    assert [a["unit"] for a in acts] == ["a", "b"]
-    assert all(a["action"] == "create" for a in acts)
+    assert [a.draft.unit for a in acts] == ["a", "b"]
+    assert all(a.kind is issues.Kind.CREATE for a in acts)
     assert not any(c[1:3] == ["issue", "create"] for c in run.calls)
 
 
@@ -107,7 +119,7 @@ def test_unauthenticated_tracker_raises_before_any_write():
 
 def test_missing_gh_binary_raises_tracker_error():
     def runner(cmd, **kw):
-        raise FileNotFoundError("gh")
+        raise ToolError(cmd, None, "gh not found")
 
     with pytest.raises(issues.TrackerError):
         issues.GitHub(runner).search("audit-fp:x")
@@ -141,7 +153,7 @@ def test_max_issues_counts_only_actionable_issues():
     run = PerLabel({label_a: [{"number": 1, "state": "OPEN", "body": marker("1")}]})
     groups = {"a": [f("a/x.js", "1")], "b": [f("b/y.js", "2")], "c": [f("c/z.js", "3")]}
     acts = issues.plan_actions(groups, issues.GitHub(run), max_issues=1)
-    assert [a["unit"] for a in acts if a["action"] != "skip"] == ["b"]
+    assert [a.draft.unit for a in acts if a.kind is not issues.Kind.SKIP] == ["b"]
 
 
 def test_group_uses_plan_unit_owner_when_given():

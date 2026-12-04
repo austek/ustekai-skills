@@ -18,6 +18,22 @@ def make(**over):
     return {**base, **over}
 
 
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param(make(confidence="0.8"), id="string-confidence"),
+        pytest.param(make(confidence=True), id="bool-confidence"),
+        pytest.param(make(file=7), id="non-string-file"),
+        pytest.param(make(rule=None), id="non-string-rule"),
+        pytest.param(make(anchor=["x"]), id="non-string-anchor"),
+        pytest.param(["not", "a", "dict"], id="non-dict-item"),
+    ],
+)
+def test_malformed_finding_raises_finding_error(bad):
+    with pytest.raises(findings.FindingError):
+        findings.validate(bad)
+
+
 def test_fingerprint_ignores_path_spelling():
     a = findings.fingerprint("r", "./src/a.js", "fn")
     b = findings.fingerprint("r", "src//a.js", "fn")

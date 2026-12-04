@@ -92,13 +92,19 @@ def test_mcp_servers_listed_with_zero_tokens(tmp_path):
     assert rank_overhead(tmp_path) == [OverheadItem("idea", "mcp", 0)]
 
 
-def test_parent_claude_json_is_used_only_for_a_dot_claude_dir(tmp_path):
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        pytest.param(".claude", ["home"], id="dot-claude-reads-parent"),
+        pytest.param("custom", [], id="custom-ignores-parent"),
+    ],
+)
+def test_parent_claude_json_is_used_only_for_a_dot_claude_dir(tmp_path, name, expected):
     (tmp_path / ".claude.json").write_text(json.dumps({"mcpServers": {"home": {}}}))
-    for name, expected in ((".claude", ["home"]), ("custom", [])):
-        directory = tmp_path / name
-        directory.mkdir()
-        write_settings(directory, {})
-        assert [i.name for i in rank_overhead(directory)] == expected
+    directory = tmp_path / name
+    directory.mkdir()
+    write_settings(directory, {})
+    assert [i.name for i in rank_overhead(directory)] == expected
 
 
 def test_ties_sort_by_name(tmp_path):
@@ -134,7 +140,6 @@ def test_installed_plugins_install_path_wins_over_newest_mtime(tmp_path):
 @pytest.mark.parametrize(
     "content",
     [
-        None,
         "{not json",
         "[]",
         json.dumps({"plugins": {}}),
@@ -146,8 +151,12 @@ def test_installed_plugins_install_path_wins_over_newest_mtime(tmp_path):
 )
 def test_falls_back_to_newest_version_directory(tmp_path, content):
     two_versions(tmp_path)
-    if content is not None:
-        write_installed(tmp_path, content)
+    write_installed(tmp_path, content)
+    assert rank_overhead(tmp_path) == [OverheadItem("p@m", "plugin", 10)]
+
+
+def test_falls_back_to_newest_version_directory_without_installed_plugins(tmp_path):
+    two_versions(tmp_path)
     assert rank_overhead(tmp_path) == [OverheadItem("p@m", "plugin", 10)]
 
 

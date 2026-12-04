@@ -5,8 +5,8 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -20,11 +20,16 @@ from auditlib import (
     findings,
     issues,
     ledger,
+    model,
     plan,
+    proc,
     report,
     stack,
     state,
 )
+from auditlib.budget import Budget
+from auditlib.errors import AuditError, CronError, StateError, UsageError
+from auditlib.model import AuditState, UnitMeta, UnitStatus
 
 CONFIG_PATH = Path.home() / ".config" / "audit" / "config.json"
 ALL_LANES = ("ci", "docs", "deps", "security", "arch", "tests")
@@ -32,8 +37,20 @@ LANES_HELP = "ci,docs,deps,security,arch,tests|all"
 EXCLUDED_DIRS = (".audit/", ".auditor/")
 
 
+def _read_json(path: Path, missing: object) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return missing
+    except (OSError, UnicodeError, json.JSONDecodeError) as e:
+        raise UsageError(f"cannot read {path}: {e}") from e
+
+
 def load_config() -> dict:
-    return json.loads(CONFIG_PATH.read_text()) if CONFIG_PATH.exists() else {}
+    config = _read_json(CONFIG_PATH, {})
+    if not isinstance(config, dict):
+        raise UsageError(f"{CONFIG_PATH} must hold a JSON object")
+    return config
 
 
 def audit_dir(root: Path) -> Path:
@@ -44,49 +61,34 @@ def state_path(root: Path) -> Path:
     return audit_dir(root) / "state.json"
 
 
-def _root(a) -> Path:
+def _root(a: argparse.Namespace) -> Path:
     return Path(a.path).resolve()
 
 
-def _load_state(root: Path) -> dict:
+def _load_state(root: Path) -> AuditState:
     st = state.load(state_path(root))
-    if not st:
-        raise ValueError("no plan found, run `plan` first")
+    if isinstance(st, StateError):
+        raise st
     return st
-
-
-def _per_token(st: dict) -> float:
-    return st.get("unit_per_token", 1.0)
 
 
 def parse_lanes(text: str) -> list[str]:
     lanes = list(ALL_LANES) if text == "all" else [x for x in text.split(",") if x]
     unknown = [x for x in lanes if x not in ALL_LANES]
     if unknown:
-        raise ValueError(f"unknown lanes: {unknown}; choose from {ALL_LANES} or all")
+        raise UsageError(f"unknown lanes: {unknown}; choose from {ALL_LANES} or all")
     return lanes
 
 
-def parse_with(items: list[str]) -> dict:
+def parse_with(items: list[str]) -> dict[str, str]:
     pairs = [i.split("=", 1) for i in items]
     if any(len(p) != 2 for p in pairs):
-        raise ValueError("--with expects skill=args")
+        raise UsageError("--with expects skill=args")
     return {k: v for k, v in pairs}
 
 
-def _account(a) -> str:
+def _account(a: argparse.Namespace) -> str:
     return budget.detect_account(os.environ) if a.account == "auto" else a.account
-
-
-def _unit_per_token(resolved: dict, config: dict) -> float:
-    if resolved["unit"] == "tokens":
-        return 1.0
-    price = config.get("usd_per_mtok")
-    if not price:
-        raise ValueError(
-            "USD budgets need usd_per_mtok (blended USD per million tokens) in ~/.config/audit/config.json"
-        )
-    return float(price) / 1_000_000
 
 
 def _head_bytes(root: Path, rel: str) -> bytes:
@@ -101,8 +103,7 @@ def _is_source(root: Path, rel: str) -> bool:
 
 
 def _exclude_path(root: Path) -> Path:
-    cmd = ["git", "-C", str(root), "rev-parse", "--git-path", "info/exclude"]
-    r = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    r = proc.run(["git", "-C", str(root), "rev-parse", "--git-path", "info/exclude"])
     return root / r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else root / ".git" / "info" / "exclude"
 
 
@@ -118,14 +119,20 @@ def ensure_git_excluded(root: Path) -> None:
     exclude.write_text(current + sep + "\n".join(missing) + "\n")
 
 
-def _auditignore(root: Path) -> list[str]:
+def _auditignore(root: Path) -> tuple:
     path = root / ".auditignore"
-    return [l.strip() for l in path.read_text().splitlines() if l.strip()] if path.exists() else []
+    try:
+        return plan.ignore_rules(path.read_text(encoding="utf-8").splitlines())
+    except FileNotFoundError:
+        return ()
+    except (OSError, UnicodeError) as e:
+        raise UsageError(f"cannot read {path}: {e}") from e
 
 
-def _eligible(root: Path, a) -> list[tuple[str, int]]:
-    globs = [*a.exclude, *_auditignore(root)]
-    files = [(p, s) for p, s in plan.tracked_files(root) if not plan.is_excluded(p, globs)]
+def _eligible(root: Path, a: argparse.Namespace) -> list[tuple[str, int]]:
+    rules = _auditignore(root)
+    tracked = plan.tracked_files(root)
+    files = [(p, s) for p, s in tracked if not plan.is_excluded(p, a.exclude) and not plan.is_ignored(p, rules)]
     files = [(p, s) for p, s in files if _is_source(root, p)]
     if a.since:
         changed = set(plan.changed_since(root, a.since))
@@ -133,15 +140,15 @@ def _eligible(root: Path, a) -> list[tuple[str, int]]:
     return files
 
 
-def cmd_preflight(a) -> int:
+def cmd_preflight(a: argparse.Namespace) -> int:
     root, account = _root(a), _account(a)
     resolved = budget.resolve_budget(a.budget, account, load_config())
     out = {
         "root": str(root),
         "stacks": stack.detect_stack(root),
         "account": account,
-        "budget": resolved,
-        "budget_mismatch": budget.mismatch(resolved, account),
+        "budget": resolved.to_json(),
+        "budget_mismatch": resolved.mismatches(account),
         "lanes": parse_lanes(a.lanes),
     }
     print(json.dumps(out, indent=2))
@@ -153,192 +160,195 @@ def _discard(directory: Path, pattern: str) -> None:
         path.unlink()
 
 
-def _begin_results(root: Path, st: dict) -> dict:
+def _discard_legacy(root: Path, st: AuditState, prefix: str, names: list[str]) -> None:
+    """Remove each legacy ``<prefix>-<name>`` findings file that no shard unit owns."""
+    units = {findings.slug(u) for u in st.units}
+    for name in names:
+        legacy = findings.slug(f"{prefix}-{name}")
+        if legacy not in units:
+            (audit_dir(root) / "findings" / f"{legacy}.json").unlink(missing_ok=True)
+
+
+def _begin_results(root: Path, st: AuditState) -> AuditState:
     _discard(audit_dir(root) / "findings", "*.json")
-    return {k: v for k, v in st.items() if k != "previous_findings"}
+    return replace(st, previous_findings=False)
 
 
-def _before_new_results(root: Path, st: dict) -> dict:
-    return _begin_results(root, st) if st.get("previous_findings") else st
+def _before_new_results(root: Path, st: AuditState) -> AuditState:
+    return _begin_results(root, st) if st.previous_findings else st
 
 
-def _new_plan_state(root: Path, a, units: list[dict], resolved: dict) -> dict:
-    meta_keys = ("files", "est_cost", "score", "oversize")
-    base = state.new_state([u["unit"] for u in units], resolved)
-    return {
-        **base,
-        "root": str(root),
-        "units_meta": {u["unit"]: {k: u[k] for k in meta_keys} for u in units},
-        "lanes": parse_lanes(a.lanes),
-        "lanes_done": [],
-        "act": a.act,
-        "with": parse_with(a.with_),
-        "stacks": stack.detect_stack(root),
-        "ratios": [],
-    }
+def _unit_meta(unit: dict) -> UnitMeta:
+    return UnitMeta(tuple(unit["files"]), unit["est_cost"], unit["score"], unit["oversize"])
 
 
-def _with_requested_budget(existing: dict, a) -> dict:
+def _new_plan_state(root: Path, a: argparse.Namespace, units: list[dict], resolved: Budget) -> AuditState:
+    return AuditState(
+        budget=resolved,
+        root=str(root),
+        unit_per_token=resolved.unit_per_token(load_config()),
+        units={u["unit"]: UnitStatus.PENDING for u in units},
+        meta={u["unit"]: _unit_meta(u) for u in units},
+        lanes=tuple(parse_lanes(a.lanes)),
+        act=a.act,
+        forwarded=parse_with(a.with_),
+        stacks=tuple(stack.detect_stack(root)),
+    )
+
+
+def _with_requested_budget(existing: AuditState, a: argparse.Namespace) -> AuditState:
     if not a.budget:
         return existing
     config = load_config()
     resolved = budget.resolve_budget(a.budget, _account(a), config)
-    per_token = _unit_per_token(resolved, config)
-    spent = existing["spent"]
-    if resolved["unit"] != existing["budget"]["unit"]:
-        spent = spent / _per_token(existing) * per_token
-    return {**existing, "budget": resolved, "unit_per_token": per_token, "spent": spent}
+    per_token = resolved.unit_per_token(config)
+    spent = existing.spent
+    if resolved.unit is not existing.budget.unit:
+        spent = spent / existing.unit_per_token * per_token
+    return replace(existing, budget=resolved, unit_per_token=per_token, spent=spent)
 
 
-def _resume_existing(root: Path, a) -> bool:
-    existing = state.load(state_path(root))
-    if not (a.resume and existing and state.pending(existing)):
+def _resume_existing(root: Path, a: argparse.Namespace) -> bool:
+    if not (a.resume and state_path(root).exists()):
+        return False
+    existing = _load_state(root)
+    if not existing.pending():
         return False
     current = _with_requested_budget(existing, a)
-    kept = {**current, "spent": 0} if a.new_window else current
-    state.atomic_write(state_path(root), kept)
-    print(json.dumps({"resumed": True, "spent": kept["spent"], "pending": len(state.pending(kept))}))
+    kept = replace(current, spent=0) if a.new_window else current
+    state.save(state_path(root), kept)
+    print(json.dumps({"resumed": True, "spent": kept.spent, "pending": len(kept.pending())}))
     return True
 
 
-def _summary(units: list[dict], resolved: dict, per_token: float) -> dict:
-    total = sum(u["est_cost"] for u in units) * per_token
-    return {"units": len(units), "estimated_cost": total, "budget": resolved,
-            "fits_budget": total <= resolved["amount"]}
+def _summary(units: list[dict], st: AuditState) -> dict:
+    total = sum(u["est_cost"] for u in units) * st.unit_per_token
+    return {"units": len(units), "estimated_cost": total, "budget": st.budget.to_json(),
+            "fits_budget": total <= st.budget.amount}
 
 
-def _fresh_plan(root: Path, a) -> int:
-    config = load_config()
-    resolved = budget.resolve_budget(a.budget, _account(a), config)
-    per_token = _unit_per_token(resolved, config)
+def _fresh_plan(root: Path, a: argparse.Namespace) -> int:
+    resolved = budget.resolve_budget(a.budget, _account(a), load_config())
     units = plan.build_plan(_eligible(root, a), plan.churn(root), a.small_repo_bytes)
     units = units[: a.max_shards] if a.max_shards else units
-    st = {**_new_plan_state(root, a, units, resolved), "unit_per_token": per_token}
+    st = _new_plan_state(root, a, units, resolved)
     _discard(audit_dir(root) / "auditr", "*.json")
     # A resumed replan may be followed straight by `act`, which still needs the old findings.
-    st = {**st, "previous_findings": True} if a.resume else _begin_results(root, st)
-    state.atomic_write(state_path(root), st)
+    st = replace(st, previous_findings=True) if a.resume else _begin_results(root, st)
+    state.save(state_path(root), st)
     ensure_git_excluded(root)
-    print(json.dumps(_summary(units, resolved, per_token), indent=2))
+    print(json.dumps(_summary(units, st), indent=2))
     return 0
 
 
-def cmd_plan(a) -> int:
+def cmd_plan(a: argparse.Namespace) -> int:
     root = _root(a)
     if a.shard != "dir":
-        raise ValueError("only --shard dir is implemented in v1")
+        raise UsageError("only --shard dir is implemented in v1")
     if _resume_existing(root, a):
         return 0
     return _fresh_plan(root, a)
 
 
-def _ratio(st: dict) -> float:
-    ratios = st.get("ratios", [])
-    return sum(ratios) / len(ratios) if ratios else 1.0
+def _ratio(st: AuditState) -> float:
+    return sum(st.ratios) / len(st.ratios) if st.ratios else 1.0
 
 
-def _estimates(st: dict) -> dict:
-    scale = _ratio(st) * _per_token(st)
-    return {u: m["est_cost"] * scale for u, m in st["units_meta"].items()}
+def _estimates(st: AuditState) -> dict[str, float]:
+    scale = _ratio(st) * st.unit_per_token
+    return {u: m.est_cost * scale for u, m in st.meta.items()}
 
 
 def _candidates(root: Path, unit: str) -> list[dict]:
-    path = audit_dir(root) / "auditr" / f"{findings.slug(unit)}.json"
-    return json.loads(path.read_text()) if path.exists() else []
+    found = _read_json(audit_dir(root) / "auditr" / f"{findings.slug(unit)}.json", [])
+    return found if isinstance(found, list) else []
 
 
-def _shard_view(root: Path, st: dict, unit: str) -> dict:
+def _shard_view(root: Path, st: AuditState, unit: str) -> dict:
+    meta = st.meta.get(unit)
     return {
         "unit": unit,
-        "files": st["units_meta"].get(unit, {}).get("files", []),
+        "files": list(meta.files) if meta else [],
         "candidates": _candidates(root, unit) if unit else [],
-        "with": st["with"],
+        "with": dict(st.forwarded),
     }
 
 
-def _progress_view(st: dict) -> dict:
-    amount = st["budget"]["amount"]
+def _progress_view(st: AuditState) -> dict:
+    amount = st.budget.amount
     return {
-        "spent": st["spent"],
-        "budget": st["budget"],
-        "budget_left": amount - st["spent"],
-        "lane_ok": st["spent"] < amount * ledger.SOFT_LIMIT,
-        "lanes_pending": [x for x in st["lanes"] if x not in st.get("lanes_done", [])],
+        "spent": st.spent,
+        "budget": st.budget.to_json(),
+        "budget_left": amount - st.spent,
+        "lane_ok": st.spent < amount * model.SOFT_LIMIT,
+        "lanes_pending": st.lanes_pending(),
     }
 
 
-def cmd_next(a) -> int:
+def cmd_next(a: argparse.Namespace) -> int:
     root = _root(a)
     st = _load_state(root)
-    verdict, unit = ledger.next_unit(st, _estimates(st))
-    print(json.dumps({"verdict": verdict, **_shard_view(root, st, unit), **_progress_view(st)}))
+    verdict, unit = model.next_unit(st, _estimates(st))
+    print(json.dumps({"verdict": verdict.value, **_shard_view(root, st, unit), **_progress_view(st)}))
     return 0
 
 
-def _ratios_after(st: dict, a) -> list[float]:
-    old = st.get("ratios", [])
-    if a.status != "done":
-        return old
-    return [*old, a.spent / max(1, st["units_meta"][a.unit]["est_cost"])]
+def _ratios_after(st: AuditState, a: argparse.Namespace) -> tuple[float, ...]:
+    if a.status != UnitStatus.DONE.value:
+        return st.ratios
+    return (*st.ratios, a.spent / max(1, st.meta[a.unit].est_cost))
 
 
 def _read_findings(path: str) -> list[dict] | None:
-    if not path:
-        return None
-    data = json.loads(Path(path).read_text())
-    if not isinstance(data, list):
-        raise findings.FindingError(f"findings must be a JSON array: {path}")
-    return [findings.validate(f) for f in data]
+    return findings.read_array(Path(path)) if path else None
 
 
-def cmd_record(a) -> int:
+def cmd_record(a: argparse.Namespace) -> int:
     root = _root(a)
     st = _load_state(root)
-    if a.unit not in st["units_meta"]:
-        raise ValueError(f"unknown unit {a.unit!r}")
+    if a.unit not in st.meta:
+        raise UsageError(f"unknown unit {a.unit!r}")
     incoming = _read_findings(a.findings)
     st = _before_new_results(root, st)
     if incoming is not None:
         findings.write_unit(audit_dir(root) / "findings", a.unit, incoming)
-    updated = state.mark(st, a.unit, a.status, a.spent * _per_token(st))
-    state.atomic_write(state_path(root), {**updated, "ratios": _ratios_after(st, a)})
-    print(json.dumps({"spent": updated["spent"]}))
+    updated = st.mark(a.unit, UnitStatus(a.status), a.spent * st.unit_per_token)
+    state.save(state_path(root), replace(updated, ratios=_ratios_after(st, a)))
+    print(json.dumps({"spent": updated.spent}))
     return 0
 
 
-def cmd_record_lane(a) -> int:
+def cmd_record_lane(a: argparse.Namespace) -> int:
     root = _root(a)
     st = _load_state(root)
-    if a.lane not in st["lanes"]:
-        raise ValueError(f"lane {a.lane!r} is not in the plan: {st['lanes']}")
+    if a.lane not in st.lanes:
+        raise UsageError(f"lane {a.lane!r} is not in the plan: {list(st.lanes)}")
     incoming = _read_findings(a.findings)
     st = _before_new_results(root, st)
+    _discard_legacy(root, st, "lane", [a.lane])
     if incoming is not None:
-        findings.write_unit(audit_dir(root) / "findings", f"lane-{a.lane}", incoming)
-    updated = state.mark_lane(st, a.lane, a.spent * _per_token(st))
-    state.atomic_write(state_path(root), updated)
-    print(json.dumps({"spent": updated["spent"], "lanes_done": updated["lanes_done"]}))
+        findings.write_unit(audit_dir(root) / "findings", a.lane, incoming, kind="lane")
+    updated = st.mark_lane(a.lane, a.spent * st.unit_per_token)
+    state.save(state_path(root), updated)
+    print(json.dumps({"spent": updated.spent, "lanes_done": list(updated.lanes_done)}))
     return 0
 
 
-def cmd_deps(a) -> int:
+def cmd_deps(a: argparse.Namespace) -> int:
     root = _root(a)
     st = _load_state(root)
-    found, skipped = deps.run_deps(st["stacks"], root)
+    found, skipped = deps.run_deps(stack.locate(root), root)
     st = _before_new_results(root, st)
-    findings.write_unit(audit_dir(root) / "findings", "lane-deps", found)
-    marked = state.mark_lane(st, "deps", 0) if "deps" in st["lanes"] else st
-    state.atomic_write(state_path(root), marked)
+    _discard_legacy(root, st, "lane", ["deps"])
+    findings.write_unit(audit_dir(root) / "findings", "deps", found, kind="lane")
+    marked = st.mark_lane("deps", 0) if "deps" in st.lanes else st
+    state.save(state_path(root), marked)
     print(json.dumps({"findings": len(found), "skipped": skipped}))
     return 0
 
 
-def _owner(st: dict) -> dict:
-    return {f: unit for unit, meta in st["units_meta"].items() for f in meta["files"]}
-
-
-def _by_unit(st: dict, items: list[dict]) -> dict[str, list[dict]]:
-    owner = _owner(st)
+def _by_unit(st: AuditState, items: list[dict]) -> dict[str, list[dict]]:
+    owner = st.owner()
     grouped: dict[str, list[dict]] = {}
     for item in items:
         if item["file"] in owner:
@@ -346,17 +356,18 @@ def _by_unit(st: dict, items: list[dict]) -> dict[str, list[dict]]:
     return grouped
 
 
-def _write_auditr(root: Path, st: dict, items: list[dict]) -> None:
-    _discard(audit_dir(root) / "findings", "auditr-*.json")
+def _write_auditr(root: Path, st: AuditState, items: list[dict]) -> None:
+    _discard(audit_dir(root) / "findings", "auditr+*.json")
+    _discard_legacy(root, st, "auditr", list(st.units))
     _discard(audit_dir(root) / "auditr", "*.json")
     auto, candidates = auditr.split_judged(items)
     for unit, group in _by_unit(st, auto).items():
-        findings.write_unit(audit_dir(root) / "findings", f"auditr-{unit}", group)
+        findings.write_unit(audit_dir(root) / "findings", unit, group, kind="auditr")
     for unit, group in _by_unit(st, candidates).items():
         findings.write_unit(audit_dir(root) / "auditr", unit, group)
 
 
-def cmd_auditr(a) -> int:
+def cmd_auditr(a: argparse.Namespace) -> int:
     root = _root(a)
     st = _load_state(root)
     if not auditr.available():
@@ -368,7 +379,7 @@ def cmd_auditr(a) -> int:
         print(json.dumps({"available": False, "findings": 0, "error": str(e)}))
         return 0
     st = _before_new_results(root, st)
-    state.atomic_write(state_path(root), st)
+    state.save(state_path(root), st)
     _write_auditr(root, st, items)
     auto, candidates = auditr.split_judged(items)
     print(json.dumps({"available": True, "findings": len(auto), "candidates": len(candidates)}))
@@ -376,18 +387,18 @@ def cmd_auditr(a) -> int:
 
 
 def _remote(root: Path) -> str:
-    r = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"], capture_output=True, text=True, check=False)
+    r = proc.run(["git", "-C", str(root), "remote", "get-url", "origin"])
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def _drafts(groups: dict) -> list[dict]:
-    return [issues.render(unit, items) for unit, items in groups.items()]
+def _drafts(groups: dict[str, list[dict]]) -> list[dict]:
+    return [issues.render(unit, items).to_json() for unit, items in groups.items()]
 
 
-def cmd_act(a) -> int:
+def cmd_act(a: argparse.Namespace) -> int:
     root = _root(a)
     st = _load_state(root)
-    groups = issues.group(findings.load_all(audit_dir(root) / "findings"), _owner(st))
+    groups = issues.group(findings.load_all(audit_dir(root) / "findings"), st.owner())
     tracker = issues.detect_tracker(_remote(root)) if a.tracker == "auto" else a.tracker
     name = "issues.jira.json" if tracker == "jira" else "issues.drafts.json"
     (audit_dir(root) / name).write_text(json.dumps(_drafts(groups), indent=2))
@@ -397,10 +408,10 @@ def cmd_act(a) -> int:
     return _file_github(root, groups, a)
 
 
-def _file_github(root: Path, groups: dict, a) -> int:
+def _file_github(root: Path, groups: dict[str, list[dict]], a: argparse.Namespace) -> int:
     gh = issues.GitHub(cwd=root)
     actions = issues.plan_actions(groups, gh, a.max_issues)
-    print(json.dumps([{k: x[k] for k in ("unit", "title", "action")} for x in actions], indent=2))
+    print(json.dumps([x.summary() for x in actions], indent=2))
     if a.confirm:
         issues.apply_actions(actions, gh)
     else:
@@ -408,58 +419,67 @@ def _file_github(root: Path, groups: dict, a) -> int:
     return 0
 
 
-def cmd_report(a) -> int:
+def _metrics(root: Path) -> dict:
+    metrics = _read_json(audit_dir(root) / "metrics.json", {})
+    if not isinstance(metrics, dict):
+        raise UsageError(f"{audit_dir(root) / 'metrics.json'} must hold a JSON object")
+    return metrics
+
+
+def cmd_report(a: argparse.Namespace) -> int:
     root = _root(a)
     st = _load_state(root)
-    metrics_path = audit_dir(root) / "metrics.json"
-    metrics = json.loads(metrics_path.read_text()) if metrics_path.exists() else {}
     items = findings.load_all(audit_dir(root) / "findings")
     out = audit_dir(root) / "report.md"
-    out.write_text(report.render(items, st["budget"], st["spent"], metrics))
+    out.write_text(report.render(items, st.budget, st.spent, _metrics(root)))
     print(out)
     return 0
 
 
-def cmd_usage(a) -> int:
+def cmd_usage(a: argparse.Namespace) -> int:
     paths = [Path(p) for p in a.transcripts]
     files = [f for p in paths for f in ([p] if p.is_file() else sorted(p.rglob("*.jsonl")))]
     print(ledger.usage_tokens(files))
     return 0
 
 
-def cmd_reset(a) -> int:
+def cmd_reset(a: argparse.Namespace) -> int:
     found = ledger.find_reset(a.message, datetime.now().astimezone())
     print(found[0].isoformat() if found else "")
     return 0 if found else 1
 
 
-def cmd_schedule(a) -> int:
-    root = _root(a)
+def _entry(a: argparse.Namespace, root: Path) -> str:
     found = shutil.which("claude")
     # abspath, not realpath: resolving npm's symlink would leave its bin directory.
     claude = os.path.abspath(found) if found else None
     node = shutil.which("node")
     if a.install and not claude:
-        raise cron.CronError("claude not found on PATH; the scheduled run could not start it")
-    entry = cron.build_entry(
+        raise CronError("claude not found on PATH; the scheduled run could not start it")
+    return cron.build_entry(
         a.cron, str(root), a.budget, a.act,
         claude=claude or "claude", node=os.path.abspath(node) if node else None,
     )
+
+
+def cmd_schedule(a: argparse.Namespace) -> int:
+    root = _root(a)
+    entry = _entry(a, root)
     if not a.install:
         print(entry)
         return 0
-    current = subprocess.run(["crontab", "-l"], capture_output=True, text=True, check=False)
+    current = proc.run(["crontab", "-l"])
     existing = current.stdout if current.returncode == 0 else ""
-    subprocess.run(["crontab", "-"], input=cron.merge(existing, entry, str(root)), text=True, check=True)
+    proc.output(["crontab", "-"], stdin=cron.merge(existing, entry, str(root)))
     print(f"installed: {entry}")
     return 0
 
 
-def _add_common(p) -> None:
+def _add_common(p: argparse.ArgumentParser) -> None:
     p.add_argument("path", nargs="?", default=".", help="repo root (default: .)")
 
 
-def _add_budget(p) -> None:
+def _add_budget(p: argparse.ArgumentParser) -> None:
     p.add_argument("--budget", default="", metavar="2M|500k|30%|$5",
                    help="spend cap: tokens, percent of plan ceiling, or USD needing usd_per_mtok in config "
                         "(default: 25%% of plan_ceiling_tokens, else 2M tokens; enterprise: default_usd)")
@@ -467,16 +487,16 @@ def _add_budget(p) -> None:
                    help="how to interpret the budget (default: auto-detect from env)")
 
 
-def _add_plan_selection(p) -> None:
+def _add_plan_selection(p: argparse.ArgumentParser) -> None:
     p.add_argument("--since", default="", metavar="REF", help="delta mode: only files changed since REF")
     p.add_argument("--max-shards", type=int, default=0, metavar="N", help="cap shard count (default: no cap)")
     p.add_argument("--exclude", action="append", default=[], metavar="GLOB",
-                   help="extra exclude glob, repeatable; .auditignore is also read")
+                   help="extra exclude glob, repeatable; .auditignore is also read, with .gitignore rules")
     p.add_argument("--small-repo-bytes", type=int, default=plan.SMALL_REPO_BYTES, metavar="BYTES",
                    help="below this total size the repo is one shard")
 
 
-def _add_plan_scope(p) -> None:
+def _add_plan_scope(p: argparse.ArgumentParser) -> None:
     p.add_argument("--act", default="report", choices=["report", "issues", "fix", "pr"],
                    help="autonomy level (default: report)")
     p.add_argument("--lanes", default="deps", metavar=LANES_HELP, help="repo-wide lanes to run (default: deps)")
@@ -485,7 +505,7 @@ def _add_plan_scope(p) -> None:
                    help="forward args to a sub-skill, repeatable (e.g. code-review=high)")
 
 
-def _build_plan_parser(sub) -> None:
+def _build_plan_parser(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("plan", help="shard the repo, rank by churn x size, write .audit/state.json")
     _add_common(p)
     _add_budget(p)
@@ -498,7 +518,7 @@ def _build_plan_parser(sub) -> None:
     p.set_defaults(handler=cmd_plan)
 
 
-def _build_basic_parsers(sub) -> None:
+def _build_basic_parsers(sub: argparse._SubParsersAction) -> None:
     pre = sub.add_parser("preflight", help="detect stack, account and budget; print summary")
     _add_common(pre)
     _add_budget(pre)
@@ -513,7 +533,7 @@ def _build_basic_parsers(sub) -> None:
         p.set_defaults(handler=handler)
 
 
-def _build_record_parsers(sub) -> None:
+def _build_record_parsers(sub: argparse._SubParsersAction) -> None:
     rec = sub.add_parser("record", help="record a finished shard and its spend")
     _add_common(rec)
     rec.add_argument("--unit", required=True, help="shard name from `next`")
@@ -530,7 +550,7 @@ def _build_record_parsers(sub) -> None:
     lane.set_defaults(handler=cmd_record_lane)
 
 
-def _build_act_parser(sub) -> None:
+def _build_act_parser(sub: argparse._SubParsersAction) -> None:
     act = sub.add_parser("act", help="turn findings into issues (dry-run unless --confirm)")
     _add_common(act)
     act.add_argument("--tracker", default="auto", choices=["auto", "github", "jira"], help="auto: jira for collibra remotes")
@@ -540,7 +560,7 @@ def _build_act_parser(sub) -> None:
     act.set_defaults(handler=cmd_act)
 
 
-def _build_util_parsers(sub) -> None:
+def _build_util_parsers(sub: argparse._SubParsersAction) -> None:
     usage = sub.add_parser("usage", help="sum token usage from transcript files or directories")
     usage.add_argument("transcripts", nargs="+", metavar="PATH")
     usage.set_defaults(handler=cmd_usage)
@@ -549,7 +569,7 @@ def _build_util_parsers(sub) -> None:
     reset.set_defaults(handler=cmd_reset)
 
 
-def _build_schedule_parser(sub) -> None:
+def _build_schedule_parser(sub: argparse._SubParsersAction) -> None:
     sched = sub.add_parser("schedule", help="print or install a read-only cron entry")
     _add_common(sched)
     sched.add_argument("--cron", required=True, metavar='"0 3 * * *"', help="five-field cron schedule")
@@ -572,11 +592,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run one subcommand; every ``AuditError`` becomes one stderr line and exit status 2."""
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except (budget.BudgetError, issues.TrackerError, cron.CronError, ValueError,
-            FileNotFoundError, subprocess.CalledProcessError) as e:
+    except AuditError as e:
         print(f"audit: {e}", file=sys.stderr)
         return 2
 

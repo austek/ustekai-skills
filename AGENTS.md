@@ -35,6 +35,7 @@ Every plugin directory has a `version` in `.claude-plugin/marketplace.json`. Bum
 - `context-spend`: `python3 -m pytest dev-utilities/context-spend/tests -q`.
 - `audit`: `python3 -m pytest dev-utilities/audit/tests -q`; new behavior needs a test there.
 - `nuke-comments`: `python3 -m pytest dev-utilities/nuke-comments/tests -q`.
+- `explain-diff-html`: `python3 -m pytest dev-utilities/explain-diff-html/tests -q`.
 - `pr-workflow-oss`: `python3 -m pytest pr-workflow-oss/tests -q` covers `scripts/babysit_sweep.py` and its `hooks/hooks.json` entry.
 - `babysit-pane`: `claude plugin test babysit-pane` runs the TypeScript hook tests.
 - `scripts/check_catalog.py`: `python3 -m pytest scripts/tests -q`.

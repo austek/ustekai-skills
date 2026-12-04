@@ -7,7 +7,7 @@ Act as a Staff Engineer writing a PR description. Apply all CLAUDE.md voice rule
 [What changed and the trade-off. ≤3 sentences.]
 
 ### JIRA reference
-[Link to engineering-collibra.atlassian.net ticket]
+[Ticket link. Take the tracker host from $ARGUMENTS, the repo's PR template or an existing ticket link; if none names it, write the bare ticket key and never guess a host.]
 
 ### Impact Analysis
 [What breaks/degrades. If nothing: "No behaviour change outside the affected module." ≤60 words.]

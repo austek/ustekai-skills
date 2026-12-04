@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from auditlib.budget import Budget, BudgetUnit
+
 SEVERITY_ORDER = {"blocker": 0, "high": 1, "medium": 2, "low": 3}
 PRIORITY = {
     "blocker": "[P0 - Blocker]",
@@ -49,13 +51,13 @@ def _roadmap(items: list[dict]) -> str:
     return "\n".join(lines) or "1. nothing to remediate"
 
 
-def _usage(spent: float, budget: dict) -> str:
-    if budget["unit"] == "usd":
-        return f"${spent:,.2f} / ${budget['amount']:,.2f}"
-    return f"{spent:,.0f} / {budget['amount']:,.0f} tokens"
+def _usage(spent: float, budget: Budget) -> str:
+    if budget.unit is BudgetUnit.USD:
+        return f"${spent:,.2f} / ${budget.amount:,.2f}"
+    return f"{spent:,.0f} / {budget.amount:,.0f} tokens"
 
 
-def _summary(items: list[dict], budget: dict, spent: float) -> str:
+def _summary(items: list[dict], budget: Budget, spent: float) -> str:
     return (
         f"- **Overall Status**: `{status(items)}`\n"
         f"- **Findings**: {len(items)}\n"
@@ -63,7 +65,7 @@ def _summary(items: list[dict], budget: dict, spent: float) -> str:
     )
 
 
-def render(items: list[dict], budget: dict, spent: float, metrics: dict) -> str:
+def render(items: list[dict], budget: Budget, spent: float, metrics: dict) -> str:
     standards = [i for i in items if i["rule"].startswith(STANDARDS_PREFIXES)]
     others = [i for i in items if i not in standards]
     summary = _summary(items, budget, spent)

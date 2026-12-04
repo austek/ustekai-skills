@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 from pathlib import Path
+
+from auditlib import proc
+from auditlib.errors import AuditError, ToolError
 
 ANCHOR_LEN = 80
 AUTO_CONFIDENCE = 0.9
@@ -11,7 +13,7 @@ _SEVERITY = {"blocking": "blocker", "high": "high", "medium": "medium", "low": "
 _CONFIDENCE = {"auto": 0.9, "candidate": 0.4}
 
 
-class AuditrUnavailable(Exception):
+class AuditrUnavailable(AuditError):
     pass
 
 
@@ -53,9 +55,9 @@ def split_judged(items: list[dict]) -> tuple[list[dict], list[dict]]:
     return auto, [i for i in items if i["confidence"] < AUTO_CONFIDENCE]
 
 
-def scan(root: Path, runner=subprocess.run) -> list[dict]:
+def scan(root: Path, runner: proc.Runner = proc.run) -> list[dict]:
     try:
-        out = runner(["auditr", "scan", str(root), "-f", "json"], capture_output=True, text=True).stdout
+        out = runner(["auditr", "scan", str(root), "-f", "json"]).stdout
         return parse_report(out, str(root))
-    except (FileNotFoundError, json.JSONDecodeError, KeyError, TypeError) as e:
+    except (ToolError, json.JSONDecodeError, KeyError, TypeError) as e:
         raise AuditrUnavailable(str(e)) from e

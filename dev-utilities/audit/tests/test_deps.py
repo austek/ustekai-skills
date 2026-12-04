@@ -1,6 +1,8 @@
 import json
 
 from auditlib import deps
+from auditlib.errors import ToolError
+from auditlib.stack import Stack
 
 NPM = json.dumps(
     {
@@ -51,9 +53,9 @@ def test_parse_cargo():
 
 def test_missing_tool_is_skipped(tmp_path):
     def runner(cmd, **kw):
-        raise FileNotFoundError(cmd[0])
+        raise ToolError(cmd, None, f"{cmd[0]} not found")
 
-    assert deps.run_deps(["node"], tmp_path, runner) == ([], ["node"])
+    assert deps.run_deps([Stack("node", tmp_path)], tmp_path, runner) == ([], ["node"])
 
 
 def test_nonzero_exit_still_parses_stdout(tmp_path):
@@ -61,7 +63,7 @@ def test_nonzero_exit_still_parses_stdout(tmp_path):
         stdout = NPM
         returncode = 1
 
-    found, skipped = deps.run_deps(["node"], tmp_path, lambda cmd, **kw: Result())
+    found, skipped = deps.run_deps([Stack("node", tmp_path)], tmp_path, lambda cmd, **kw: Result())
     assert len(found) == 2 and skipped == []
 
 
@@ -70,11 +72,35 @@ def test_unparseable_output_is_skipped(tmp_path):
         stdout = "not json"
         returncode = 0
 
-    assert deps.run_deps(["python"], tmp_path, lambda cmd, **kw: Result()) == ([], ["python"])
+    assert deps.run_deps([Stack("python", tmp_path)], tmp_path, lambda cmd, **kw: Result()) == ([], ["python"])
 
 
 def test_unsupported_stack_is_skipped(tmp_path):
-    assert deps.run_deps(["c"], tmp_path, lambda cmd, **kw: None) == ([], ["c"])
+    assert deps.run_deps([Stack("c", tmp_path)], tmp_path, lambda cmd, **kw: None) == ([], ["c"])
+
+
+def test_a_nested_stack_runs_in_its_own_directory_and_names_its_manifest(tmp_path):
+    svc = tmp_path / "svc"
+    svc.mkdir()
+    seen = []
+
+    class Result:
+        stdout = NPM
+        returncode = 1
+
+    def runner(cmd, **kw):
+        seen.append(kw["cwd"])
+        return Result()
+
+    found, _ = deps.run_deps([Stack("node", svc)], tmp_path, runner)
+    assert seen == [svc]
+    assert {f["file"] for f in found} == {"svc/package.json"}
+
+
+def test_a_skipped_nested_stack_is_labelled_with_its_directory(tmp_path):
+    svc = tmp_path / "svc"
+    svc.mkdir()
+    assert deps.run_deps([Stack("jvm", svc)], tmp_path) == ([], ["jvm:svc"])
 
 
 def test_pip_audit_targets_requirements_file_when_present(tmp_path):

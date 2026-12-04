@@ -51,7 +51,7 @@ Run each lane in `lanes_pending` (from `AUDIT next`) once, after the shards, onl
 
 | Lane | How |
 |---|---|
-| deps | `AUDIT deps <path>` (script; triage the findings by reachability) |
+| deps | `AUDIT deps <path>` (script; runs in each manifest's directory, names skipped ones `kind:dir`; triage the findings by reachability) |
 | ci | read the CI config; on Collibra repos use `collibra-jenkins` |
 | docs | `technical-documentation` against README and docs |
 | security | `/security-review` plus secrets and injection checks |
@@ -75,4 +75,4 @@ Always finish with `AUDIT report <path>` and the budget summary.
 
 ## 7. Scheduling
 
-`--schedule "<cron>"` runs `AUDIT schedule <path> --cron "<cron>" --budget <B>` to print the entry, and `--install` to merge it into the crontab. Scheduled runs use `--act report` or dry-run `issues` only (never `fix` or `pr`), start a new budget window each run (`--resume --new-window`: pending shards continue, spend resets, and a finished plan is replanned), and only allow scoped Bash patterns, never bare `Bash`.
+`--schedule "<cron>"` runs `AUDIT schedule <path> --cron "<cron>" --budget <B>` to print the entry, and `--install` to merge it into the crontab. Scheduled runs use `--act report` or dry-run `issues` only (never `fix` or `pr`), start a new budget window each run (`--resume --new-window`: pending shards continue, spend resets, and a finished plan is replanned), and only allow scoped Bash patterns, never bare `Bash`, plus `Write` limited to `.audit/` and `/tmp` for findings files and metrics.

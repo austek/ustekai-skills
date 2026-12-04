@@ -3,6 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 AUDIT = Path(__file__).resolve().parents[1] / "scripts" / "audit.py"
 
 
@@ -20,8 +22,8 @@ def populate(root, git):
 
 def test_help_lists_every_flag_with_a_hint():
     out = run(".", "plan", "--help").stdout
-    for flag in ("--act", "--budget", "--lanes", "--since", "--max-shards", "--with", "--resume", "--exclude"):
-        assert flag in out
+    flags = ("--act", "--budget", "--lanes", "--since", "--max-shards", "--with", "--resume", "--exclude")
+    assert [flag for flag in flags if flag not in out] == []
 
 
 def test_plan_on_repo_without_commits_exits_zero(repo):
@@ -48,13 +50,12 @@ def test_next_record_cycle_runs_each_unit_once(repo):
     root, git = repo
     populate(root, git)
     run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1")
-    seen = []
-    for _ in range(2):
-        out = json.loads(run(root, "next").stdout)
-        assert out["verdict"] == "run"
-        seen.append(out["unit"])
-        run(root, "record", "--unit", out["unit"], "--status", "done", "--spent", "100")
-    assert sorted(seen) == ["cold", "hot"]
+    first = json.loads(run(root, "next").stdout)
+    run(root, "record", "--unit", first["unit"], "--status", "done", "--spent", "100")
+    second = json.loads(run(root, "next").stdout)
+    run(root, "record", "--unit", second["unit"], "--status", "done", "--spent", "100")
+    assert (first["verdict"], second["verdict"]) == ("run", "run")
+    assert sorted([first["unit"], second["unit"]]) == ["cold", "hot"]
     assert json.loads(run(root, "next").stdout)["verdict"] == "done"
 
 
@@ -81,6 +82,29 @@ def test_stale_tmp_does_not_break_resume(repo):
     run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1")
     (root / ".audit" / "state.json.tmp").write_text("{broken")
     assert json.loads(run(root, "next").stdout)["verdict"] == "run"
+
+
+def test_corrupt_state_exits_two_with_one_error_line(repo):
+    root, _ = repo
+    (root / ".audit").mkdir()
+    (root / ".audit" / "state.json").write_text("{broken")
+    r = run(root, "next")
+    assert r.returncode == 2 and r.stderr.startswith("audit:") and "Traceback" not in r.stderr
+
+
+def test_resume_refuses_a_corrupt_state_instead_of_replanning(repo):
+    root, git = repo
+    populate(root, git)
+    (root / ".audit").mkdir()
+    (root / ".audit" / "state.json").write_text("{broken")
+    r = run(root, "plan", "--budget", "1M", "--resume")
+    assert r.returncode == 2 and (root / ".audit" / "state.json").read_text() == "{broken"
+
+
+def test_next_without_a_plan_asks_for_one(repo):
+    root, _ = repo
+    r = run(root, "next")
+    assert r.returncode == 2 and "run `plan` first" in r.stderr
 
 
 def test_unsupported_shard_axis_errors_clearly(repo):
@@ -165,9 +189,9 @@ def test_auditr_findings_are_split_per_shard(repo, tmp_path):
     env = {"HOME": str(tmp_path), "PATH": f"{bindir}:/usr/bin:/bin"}
     r = run_env(root, env, "auditr")
     assert r.returncode == 0 and json.loads(r.stdout)["findings"] == 1
-    written = json.loads((root / ".audit" / "findings" / "auditr-hot.json").read_text())
+    written = json.loads((root / ".audit" / "findings" / "auditr+hot.json").read_text())
     assert written[0]["rule"] == "auditr/JS-X"
-    assert not (root / ".audit" / "findings" / "auditr-cold.json").exists()
+    assert not (root / ".audit" / "findings" / "auditr+cold.json").exists()
 
 
 def test_binary_files_are_not_planned(repo):
@@ -179,6 +203,27 @@ def test_binary_files_are_not_planned(repo):
     run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1")
     meta = json.loads((root / ".audit" / "state.json").read_text())["units_meta"]
     assert all("blob.dat" not in f for m in meta.values() for f in m["files"])
+
+
+def test_auditignore_reads_gitignore_rules(repo):
+    root, git = repo
+    populate(root, git)
+    (root / "hot" / "b.js").write_text("y" * 1000)
+    (root / ".auditignore").write_text("# hot/a.js stays\n/cold/\nhot/b.js\n")
+    git("add", ".")
+    git("commit", "-qm", "ignore")
+    run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1")
+    meta = json.loads((root / ".audit" / "state.json").read_text())["units_meta"]
+    assert sorted(f for m in meta.values() for f in m["files"] if f.endswith(".js")) == ["hot/a.js"]
+
+
+@pytest.mark.parametrize("content", [b"\xff\xfe/cold/\n", b"[z-a].js\n"])
+def test_unreadable_auditignore_exits_with_usage_error(repo, content):
+    root, git = repo
+    populate(root, git)
+    (root / ".auditignore").write_bytes(content)
+    r = run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1")
+    assert r.returncode == 2 and r.stderr.startswith("audit:") and "Traceback" not in r.stderr
 
 
 def home_env(tmp_path, config=None):
@@ -239,6 +284,32 @@ def test_record_lane_counts_spend_and_clears_pending(repo, tmp_path):
     assert run(root, "report").returncode == 0
 
 
+def test_record_lane_replaces_the_lane_file_an_older_version_wrote(repo, tmp_path):
+    root, git = repo
+    populate(root, git)
+    run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1", "--lanes", "docs")
+    legacy = root / ".audit" / "findings" / "lane-docs.json"
+    legacy.parent.mkdir(exist_ok=True)
+    legacy.write_text("[]")
+    src = tmp_path / "docs.json"
+    src.write_text("[]")
+    assert run(root, "record-lane", "--lane", "docs", "--spent", "1", "--findings", str(src)).returncode == 0
+    assert sorted(p.name for p in legacy.parent.glob("*.json")) == ["lane+docs.json"]
+
+
+def test_record_lane_keeps_a_shard_whose_name_looks_like_an_old_lane_file(repo, tmp_path):
+    root, git = repo
+    (root / "lane-docs").mkdir()
+    (root / "lane-docs" / "a.js").write_text("x" * 1000)
+    populate(root, git)
+    run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1", "--lanes", "docs")
+    src = tmp_path / "f.json"
+    src.write_text("[]")
+    run(root, "record", "--unit", "lane-docs", "--status", "done", "--spent", "1", "--findings", str(src))
+    run(root, "record-lane", "--lane", "docs", "--spent", "1", "--findings", str(src))
+    assert (root / ".audit" / "findings" / "lane-docs.json").exists()
+
+
 def test_record_lane_rejects_lane_not_in_plan(repo):
     root, git = repo
     populate(root, git)
@@ -291,7 +362,7 @@ def test_auditr_candidates_are_withheld_from_findings(repo, tmp_path):
     script.chmod(0o755)
     env = {"HOME": str(tmp_path), "PATH": f"{bindir}:/usr/bin:/bin"}
     assert run_env(root, env, "auditr").returncode == 0
-    kept = json.loads((root / ".audit" / "findings" / "auditr-hot.json").read_text())
+    kept = json.loads((root / ".audit" / "findings" / "auditr+hot.json").read_text())
     assert [f["rule"] for f in kept] == ["auditr/A"]
     run_env(root, env, "record", "--unit", "cold", "--status", "done", "--spent", "1")
     nxt = json.loads(run_env(root, env, "next").stdout)

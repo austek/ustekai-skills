@@ -10,7 +10,8 @@ description: >-
    types) to make that reality executable or structurally obvious. 
    Takes an optional argument scoping the pass: a file or directory path, a PR 
    number/URL, a branch name, "full repo"/"repo", or `--added-since <base>` to
-   act only on the comments the current branch adds.
+   act only on the comments the current branch adds. Use when the user asks to
+   prune, clean up or refactor away comments with per-comment judgment.
 argument-hint: "[path|branch|#PR|full repo|--added-since <base>] (optional; defaults to uncommitted changes)"
 ---
 

@@ -1,6 +1,7 @@
 from auditlib import report
+from auditlib.budget import Budget, BudgetUnit
 
-BUDGET = {"unit": "tokens", "amount": 100}
+BUDGET = Budget(BudgetUnit.TOKENS, 100)
 
 
 def f(sev="high", rule="correctness/x", file="a.js", conf=0.9):
@@ -39,8 +40,7 @@ def test_metrics_values_appear():
 
 def test_empty_findings_still_render_all_sections():
     md = report.render([], BUDGET, 0, {})
-    for n in range(1, 6):
-        assert f"## {n}." in md
+    assert [n for n in range(1, 6) if f"## {n}." not in md] == []
 
 
 def test_standards_findings_go_to_section_three():
@@ -54,7 +54,7 @@ def test_budget_usage_is_reported():
 
 
 def test_budget_amounts_are_human_readable():
-    md = report.render([], {"unit": "tokens", "amount": 2_000_000}, 1500, {})
+    md = report.render([], Budget(BudgetUnit.TOKENS, 2_000_000), 1500, {})
     assert "1,500 / 2,000,000 tokens" in md
-    usd = report.render([], {"unit": "usd", "amount": 5.0}, 1.25, {})
+    usd = report.render([], Budget(BudgetUnit.USD, 5.0), 1.25, {})
     assert "$1.25 / $5.00" in usd

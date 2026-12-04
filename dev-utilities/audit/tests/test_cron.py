@@ -52,6 +52,12 @@ def test_allowed_tools_never_include_bare_bash():
     assert any(t.startswith("Bash(") for t in cron.DEFAULT_TOOLS)
 
 
+def test_allowed_tools_let_a_run_write_findings_and_metrics_only():
+    assert not [t for t in cron.DEFAULT_TOOLS if t.startswith("Write")]
+    edits = [t for t in cron.DEFAULT_TOOLS if t.startswith("Edit")]
+    assert sorted(edits) == ["Edit(.audit/**)", "Edit(//tmp/**)"]
+
+
 def test_entry_starts_a_new_window_each_run():
     assert "--new-window" in cron.build_entry("0 3 * * *", "/repo", "2M")
 
