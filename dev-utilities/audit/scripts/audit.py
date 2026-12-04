@@ -121,7 +121,12 @@ def ensure_git_excluded(root: Path) -> None:
 
 def _auditignore(root: Path) -> list:
     path = root / ".auditignore"
-    return plan.ignore_rules(path.read_text().splitlines()) if path.exists() else []
+    try:
+        return plan.ignore_rules(path.read_text(encoding="utf-8").splitlines())
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeError) as e:
+        raise UsageError(f"cannot read {path}: {e}") from e
 
 
 def _eligible(root: Path, a: argparse.Namespace) -> list[tuple[str, int]]:

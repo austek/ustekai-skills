@@ -1,7 +1,9 @@
+import re
 import subprocess
 
 import pytest
 from auditlib import plan
+from auditlib.errors import UsageError
 
 
 def test_vendor_and_lockfiles_excluded():
@@ -166,3 +168,9 @@ def test_churn_counts_paths_git_would_quote(tmp_path):
 ])
 def test_auditignore_follows_gitignore_rules(lines, path, ignored):
     assert plan.is_ignored(path, plan.ignore_rules(lines)) is ignored
+
+
+@pytest.mark.parametrize("line", ["[z-a].py", "a/[\\]b"])
+def test_invalid_auditignore_pattern_is_a_usage_error(line):
+    with pytest.raises(UsageError, match=re.escape(repr(line))):
+        plan.ignore_rules([line])

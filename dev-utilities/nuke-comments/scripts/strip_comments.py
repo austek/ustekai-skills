@@ -49,13 +49,14 @@ def _write_atomically(link_or_file: Path, text: str) -> None:
     path = link_or_file.resolve()
     with tempfile.NamedTemporaryFile("wb", dir=path.parent, prefix=f".{path.name}.", delete=False) as tmp:
         temp = Path(tmp.name)
-        tmp.write(text.encode("utf-8"))
-    try:
-        shutil.copymode(path, temp)
-        os.replace(temp, path)
-    except OSError:
-        temp.unlink(missing_ok=True)
-        raise
+        try:
+            tmp.write(text.encode("utf-8"))
+            tmp.close()
+            shutil.copymode(path, temp)
+            os.replace(temp, path)
+        except OSError:
+            temp.unlink(missing_ok=True)
+            raise
 
 
 def _strip(path: Path, syntax: Syntax, in_place: bool) -> None:

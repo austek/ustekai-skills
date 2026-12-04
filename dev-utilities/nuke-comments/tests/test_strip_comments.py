@@ -1,5 +1,6 @@
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,21 @@ def test_in_place_reports_and_rewrites_only_changed_files(tmp_path):
     assert result.stdout.splitlines() == [f"Stripped: {tmp_path / 'noisy.c'}"]
     assert (tmp_path / "clean.c").read_bytes() == b"int x;\r\n"
     assert (tmp_path / "noisy.c").read_text() == "int y; \n"
+
+
+def test_failed_temp_write_leaves_no_temp_file(tmp_path, monkeypatch):
+    import strip_comments
+
+    target = tmp_path / "a.c"
+    target.write_text("int x;\n")
+
+    def fail(self, data):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(tempfile._TemporaryFileWrapper, "write", fail, raising=False)
+    with pytest.raises(OSError, match="disk full"):
+        strip_comments._write_atomically(target, "int y;\n")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.c"]
 
 
 def test_in_place_exits_non_zero_when_a_file_cannot_be_read(tmp_path):

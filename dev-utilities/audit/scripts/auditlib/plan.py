@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from auditlib import proc
+from auditlib.errors import UsageError
 
 BYTES_PER_TOKEN = 4
 ANALYSIS_MULTIPLIER = 6
@@ -71,7 +72,10 @@ def _ignore_rule(line: str) -> tuple[re.Pattern, bool] | None:
     text = text.rstrip("/")
     anywhere = "" if "/" in text else "(?:.*/)?"
     body = "".join(_glob_token(t) for t in _GLOB_TOKEN.findall(text.lstrip("/")))
-    return re.compile(anywhere + body + ("/.+" if dir_only else "(?:/.*)?") + r"\Z"), negated
+    try:
+        return re.compile(anywhere + body + ("/.+" if dir_only else "(?:/.*)?") + r"\Z"), negated
+    except re.error as e:
+        raise UsageError(f"invalid .auditignore pattern {line.strip()!r}: {e}") from e
 
 
 def ignore_rules(lines: list[str]) -> list[tuple[re.Pattern, bool]]:

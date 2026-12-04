@@ -3,6 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 AUDIT = Path(__file__).resolve().parents[1] / "scripts" / "audit.py"
 
 
@@ -213,6 +215,15 @@ def test_auditignore_reads_gitignore_rules(repo):
     run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1")
     meta = json.loads((root / ".audit" / "state.json").read_text())["units_meta"]
     assert sorted(f for m in meta.values() for f in m["files"] if f.endswith(".js")) == ["hot/a.js"]
+
+
+@pytest.mark.parametrize("content", [b"\xff\xfe/cold/\n", b"[z-a].js\n"])
+def test_unreadable_auditignore_exits_with_usage_error(repo, content):
+    root, git = repo
+    populate(root, git)
+    (root / ".auditignore").write_bytes(content)
+    r = run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1")
+    assert r.returncode == 2 and r.stderr.startswith("audit:") and "Traceback" not in r.stderr
 
 
 def home_env(tmp_path, config=None):
