@@ -7,7 +7,7 @@ AUDIT = Path(__file__).resolve().parents[1] / "scripts" / "audit.py"
 
 
 def run(root, *args):
-    return subprocess.run([sys.executable, str(AUDIT), *args], capture_output=True, text=True, cwd=root)
+    return subprocess.run([sys.executable, str(AUDIT), *args], capture_output=True, text=True, cwd=root, check=False)
 
 
 def populate(root, git):
@@ -40,7 +40,7 @@ def test_plan_ranks_and_hides_audit_dir_from_git(repo):
     populate(root, git)
     assert run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1").returncode == 0
     assert set(state_units(root)) == {"hot", "cold"}
-    status = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True)
+    status = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True, check=True)
     assert ".audit" not in status.stdout
 
 
@@ -97,6 +97,7 @@ def test_percent_budget_without_ceiling_errors(repo, tmp_path):
         text=True,
         cwd=root,
         env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
+        check=False,
     )
     assert r.returncode == 2 and "plan_ceiling_tokens" in r.stderr
 
@@ -116,6 +117,7 @@ def test_act_writes_drafts_then_fails_when_gh_missing(repo, tmp_path):
         text=True,
         cwd=root,
         env={"HOME": str(tmp_path), "PATH": ""},
+        check=False,
     )
     assert r.returncode == 2
     assert (root / ".audit" / "issues.drafts.json").exists()
@@ -135,7 +137,9 @@ def test_reset_prints_iso_time():
 
 
 def run_env(root, env, *args):
-    return subprocess.run([sys.executable, str(AUDIT), *args], capture_output=True, text=True, cwd=root, env=env)
+    return subprocess.run(
+        [sys.executable, str(AUDIT), *args], capture_output=True, text=True, cwd=root, env=env, check=False
+    )
 
 
 def test_auditr_missing_binary_skips_cleanly(repo, tmp_path):
@@ -301,7 +305,7 @@ def test_audit_dir_is_hidden_from_git_inside_a_worktree(repo, tmp_path):
     wt = tmp_path / "wt"
     git("worktree", "add", "-q", str(wt))
     assert run(wt, "plan", "--budget", "1M", "--small-repo-bytes", "1").returncode == 0
-    status = subprocess.run(["git", "-C", str(wt), "status", "--porcelain"], capture_output=True, text=True)
+    status = subprocess.run(["git", "-C", str(wt), "status", "--porcelain"], capture_output=True, text=True, check=True)
     assert ".audit" not in status.stdout
 
 
@@ -316,7 +320,7 @@ def test_plan_excludes_both_audit_and_auditr_dirs_from_git(repo):
     run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1")
     (root / ".auditor").mkdir()
     (root / ".auditor" / ".status.json").write_text("{}")
-    status = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True)
+    status = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True, check=True)
     assert ".audit" not in status.stdout
 
 

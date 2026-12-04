@@ -1,5 +1,4 @@
 import pytest
-
 from auditlib import cron
 
 

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 SOFT_LIMIT = 0.9
 _COUNTED = ("input_tokens", "output_tokens", "cache_creation_input_tokens")
-_RESET = re.compile(r"resets\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([^)]+)\))?", re.I)
+_RESET = re.compile(r"resets\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([^)]+)\))?", re.IGNORECASE)
 
 
 def _entries(path: Path) -> Iterator[tuple[str, dict]]:
