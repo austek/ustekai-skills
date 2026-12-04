@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Validate a generated explain-diff page; exit 1 listing every problem found.
 
 --template tolerates {{PLACEHOLDER}} markers.
