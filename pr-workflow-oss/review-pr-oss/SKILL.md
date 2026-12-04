@@ -51,7 +51,9 @@ is the PR flow. A PR number, URL or `--team`/`--my-teams` alongside a local flag
 3. With `--branch` alone and uncommitted edits present (`git status --porcelain`), run the rest of this step in a
    temporary `git worktree add <scratch>/review-branch HEAD` and remove it afterward, so edits made since the last
    commit stay out of delegation and `current_code`. Run §3 (repo rules, language personas) against the changed
-   files, then §4 delegation against the local diff, ignoring `<huntBase>`, `<head>` and team scope. Take
+   files, then §4 delegation against the local diff, ignoring `<huntBase>`, `<head>` and team scope. Without the
+   Agent tool (inside a subagent), run the §4 hunt inline instead: read the diff and changed files against the §3
+   guidance, verify each finding as §4 requires, and name the inline run in step 5. Take
    `current_code` from the files in the directory under review. Skip: review-mode detection, §2, the Gates, API-compatibility,
    sign-off/CLA and linked-issue bullets of §3, the requirement mapping in §4, §5, §6 except the Findings Format, and §7.
 4. Print the findings in chat, grouped by severity in the §6 Findings Format, each as `path:line — **label**: text`
@@ -64,9 +66,11 @@ is the PR flow. A PR number, URL or `--team`/`--my-teams` alongside a local flag
    (`gh pr view --json number,url,headRefName,baseRefName`). With no arg and no PR on the current branch, list
    open PRs awaiting review from your teams and let the user pick (under `--ci`, stop with an error instead):
    `gh api -X GET search/issues --paginate -f per_page=100 -f q='is:pr is:open team-review-requested-user:@me' --jq '.items[] | "\(.html_url) \(.title)"'`.
-2. Materialize in an isolated worktree:
+2. Materialize in an isolated worktree. `<remote>` is the local remote that points at the repository the PR targets
+   (`upstream` in a clone of your fork, `origin` otherwise): a fork carries no `pull/<number>/head` ref and can hold a
+   stale base.
    ```bash
-   git fetch origin +pull/<number>/head:refs/review-pr/<number>
+   git fetch <remote> +pull/<number>/head:refs/review-pr/<number>
    git worktree add --detach /tmp/review-pr-<number> refs/review-pr/<number>
    ```
 3. Run git commands inside `/tmp/review-pr-<number>`. Changed files via
@@ -75,7 +79,7 @@ is the PR flow. A PR number, URL or `--team`/`--my-teams` alongside a local flag
 5. A review that only reads needs the worktree. To build or run tests, use a full clone instead: builds often refuse
    to run outside a directory named after the repo or need `origin/<base>` refs. Fetch and check out the PR head in
    that clone first (`gh pr checkout <number>`), so builds test the code under review.
-6. Take `<base>` from `baseRefName`, run `git fetch origin <base>`, and diff against `origin/<base>`. In a stack it is
+6. Take `<base>` from `baseRefName`, run `git fetch <remote> <base>`, and diff against `<remote>/<base>`. In a stack it is
    the parent branch, not the default branch, and the diff against the default branch repeats the parent PR's changes.
 
 ### Determine Review Mode (Full vs. Incremental)
@@ -97,7 +101,7 @@ query($owner:String!,$repo:String!,$number:Int!) {
 Filter nodes to `author.login == <me>`, take the one with the latest `submittedAt`, call its `commit.oid` `<lastReviewSha>`.
 
 - **No prior review by `<me>`**: full review. Diff range for hunting new findings is `<base>...<head>` (as above).
-- **Prior review exists and `<lastReviewSha> != <head>`**: incremental re-review. Diff range for hunting new findings is `<lastReviewSha>...<head>` instead — get it with `git diff <lastReviewSha>...<head> --name-only` inside the worktree (fetch `<lastReviewSha>` into the worktree first if it's not already present: `git fetch origin <lastReviewSha>`).
+- **Prior review exists and `<lastReviewSha> != <head>`**: incremental re-review. Diff range for hunting new findings is `<lastReviewSha>...<head>` instead — get it with `git diff <lastReviewSha>...<head> --name-only` inside the worktree (fetch `<lastReviewSha>` into the worktree first if it's not already present: `git fetch <remote> <lastReviewSha>`).
   - If that `git diff` fails (e.g. `<lastReviewSha>` was rewritten by a force-push/rebase and is unreachable), fall back to the full `<base>...<head>` range and say so in Step 8 — don't guess a range.
   - After a squash or rebase, line anchors on older threads move or go outdated. Judge each thread by re-reading the
     current code, as in Step 5.
@@ -116,7 +120,7 @@ teams' CODEOWNERS paths". Pick full if the user doesn't answer, and without aski
 **Team scope**: `--team <@org/team>` uses that handle (ask for it if the user chose the option without
 naming one). `--my-teams` lists the handles with `gh api user/teams --paginate --jq '.[] | "@\(.organization.login)/\(.slug)"'`
 (needs `read:org`) and keeps those in the PR's org. Resolve ownership the way GitHub does:
-- Read CODEOWNERS from `<base>` (`git show origin/<base>:<path>`), not the PR head, so a PR cannot change its own scope.
+- Read CODEOWNERS from `<base>` (`git show <remote>/<base>:<path>`), not the PR head, so a PR cannot change its own scope.
 - Use the first file that exists, in the order `.github/CODEOWNERS`, `CODEOWNERS`, `docs/CODEOWNERS`.
 - For each changed path, the last matching pattern (`.gitignore` semantics) decides its owners. A later rule overrides an earlier `* <team>`.
 - A path is in scope when that last match lists a selected handle.
@@ -130,7 +134,7 @@ Combine, in order of specificity:
 - **Repo's own rules**: `CONTRIBUTING.md`, `CLAUDE.md`/`AGENTS.md` (`@` includes), `.claude/rules/*.md`, `.github/*` style docs — these are
   authoritative over any personal default.
 - **Language persona skills** (`language-personas` plugin; skip silently when it is not installed): for each language in
-  the diff (`.java` → `java`, `.py` → `python`, `.rs` → `rust`, `.scala`/`.sc` → `scala`), load
+  the diff (`.java` → `java`, `.kt`/`.kts` → `kotlin`, `.py` → `python`, `.rs` → `rust`, `.scala`/`.sc` → `scala`), load
   `language-personas:<lang>-coding-standards`. Also load `<lang>-testing` when test files changed, and `<lang>-tooling`
   when build or lint files changed (`build.gradle*`, `pom.xml`, `pyproject.toml`, `Cargo.toml`, `build.sbt`).
 - **Gates**: read `gh pr checks <number>` and, if the repo uses Sonar, its issue list for the PR; failing checks and
@@ -182,14 +186,16 @@ query($owner:String!,$repo:String!,$number:Int!,$after:String) {
         pageInfo { hasNextPage endCursor }
         nodes {
           id isResolved isOutdated path line
-          comments(first:20) { nodes { id body author { login } } }
+          comments(first:50) { pageInfo { hasNextPage endCursor } nodes { id body author { login } } }
         }
       }
     }
   }
 }' -f owner=<owner> -f repo=<repo> -F number=<number>
 ```
-Paginate with `after` while `hasNextPage` is true.
+Paginate with `after` while `hasNextPage` is true. A thread whose `comments.pageInfo.hasNextPage` is true needs its
+remaining comments, since the last ones carry the decision: page them with
+`node(id:<thread id>) { ... on PullRequestReviewThread { comments(first:50, after:<endCursor>) { ... } } }`.
 
 **Dedup new findings**: drop a draft finding that makes the same complaint about the same thing as any existing
 thread (from anyone), resolved or not. Line, category and wording drift across pushes and rebases, so judge the
