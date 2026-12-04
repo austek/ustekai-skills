@@ -28,7 +28,7 @@ scalacOptions ++= Seq(
 ```
 
 ## Notes
-- Filter keys on both Scala 2.13 and Scala 3 include `cat` (category), `msg` (a regex over the warning text), and `src` (a regex over the source file path); Scala 2.13 adds `site` (enclosing symbol) and `origin` (the deprecated symbol). Combine several with `&` to scope a carve-out precisely. The `src` filter needs Scala 2.13, or Scala 3.3.4+ / 3.5+.
+- Filter keys on both Scala 2.13 and Scala 3 include `cat` (category), `msg` (a regex over the warning text), and `src` (a regex over the source file path); Scala 2.13 adds `site` (enclosing symbol) and `origin` (the deprecated symbol). Combine several with `&` to scope a carve-out precisely. The `src` filter needs Scala 2.13, Scala 3.3.4 or later in the 3.3.x line, or Scala 3.5.0+; Scala 3.4 and 3.3.3 reject it. On those, use `-Wconf:cat=deprecation:i`, which downgrades deprecations in every source, not only legacy ones.
 - This same selective-fatality pattern is the compiler-flag equivalent of gating wart/style-check adoption incrementally — see [`wartremover-scalastyle-baseline-for-legacy-code`](wartremover-scalastyle-baseline-for-legacy-code.md).
 - Treat `-Wconf` carve-outs as temporary and tracked, not permanent configuration — a shrinking exemption list is the signal that adoption is progressing.
 

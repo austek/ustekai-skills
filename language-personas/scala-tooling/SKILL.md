@@ -102,6 +102,8 @@ scalacOptions ++= Seq(
 )
 ```
 
+The `src` filter needs Scala 2.13, Scala 3.3.4+ in the 3.3.x line, or Scala 3.5.0+; Scala 3.4 rejects it, so use `-Wconf:cat=deprecation:i` there.
+
 ### Scalafix
 ```yaml
 # CI
