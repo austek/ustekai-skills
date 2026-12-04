@@ -10,15 +10,14 @@ tags: [scalacheck, generators, shrinking]
 ## Description
 When a property fails, ScalaCheck doesn't just report the first failing input — it shrinks it, repeatedly trying smaller variants (`Shrink[A]`) until it finds a minimal case that still fails, then reports that. ScalaCheck picks the `Shrink` instance by the property's argument type, not by how the generator built the value: built-in types (`Int`, `String`, `List[A]`, `Option[A]`, tuples) already shrink toward zero/empty/`None`, but a case class with no `Shrink` in scope falls back to `Shrink.shrinkAny`, which does not shrink at all.
 
-Shrinking breaks down for generators that build a value and then discard structure the `Shrink` instance would need — for example wrapping a generated `String` in a hand-rolled type with no derived `Shrink`, or generating via `Gen.suchThat` on a broad type, where a shrunk candidate is likely to fail the predicate and get skipped. For a domain type with real invariants, define its own `given Shrink[A]` that only ever produces valid smaller values, rather than leaving shrinking to produce nothing (or worse, an invalid value that gets silently discarded, hiding a smaller counterexample).
+Shrinking breaks down for generators that build a value and then discard structure the `Shrink` instance would need — for example wrapping a generated `String` in a hand-rolled type with no derived `Shrink`, or generating via `Gen.suchThat`: ScalaCheck does not reapply a `suchThat` predicate while shrinking, so it can report a value the generator never produces. For a domain type with real invariants, define its own `given Shrink[A]` that only ever produces valid smaller values, rather than leaving shrinking to produce nothing (or worse, an invalid value that gets silently discarded, hiding a smaller counterexample).
 
 ## Bad Example
 ```scala
 final case class OrderId(value: String) // no Shrink instance derivable — String's Shrink doesn't apply here
 val genOrderId: Gen[OrderId] =
   Gen.identifier.suchThat(_.length >= 4).map(OrderId.apply)
-// a failure shrinks the identifier but then filters out most shrunk candidates via suchThat, so
-// ScalaCheck reports whatever it found first rather than a minimal case
+// OrderId has no Shrink, so the failure is reported unshrunk
 ```
 
 ## Good Example

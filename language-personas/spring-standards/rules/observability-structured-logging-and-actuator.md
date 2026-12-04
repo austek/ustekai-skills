@@ -44,6 +44,7 @@ management:
 - Exposing `prometheus` creates the endpoint only when `io.micrometer:micrometer-registry-prometheus` is on the runtime classpath; add it next to `spring-boot-starter-actuator`.
 - Do not publish the management port through the public Service or ingress; restrict it with a NetworkPolicy to the scraper and probes. Bind `management.server.address=127.0.0.1` only when the sole client is a sidecar in the same pod, since a loopback bind refuses other pods and kubelet probes.
 - With a separate management port, probes served there can report UP while the main server is broken. `add-additional-paths` also serves them as `/livez` and `/readyz` on the main port; point the Kubernetes probes there.
+- A custom `SecurityFilterChain` must permit unauthenticated access to `/livez` and `/readyz`, for example with `EndpointRequest.toAdditionalPaths(WebServerNamespace.SERVER, HealthEndpoint.class)` (Spring Boot 3.4+), while network access to the management port stays restricted.
 - Use Micrometer Tracing to put `traceId` and `spanId` in the MDC; they appear as JSON fields.
 - Mask values with `management.endpoint.configprops.show-values=never` if configprops is ever exposed.
 

@@ -1,20 +1,20 @@
 ---
 title: Fail the Build on Unused Imports with -Wunused, Not the Legacy -Ywarn-unused Name
 impact: MEDIUM
-impactDescription: dead imports fail compilation immediately on Scala 3, instead of a stale -Ywarn-unused flag silently doing nothing
+impactDescription: dead imports fail compilation immediately on Scala 3, instead of a stale -Ywarn-unused flag being ignored
 tags: [compiler-flags, wunused, scala3, unused-imports]
 ---
 
 # Fail the Build on Unused Imports with -Wunused, Not the Legacy -Ywarn-unused Name [MEDIUM]
 
 ## Description
-The unused-code warning family is `-Wunused` on both Scala 2.13 and Scala 3: Scala 2.13 renamed Scala 2.12's `-Ywarn-unused`/`-Ywarn-unused:imports,privates,locals,params` to `-Wunused` and keeps the old spelling only as a deprecated alias, and Scala 3 (from 3.3.0) accepts only `-Wunused`, with the same per-category granularity: `-Wunused:imports`, `-Wunused:privates`, `-Wunused:locals`, `-Wunused:params`, `-Wunused:implicits`, and the shorthand `-Wunused:all` enabling every category at once. A project migrated to Scala 3 that kept the old `-Ywarn-unused` flag name in `scalacOptions` doesn't get an error calling out the stale flag on every Scala 3 toolchain — the practical effect is that unused-import detection quietly stops happening, and nothing in the build output calls attention to why.
+The unused-code warning family is `-Wunused` on both Scala 2.13 and Scala 3: Scala 2.13 renamed Scala 2.12's `-Ywarn-unused`/`-Ywarn-unused:imports,privates,locals,params` to `-Wunused` and keeps the old spelling only as a deprecated alias, and Scala 3 (from 3.3.0) accepts only `-Wunused`, with the same per-category granularity: `-Wunused:imports`, `-Wunused:privates`, `-Wunused:locals`, `-Wunused:params`, `-Wunused:implicits`, and the shorthand `-Wunused:all` enabling every category at once. A project migrated to Scala 3 that kept the old `-Ywarn-unused` flag name in `scalacOptions` gets only `bad option '-Ywarn-unused:imports' was ignored` in the build output, and the unused-import check does not run.
 
 `-Wunused:imports` alone only warns; combine it with `-Xfatal-warnings` (see [`compiler-flags-xfatal-warnings`](compiler-flags-xfatal-warnings.md)) — or the narrower `-Wconf:cat=unused:e` if other warning categories should stay non-fatal — to actually fail the build on a dead import rather than merely reporting it. `RemoveUnused` in Scalafix reads these same diagnostics to decide what it's allowed to delete (see [`scalafix-removeunused-rule`](scalafix-removeunused-rule.md)), so this flag isn't only a warning source — it's also a prerequisite for that rule's automated pruning.
 
 ## Bad Example
 ```scala
-// build.sbt — legacy flag name on a Scala 3 project; does nothing
+// build.sbt — legacy flag name on a Scala 3 project; ignored with a "bad option" warning, no unused-import check
 scalacOptions += "-Ywarn-unused:imports"
 ```
 

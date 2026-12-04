@@ -80,6 +80,7 @@ mod tests {
 
 ## Notes
 - Gate the swap behind `#[cfg(loom)]` / `#[cfg(not(loom))]` so production builds always link `std`'s real atomics, and only a dedicated `RUSTFLAGS="--cfg loom" cargo test` run pulls in loom's simulated versions. Declare the cfg with `[lints.rust] unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)'] }` so normal builds don't warn on it.
+- Under `--cfg loom`, every ordinary test that touches the swapped types also runs on loom's atomics outside `loom::model` and panics. Gate those tests with `#[cfg(not(loom))]`, or filter the loom run to the loom tests: `RUSTFLAGS="--cfg loom" cargo test --release --lib slot::tests`.
 - Loom does not model every behavior the C11 memory model allows (some `Relaxed` and `SeqCst` fence cases), so a passing loom run is strong evidence, not proof. Read shared state while the writer thread is still running; a read after `join()` only checks the happens-before that `join` already provides.
 - Keep each `loom::model` closure small — loom explores every legal schedule, and the number of schedules grows combinatorially with the number of threads and atomic operations in the closure, so a large model can take an impractically long time to finish.
 - `loom::model(|| { ... })` is the entry point; loom repeatedly re-runs the closure under different orderings internally, so a single call to it already covers the whole search.

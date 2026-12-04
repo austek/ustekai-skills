@@ -58,6 +58,7 @@ mod tests {
 - `mockall::Sequence` lets you assert that calls across several `expect_*` clauses happen in a specific order — useful for verifying a connect-query-disconnect lifecycle rather than just that each call happened at some point.
 - `.with(eq(42))` matches an exact value; `.withf(|arg| ...)` accepts an arbitrary predicate closure for cases an exact match can't express, such as checking a string's length or a struct field's range.
 - `#[cfg_attr(test, mockall::automock)]` applies the macro only during test compilation, so your own traits stay mockable while `mockall` remains a dev-dependency. For traits you don't own (from another crate), you can't attach an attribute; declare the mock with `mockall::mock!` inside the test module instead.
+- `cfg_attr(test, automock)` mocks do not exist in `tests/` integration tests, which link the library built without `cfg(test)`. There, define a local `mock!`, or enable `automock` through a `mock` cargo feature.
 
 ## References
 - [test-mock-traits](test-mock-traits.md)

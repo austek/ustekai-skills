@@ -29,8 +29,9 @@ undocumented_unsafe_blocks = "warn"
 ```rust
 /// # Safety
 ///
-/// `ptr` must be valid for reads of `len` bytes, properly aligned, point to
-/// initialized memory, and not be mutated for the lifetime `'a`.
+/// `ptr` must be non-null, properly aligned, and valid for reads of `len`
+/// initialized bytes within a single allocation that stays allocated and
+/// unmutated for `'a`; `len` must not exceed `isize::MAX`.
 pub unsafe fn read_data<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
     // SAFETY: the caller upholds every precondition in this function's `# Safety` section.
     unsafe { std::slice::from_raw_parts(ptr, len) }

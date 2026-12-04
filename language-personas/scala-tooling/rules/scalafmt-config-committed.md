@@ -8,7 +8,7 @@ tags: [scalafmt, configuration, reproducibility]
 # Commit .scalafmt.conf with a Pinned version Key [HIGH]
 
 ## Description
-`.scalafmt.conf` is HOCON, and `version` is the one key scalafmt refuses to run without: since scalafmt 3.0, the CLI reads `version` from the config file, downloads that exact scalafmt release (via Coursier) if it isn't already cached, and formats with it — running `scalafmt` in a repo whose config has no `version` key fails outright with an error asking for one, rather than silently falling back to whatever version happens to be installed locally.
+`.scalafmt.conf` is HOCON, and `version` is the one key scalafmt refuses to run without: since scalafmt 3.1.0, the CLI reads `version` from the config file, downloads that exact scalafmt release (via Coursier) if it isn't already cached, and formats with it — running `scalafmt` in a repo whose config has no `version` key fails outright with an error asking for one, rather than silently falling back to whatever version happens to be installed locally.
 
 That refusal is what makes the config portable: without a pinned version, one contributor's globally-installed scalafmt and another's IDE-bundled scalafmt (or a newer release CI happens to have cached) can disagree on formatting details across releases, so `scalafmt` reformats files differently depending on who — or what — ran it, and every such run produces a diff unrelated to the change being made. Pinning `version` guarantees the exact same formatting decisions everywhere the config is used: a contributor's terminal, their editor's format-on-save (Metals and the IntelliJ Scala plugin both read `version` from this file), and CI.
 

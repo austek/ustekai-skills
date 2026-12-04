@@ -75,7 +75,7 @@ Gate line length and naming style with a committed scalastyle-config.xml.
 ```scala
 // build.sbt
 lazy val commonSettings = Seq(
-  scalaVersion := "3.3.3",
+  scalaVersion := "3.3.4",
   organization := "com.example"
 )
 
@@ -98,7 +98,7 @@ lazy val root = (project in file("."))
 // build.sbt — fatal by default, with a deliberate, visible carve-out scoped to legacy sources
 scalacOptions ++= Seq(
   "-Xfatal-warnings",
-  "-Wconf:cat=deprecation&src=.*/legacy/.*:s"
+  "-Wconf:cat=deprecation&src=.*/legacy/.*:i"
 )
 ```
 

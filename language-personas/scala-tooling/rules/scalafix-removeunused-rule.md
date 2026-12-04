@@ -37,6 +37,7 @@ scalacOptions ++= Seq("-Wunused:imports,privates,locals")
 
 ## Notes
 - Requires SemanticDB — see [`scalafix-semantic-rules-require-semanticdb`](scalafix-semantic-rules-require-semanticdb.md).
+- On Scala 3, the rule needs Scala 3.3.4+ compiled with `-Wunused:all`.
 - Run via `sbt scalafixAll` locally to apply fixes, and `sbt "scalafixAll --check"` on CI to fail the build if anything would be removed — see [`scalafix-ci-check-mode`](scalafix-ci-check-mode.md).
 - `RemoveUnused.params` is worth enabling only inside `private`/`local` methods, since it's semantic-rule scope, not visibility-aware by itself.
 

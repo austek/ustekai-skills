@@ -15,26 +15,26 @@ The sbt-scalafix plugin turns this on with `ThisBuild / semanticdbEnabled := tru
 ## Bad Example
 ```scala
 // build.sbt — .scalafix.conf lists RemoveUnused, but nothing emits SemanticDB
-ThisBuild / scalaVersion := "3.3.3"
+ThisBuild / scalaVersion := "3.3.4"
 // sbt scalafixAll fails: "SemanticDB not found for ..."
 ```
 
 ## Good Example
 ```scala
 // build.sbt
-ThisBuild / scalaVersion := "3.3.3"
+ThisBuild / scalaVersion := "3.3.4"
 ThisBuild / semanticdbEnabled := true
 ThisBuild / semanticdbVersion := scalafixSemanticdb.revision
 ```
 ```scala
 // project/plugins.sbt
-addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.12.1")
+addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.10")
 ```
 
 ## Notes
 - On Scala 2, semantic rules additionally need `-Yrangepos`; the sbt-scalafix plugin adds it automatically once `semanticdbEnabled` is set, so it rarely needs to be written by hand.
 - Semantic rules read SemanticDB output from the compile that `scalafix`/`scalafixAll` triggers, not from source files directly, so a separate `sbt compile` step is optional.
-- [`scalafix-removeunused-rule`](scalafix-removeunused-rule.md) and [`scalafix-explicitresulttypes-rule`](scalafix-explicitresulttypes-rule.md) are both semantic rules and depend on this setting.
+- [`scalafix-removeunused-rule`](scalafix-removeunused-rule.md) and [`scalafix-explicitresulttypes-rule`](scalafix-explicitresulttypes-rule.md) are both semantic rules and depend on this setting. On Scala 3, `ExplicitResultTypes` needs scalafix 0.13.0+ and `RemoveUnused` needs Scala 3.3.4+ with `-Wunused:all`.
 
 ## References
 - [Scalafix — Installation](https://scalacenter.github.io/scalafix/docs/users/installation.html)

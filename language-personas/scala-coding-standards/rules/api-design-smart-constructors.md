@@ -33,8 +33,8 @@ Email.parse("ada@example.com") // Right(Email(ada@example.com))
 ```
 
 ## Notes
-- Marking a case class's primary constructor `private` also privatizes its compiler-generated companion `apply` — `Email(raw)` from outside the type no longer compiles, only `Email.parse(raw)` does.
-- In Scala 3 the generated `copy` takes the constructor's access too, so `email.copy(value = "invalid")` no longer compiles outside the type. Scala 2.13 keeps `copy` and `apply` public unless compiled with `-Xsource:3-cross` or `-Xsource-features:case-apply-copy-access` (plain `-Xsource:3` no longer does it since 2.13.13); there, define a private `copy` in the class body (the compiler skips generating one once you've written your own).
+- In Scala 3 (and Scala 2 with the flags below), marking a case class's primary constructor `private` also privatizes its compiler-generated companion `apply` — `Email(raw)` from outside the type no longer compiles, only `Email.parse(raw)` does.
+- In Scala 3 the generated `copy` takes the constructor's access too, so `email.copy(value = "invalid")` no longer compiles outside the type. Scala 2.13 keeps `copy` and `apply` public unless compiled with `-Xsource:3` on 2.13.12 and earlier, `-Xsource:3-cross` on 2.13.13, or `-Xsource:3 -Xsource-features:case-apply-copy-access` (or `-Xsource:3-cross`) on 2.13.14+. Without those flags, define a private `copy` in the class body and a private `apply` in the companion (the compiler skips generating either once you've written your own).
 - `api-design-opaque-types-for-domain-primitives` covers giving the wrapped value a distinct, zero-cost type; combine the two when a primitive needs both nominal distinctness and a validated invariant.
 - Prefer this over throwing from a public constructor (`error-handling-no-throw-for-control-flow`) — an invalid `Email` should be an ordinary `Left`, not an exception the caller has to know to catch.
 
