@@ -48,8 +48,25 @@ def is_excluded(path: str, globs=()) -> bool:
     )
 
 
-_GLOB_TOKEN = re.compile(r"\\.|(?:^|(?<=/))\*\*/|/\*\*\Z|\*+|\?|\[!?[^\]/]+\]|.", re.DOTALL)
+_GLOB_TOKEN = re.compile(
+    r"\\.|(?:^|(?<=/))\*\*/|/\*\*\Z|\*+|\?|\[(?:\\[^/]|[^\]/\\])+\]|\[[^\]/]+\]|.", re.DOTALL
+)
 _GLOB_PARTS = {"**/": "(?:.*/)?", "/**": "/.*", "?": "[^/]"}
+_BRACKET_ITEM = re.compile(r"(\\.|[^\\])(?:-(\\.|[^\\]))?", re.DOTALL)
+
+
+def _bracket_item(found: re.Match[str]) -> str:
+    low, high = found.group(1, 2)
+    return re.escape(low[-1]) + ("-" + re.escape(high[-1]) if high else "")
+
+
+def _bracket(token: str) -> str:
+    body = token[1:-1]
+    negated = body[0] in "!^"
+    items = body[1:] if negated else body
+    if (len(items) - len(items.rstrip("\\"))) % 2:
+        raise re.error(f"bracket {token!r} ends in an unescaped backslash")
+    return "(?!/)[" + "^" * negated + "".join(map(_bracket_item, _BRACKET_ITEM.finditer(items))) + "]"
 
 
 def _glob_token(token: str) -> str:
@@ -60,7 +77,7 @@ def _glob_token(token: str) -> str:
     if token.strip("*") == "":
         return "[^/]*"
     if len(token) > 1 and token.startswith("["):
-        return "(?!/)[" + ("^" + token[2:] if token.startswith("[!") else token[1:])
+        return _bracket(token)
     return re.escape(token)
 
 
@@ -85,8 +102,8 @@ def _ignore_rule(line: str) -> IgnoreRule | None:
     dir_only = text.endswith("/")
     text = text.rstrip("/")
     anywhere = "" if "/" in text else "(?:.*/)?"
-    body = "".join(_glob_token(t) for t in _GLOB_TOKEN.findall(text.lstrip("/")))
     try:
+        body = "".join(_glob_token(t) for t in _GLOB_TOKEN.findall(text.lstrip("/")))
         return IgnoreRule(re.compile(anywhere + body + r"\Z"), negated, dir_only)
     except re.error as e:
         raise UsageError(f"invalid .auditignore pattern {line.strip()!r}: {e}") from e

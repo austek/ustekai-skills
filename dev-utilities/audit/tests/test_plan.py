@@ -177,6 +177,17 @@ def test_churn_counts_paths_git_would_quote(tmp_path):
     (["fixtures/", "!fixtures/keep.py"], "fixtures/keep.py", True),
     (["fixtures/*", "!fixtures/keep.py"], "fixtures/keep.py", False),
     (["build/", "!build/"], "build/out.js", False),
+    (["[\\q].py"], "q.py", True),
+    (["[\\q].py"], "\\.py", False),
+    (["[\\]].py"], "].py", True),
+    (["[\\]].py"], "\\.py", False),
+    (["[a\\-z].py"], "-.py", True),
+    (["[a\\-z].py"], "m.py", False),
+    (["[a\\-z].py"], "z.py", True),
+    (["[!\\q].py"], "q.py", False),
+    (["[!\\q].py"], "r.py", True),
+    (["[\\d].py"], "1.py", False),
+    (["[\\d].py"], "d.py", True),
 ])
 def test_auditignore_follows_gitignore_rules(lines, path, ignored):
     assert plan.is_ignored(path, plan.ignore_rules(lines)) is ignored
