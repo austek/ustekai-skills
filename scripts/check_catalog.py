@@ -27,6 +27,23 @@ def pane_command_names(register_source: str) -> set[str]:
     return set(PANE_COMMAND.findall(register_source))
 
 
+def hooks_modules(plugin: dict) -> list[Path]:
+    """The hooks modules a plugin's `hooks/hooks.json` lists under `modules`; none when it has no such file."""
+    hooks = ROOT / plugin["source"] / "hooks" / "hooks.json"
+    if not hooks.is_file():
+        return []
+    return [hooks.parent / module for module in json.loads(hooks.read_text(encoding="utf-8")).get("modules", [])]
+
+
+def missing_modules(plugins: list[dict]) -> list[str]:
+    return sorted(str(path.relative_to(ROOT)) for plugin in plugins for path in hooks_modules(plugin) if not path.is_file())
+
+
+def mod_command_names(plugins: list[dict]) -> set[str]:
+    sources = (path.read_text(encoding="utf-8") for plugin in plugins for path in hooks_modules(plugin))
+    return set().union(*(pane_command_names(source) for source in sources))
+
+
 def expected_names(plugins: list[dict], pane_commands: set[str]) -> set[str]:
     names = {p["name"] for p in plugins} | pane_commands
     for plugin in plugins:
@@ -59,13 +76,16 @@ def check(expected: set[str], catalog: str) -> list[str]:
 
 
 def main() -> int:
-    plugins = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())["plugins"]
-    register = (ROOT / "babysit-pane" / "hooks" / "register.tsx").read_text()
-    pane_commands = pane_command_names(register)
-    if not pane_commands:
-        print("no *_COMMAND constants found in babysit-pane/hooks/register.tsx")
+    plugins = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))["plugins"]
+    missing = missing_modules(plugins)
+    if missing:
+        print(f"hooks/hooks.json lists modules that do not exist: {', '.join(missing)}")
         return 1
-    problems = check(expected_names(plugins, pane_commands), (ROOT / "docs" / "catalog.md").read_text())
+    pane_commands = mod_command_names(plugins)
+    if not pane_commands:
+        print("no *_COMMAND constants found in any hooks module listed by a plugin's hooks/hooks.json")
+        return 1
+    problems = check(expected_names(plugins, pane_commands), (ROOT / "docs" / "catalog.md").read_text(encoding="utf-8"))
     print("\n".join(problems))
     return 1 if problems else 0
 

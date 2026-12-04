@@ -25,7 +25,7 @@ This skill provides 62 rules across 13 categories:
 ## Structure
 
 ```
-skills/scala-coding-standards/
+language-personas/scala-coding-standards/
 ├── SKILL.md              # Skill overview with all rule summaries
 ├── metadata.json         # Metadata (version, description)
 ├── README.md             # This file

@@ -1,9 +1,8 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { ClientElements, EngineInterface, Register } from 'claude-code'
 
 import type { BabysitState, Entry, Tab, View } from '../types'
 import {
-  canWake,
   clip,
   detailOf,
   isClosed,
@@ -31,9 +30,9 @@ const RUN_NOW = 'run now'
 // A terminal draws a Button's label inside `[ ]`.
 const RUN_NOW_CELLS = RUN_NOW.length + 4
 // Change the tag when an Entry's fields change: it declines what an earlier version stored.
-const entries = atom({ plugin: 'babysit-pane', key: 'entries' } as const, [], { shape: 'entries-2' })
+const entries = atom({ plugin: 'babysit-pane', key: 'entries' } as const, [], { shape: 'entries-3' })
 const isPaneShown = atom({ plugin: 'babysit-pane', key: 'isPaneShown' } as const, false)
-const view = atom({ plugin: 'babysit-pane', key: 'view' } as const, { tab: 'open', repo: '', page: 0 }, { shape: 'view-3' })
+const view = atom({ plugin: 'babysit-pane', key: 'view' } as const, { tab: 'open', page: 0 }, { shape: 'view-4' })
 
 const COLOR: Readonly<Record<BabysitState, string>> = {
   BLOCKED: 'error',
@@ -77,7 +76,11 @@ async function refresh($: EngineInterface): Promise<number> {
   // A page kept across a changed list can hide the entry that now ranks first.
   if (!isSameList(before, shown)) await update($, view, v => ({ ...v, page: 0 }))
   await syncPane($)
-  return shown.length
+  return shown.filter(e => !isClosed(e)).length
+}
+
+async function freshEntries($: EngineInterface): Promise<Entry[]> {
+  return visible(await read($, entries), await $.clock.now())
 }
 
 async function setPane($: EngineInterface, shown: boolean): Promise<void> {
@@ -86,16 +89,44 @@ async function setPane($: EngineInterface, shown: boolean): Promise<void> {
   await syncPane($)
 }
 
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
 async function wake($: EngineInterface, entry: Entry): Promise<void> {
   await $.command
     .run({ command: WAKE_COMMAND, args: wakeArgsOf(entry) })
-    .catch(() => $.ui.toast(`Could not run /${WAKE_COMMAND}; install pr-workflow-oss.`))
+    .catch((error: unknown) => $.ui.toast(`Could not run /${WAKE_COMMAND}: ${errorText(error)}`))
+}
+
+type Ui = Pick<ClientElements, 'Box' | 'Button' | 'Text'>
+
+function headerRow({ Box, Text }: Ui, entry: Entry, now: number, columns: number) {
+  const title = titleOf(entry)
+  return (
+    <Box justifyContent="space-between">
+      <Text color={COLOR[entry.state]} weight="bold">{clip(title, columns)}</Text>
+      <Text dimColor>{summaryOf(entry, now, columns - title.length - 1)}</Text>
+    </Box>
+  )
+}
+
+function entryRows($: EngineInterface, ui: Ui, entry: Entry, now: number, columns: number) {
+  const { Box, Button, Text } = ui
+  const isWakeable = !isClosed(entry)
+  return (
+    <Box key={`${entry.repo}#${entry.pr}`} flexDirection="column" marginBottom={1}>
+      {headerRow(ui, entry, now, columns)}
+      <Box justifyContent="space-between">
+        <Text dimColor>{clip(`  ${noteOf(entry, now)}`, isWakeable ? columns - RUN_NOW_CELLS - 1 : columns)}</Text>
+        {isWakeable && <Button key={`wake-${entry.repo}#${entry.pr}`} label={RUN_NOW} onPress={() => void wake($, entry)} />}
+      </Box>
+    </Box>
+  )
 }
 
 async function stateText($: EngineInterface): Promise<string> {
-  await refresh($)
+  await refresh($).catch(() => 0)
   const now = await $.clock.now()
-  const list = await read($, entries)
+  const list = await freshEntries($)
   const rows = list.flatMap(entry => [titleOf(entry), ...detailOf(entry, now).map(row => `  ${row}`)])
 
   return (rows.length > 0 ? rows : ['No PR is being watched.']).join('\n')
@@ -124,7 +155,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const line = statusOf((await read($, entries)).filter(entry => entry.state !== 'CLOSED'))
+    const line = statusOf((await freshEntries($)).filter(entry => !isClosed(entry)))
     if (e.props.hasSurvey || line === undefined || (await read($, isPaneShown))) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)
 
@@ -138,7 +169,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
-    const all = await read($, entries)
+    const all = await freshEntries($)
     const now = await $.clock.now()
     const current = await read($, view)
     const columns = Math.max(20, Math.floor(e.props.bodyColumns))
@@ -149,14 +180,14 @@ export const register: Register = on => {
       ['open', `open ${openCount}`],
       ['closed', `closed ${all.length - openCount}`],
     ]
-    const repoLabel = `${repo === '' ? 'all' : repoName(repo)} ${at + 1}/${repos.length + 1}`
+    const repoLabel = `${repo === undefined ? 'all' : repoName(repo)} ${at + 1}/${repos.length + 1}`
 
     return (
       <Box flexDirection="column">
         <Box justifyContent="space-between">
           <Box columnGap={1}>
             {tabs.map(([tab, label]) => (
-              <Button key={tab} label={chip(label, tab === current.tab)} onPress={() => go({ tab, repo: '', page: 0 })} />
+              <Button key={tab} label={chip(label, tab === current.tab)} onPress={() => go({ tab, repo: undefined, page: 0 })} />
             ))}
           </Box>
           <Box columnGap={1}>
@@ -167,24 +198,7 @@ export const register: Register = on => {
           </Box>
         </Box>
         {items.length === 0 && <Text dimColor>{current.tab === 'open' ? 'No PR is being watched.' : 'No closed PR yet.'}</Text>}
-        {items.map(entry => (
-          <Box key={`${entry.repo}#${entry.pr}`} flexDirection="column" marginBottom={1}>
-            <Box justifyContent="space-between">
-              <Text color={COLOR[entry.state]} weight="bold">
-                {titleOf(entry)}
-              </Text>
-              <Text dimColor>{summaryOf(entry, now, columns - titleOf(entry).length - 1)}</Text>
-            </Box>
-            <Box justifyContent="space-between">
-              <Text dimColor>
-                {clip(`  ${noteOf(entry, now)}`, canWake(entry) ? columns - RUN_NOW_CELLS - 1 : columns)}
-              </Text>
-              {canWake(entry) && (
-                <Button key={`wake-${entry.repo}#${entry.pr}`} label={RUN_NOW} onPress={() => void wake($, entry)} />
-              )}
-            </Box>
-          </Box>
-        ))}
+        {items.map(entry => entryRows($, { Box, Button, Text }, entry, now, columns))}
         {pages > 1 && (
           <Box>
             <Button key="page" label={`next page ${page + 1}/${pages}`} onPress={() => go({ page: (page + 1) % pages })} />

@@ -67,7 +67,7 @@ mod tests {
 - A hand-written fake (a struct backed by a `HashMap`, as above) is often enough and keeps the trait's contract obvious; reach for a mocking crate like `mockall` when you need call-count or call-order assertions that a hand-written fake would be tedious to implement.
 - A test double dedicated to failure (`struct FailingClient; impl HttpClient for FailingClient { ... always returns Err ... }`) makes timeout- and error-handling code trivially testable without needing to simulate the actual network condition.
 - Making the service generic over the trait (`UserService<R: UserRepository>`) avoids any runtime cost; `Box<dyn UserRepository>` is the alternative when you'd rather not propagate a generic parameter through an entire call chain, at the cost of one vtable indirection per call.
-- The trait boundary is also where async trait methods currently need `#[async_trait]` on stable Rust for object-safety and ergonomics — native `async fn` in traits has limitations here that the macro works around.
+- Native `async fn` in traits is stable since Rust 1.75 and works for generic (`T: Trait`) dependencies; `#[async_trait]` is only needed when the dependency is a trait object (`Box<dyn Trait>`), because native async trait methods are not dyn-compatible.
 
 ## References
 - [api-sealed-trait](../../rust-coding-standards/rules/api-sealed-trait.md)

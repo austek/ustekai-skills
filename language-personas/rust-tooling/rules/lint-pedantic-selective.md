@@ -21,7 +21,7 @@ tags: [tooling, clippy, pedantic, lints]
 ```toml
 # Cargo.toml
 [lints.clippy]
-pedantic = "warn"
+pedantic = { level = "warn", priority = -1 }
 
 # Explicitly opt out of the ones that don't fit this project.
 missing_errors_doc = "allow"      # tracked separately via a doc policy

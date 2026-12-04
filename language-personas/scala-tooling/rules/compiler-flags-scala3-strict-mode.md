@@ -8,13 +8,13 @@ tags: [compiler-flags, scala3, strictEquality, value-discard]
 # Assemble a Strict Scala 3 Flag Profile Beyond the Defaults [HIGH]
 
 ## Description
-Scala 3 has no single "strict mode" flag — a strict baseline is assembled from several independent flags, each closing a different gap the defaults leave open. `-language:strictEquality` opts into multiversal equality: without it, `==` between any two types compiles and falls back to `Any`-based equality that's always `false` for genuinely unrelated types, silently; with it, comparing two types requires a `CanEqual[A, B]` instance in scope (case classes get one via `derives CanEqual` for same-type comparisons automatically), so a comparison between mismatched types becomes a compile error instead of a always-false runtime surprise. `-Wvalue-discard` flags an expression whose non-`Unit` result is discarded — catching, for example, an `IO`-returning call made as a bare statement, whose effect never actually runs because nothing sequences it.
+Scala 3 has no single "strict mode" flag — a strict baseline is assembled from several independent flags, each closing a different gap the defaults leave open. `-language:strictEquality` opts into multiversal equality: without it, `==` between two types that have no `CanEqual` instance compiles and falls back to `Any`-based equality that's always `false` for genuinely unrelated types, silently; with it, every comparison requires a `CanEqual[A, B]` instance in scope (case classes get one via `derives CanEqual` for same-type comparisons), so a comparison between mismatched types becomes a compile error instead of an always-false runtime surprise. `-Wvalue-discard` flags a non-`Unit` result adapted to an expected `Unit`, such as the last expression of a `Unit` method, and `-Wnonunit-statement` (Scala 3.3.1+) flags a non-`Unit` expression used as a block statement — together they catch an `IO`-returning call whose effect never runs because nothing sequences it.
 
 Combined with `-deprecation -feature -Wunused:all -Xfatal-warnings` (covered individually elsewhere in this skill), these form a reasonable strict profile: multiversal equality, no silently-discarded effectful results, no unused code, no deprecated API usage, all fatal.
 
 ## Bad Example
 ```scala
-final case class UserId(value: String) derives CanEqual
+final case class UserId(value: String)
 
 def isStale(id: UserId, cachedKey: String): Boolean =
   id == cachedKey // compiles without strictEquality; always false, nobody notices
@@ -26,6 +26,7 @@ def isStale(id: UserId, cachedKey: String): Boolean =
 scalacOptions ++= Seq(
   "-language:strictEquality",
   "-Wvalue-discard",
+  "-Wnonunit-statement",
   "-Wunused:all",
   "-deprecation",
   "-feature",

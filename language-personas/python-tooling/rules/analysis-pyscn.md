@@ -50,7 +50,7 @@ pyscn init
 ```
 
 ```toml
-# .pyscn.toml or [tool.pyscn] in pyproject.toml
+# .pyscn.toml; in pyproject.toml prefix each table with tool.pyscn ([tool.pyscn.complexity])
 [complexity]
 max_complexity = 15
 

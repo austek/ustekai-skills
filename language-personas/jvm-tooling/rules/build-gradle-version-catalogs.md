@@ -32,9 +32,15 @@ dependencies {
 # gradle/libs.versions.toml
 [versions]
 jackson = "2.17.0"
+junit = "5.10.2"
+assertj = "3.25.3"
+mockito = "5.11.0"
 
 [libraries]
 jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
 
 [bundles]
 testing = ["junit-jupiter", "assertj-core", "mockito-core"]

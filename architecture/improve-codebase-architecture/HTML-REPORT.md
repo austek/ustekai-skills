@@ -1,6 +1,6 @@
 # HTML Report Format
 
-Self-contained HTML in OS temp dir. Use Tailwind (CDN) and Mermaid (CDN). Mix Mermaid (graphs/flows) with hand-built HTML/SVG (mass/editorial diagrams).
+Single-file HTML in OS temp dir. Use Tailwind (CDN) and Mermaid (CDN); the page needs network access to render. Mix Mermaid (graphs/flows) with hand-built HTML/SVG (mass/editorial diagrams).
 
 ## Scaffold
 ```html
@@ -35,7 +35,7 @@ Self-contained HTML in OS temp dir. Use Tailwind (CDN) and Mermaid (CDN). Mix Me
 
 ## Diagram Patterns
 Mix patterns. Do not solely rely on Mermaid.
-- **Mermaid Graph**: Good for dependencies/calls. Style `.leak` red, `.deep` dark.
+- **Mermaid Graph**: Good for dependencies/calls. Style nodes with Mermaid `classDef leak stroke:#dc2626` and `classDef deep fill:#0f172a,color:#fff`; the CSS `.leak`/`.deep` classes apply to hand-built HTML/SVG only.
 - **Hand-built Boxes/Arrows**: HTML/SVG. Good for thick-bordered deep modules with grayed-out internals.
 - **Cross-section**: Stacked horizontal bands (thin layers consolidating into one thick band).
 - **Mass Diagram**: Interface size vs. Implementation size rectangles (shallow = equal; deep = tall implementation).

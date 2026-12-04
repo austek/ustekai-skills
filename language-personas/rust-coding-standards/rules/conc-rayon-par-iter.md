@@ -37,7 +37,7 @@ fn normalize(data: &mut [f64]) {
 }
 
 fn sort_large(data: &mut [f64]) {
-    data.par_sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
+    data.par_sort_unstable_by(f64::total_cmp);
 }
 ```
 

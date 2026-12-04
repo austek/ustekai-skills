@@ -8,7 +8,7 @@ tags: [logging, performance, observability]
 # Log Constant Messages With Structured Fields, Not String Concatenation [MEDIUM]
 
 ## Description
-Concatenating values into the message builds the string even when the level is disabled and makes every message unique, which defeats grouping. Use SLF4J placeholders or the fluent `addKeyValue` API. Guard only expensive argument computation, with a `Supplier` or `isDebugEnabled()`.
+Concatenating values into the message builds the string even when the level is disabled and makes every message unique, which defeats grouping. Put changing values in the fluent `addKeyValue` API so the message stays constant. SLF4J `{}` placeholders skip formatting when the level is off, but still render values into the message. Guard only expensive argument computation, with a `Supplier` or `isDebugEnabled()`.
 
 ## Bad Example
 ```java

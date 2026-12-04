@@ -35,6 +35,7 @@ def save(obj: Serializable) -> None:  # Only accepts Serializable subclasses
 
 ## Good Example
 ```python
+import json
 from typing import Protocol
 
 # No inheritance required
@@ -47,7 +48,7 @@ class User:
         self.name = name
 
     def to_json(self) -> str:
-        return f'{{"name": "{self.name}"}}'
+        return json.dumps({"name": self.name})
 
 # Any object with to_json() works
 def save(obj: Serializable) -> None:

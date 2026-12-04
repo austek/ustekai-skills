@@ -29,7 +29,8 @@ use insta::assert_json_snapshot;
 #[test]
 fn test_config_serialization() {
     let config = Config::default();
-    // First run: writes snapshots/test_config_serialization.snap.
+    // First run fails and writes a pending snapshots/<crate>__<module>__test_config_serialization.snap.new;
+    // accept it with `cargo insta review` to create the committed .snap.
     // Later runs: diffs against it and fails only on an unreviewed change.
     assert_json_snapshot!(config);
 }

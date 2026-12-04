@@ -8,7 +8,7 @@ tags: [async, spawn-blocking, tokio, cpu-bound]
 # Use spawn_blocking for CPU-Intensive or Blocking Work [CRITICAL]
 
 ## Description
-Tokio's async worker threads are a small, fixed pool cooperatively shared by every task scheduled on the runtime. Any call that doesn't yield — a tight CPU-bound computation, a synchronous filesystem read, a blocking mutex from `std` held indefinitely, `std::thread::sleep` — occupies its worker thread for the call's entire duration, and every other task assigned to that thread simply doesn't run until it's done. `tokio::task::spawn_blocking` moves the closure onto a separate, uncapped blocking-thread pool built for exactly this, returning a `JoinHandle` the async side can await without itself blocking. The rule of thumb: anything that isn't `.await`-based and takes more than roughly a millisecond belongs in `spawn_blocking`, not directly in async code.
+Tokio's async worker threads are a small, fixed pool cooperatively shared by every task scheduled on the runtime. Any call that doesn't yield — a tight CPU-bound computation, a synchronous filesystem read, a blocking mutex from `std` held indefinitely, `std::thread::sleep` — occupies its worker thread for the call's entire duration, and every other task assigned to that thread simply doesn't run until it's done. `tokio::task::spawn_blocking` moves the closure onto a separate, much larger blocking-thread pool built for exactly this, returning a `JoinHandle` the async side can await without itself blocking. The rule of thumb: anything that isn't `.await`-based and takes more than roughly a millisecond belongs in `spawn_blocking`, not directly in async code.
 
 ## Bad Example
 ```rust
@@ -24,13 +24,12 @@ async fn process_image(data: &[u8]) -> ProcessedImage {
 ```rust
 use tokio::task;
 
-async fn process_image(data: Vec<u8>) -> ProcessedImage {
+async fn process_image(data: Vec<u8>) -> Result<ProcessedImage, task::JoinError> {
     task::spawn_blocking(move || {
         let resized = resize_image(&data);
         compress(resized)
     })
     .await
-    .expect("blocking task panicked")
 }
 ```
 

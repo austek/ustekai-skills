@@ -8,7 +8,7 @@ tags: [unsafe, scope, rust-2024, review]
 # Keep unsafe Blocks as Small as Possible [HIGH]
 
 ## Description
-When an entire function is marked `unsafe fn`, every line inside reads as equally suspect to an auditor, even the arithmetic and bounds checks that are perfectly safe. Shrinking `unsafe` blocks to the minimum necessary isolates exactly which single operation actually violates Rust's safety invariants, which makes review tractable and bugs far easier to spot. Rust 2024 enforces the same discipline mechanically with `unsafe_op_in_unsafe_fn`: an unsafe operation inside an `unsafe fn` body now needs its own explicit `unsafe {}` rather than inheriting unsafety from the function signature.
+When an entire function is marked `unsafe fn`, every line inside reads as equally suspect to an auditor, even the arithmetic and bounds checks that are perfectly safe. Shrinking `unsafe` blocks to the minimum necessary isolates exactly which single operation actually violates Rust's safety invariants, which makes review tractable and bugs far easier to spot. Rust 2024 nudges toward the same discipline with `unsafe_op_in_unsafe_fn`: an unsafe operation inside an `unsafe fn` body without its own explicit `unsafe {}` triggers a warning, which becomes an error only when the lint's severity is raised.
 
 ## Bad Example
 ```rust
@@ -25,10 +25,10 @@ unsafe fn sum_at(ptr: *const i32, len: usize, index: usize) -> i32 {
 ## Good Example
 ```rust
 // Safe wrapper: the single unsafe operation is clearly isolated.
-fn sum_at(ptr: *const i32, len: usize, index: usize) -> i32 {
-    assert!(index < len, "index out of bounds");
-    // SAFETY: index < len guarantees ptr.add(index) is within the allocation.
-    let value = unsafe { *ptr.add(index) };
+fn sum_at(values: &[i32], index: usize) -> i32 {
+    assert!(index < values.len(), "index out of bounds");
+    // SAFETY: the assert above proves index < values.len().
+    let value = unsafe { *values.get_unchecked(index) };
     value + 1
 }
 
@@ -47,8 +47,8 @@ pub unsafe fn process(ptr: *const u8, len: usize) -> Vec<u8> {
 ```
 
 ## Notes
-- Under Rust 2024's `unsafe_op_in_unsafe_fn`, even inside an `unsafe fn`, each unsafe operation needs its own `unsafe {}` block — this is a hard compile error, not a lint warning, under the 2024 edition.
-- A safe wrapper function around one small `unsafe {}` block is almost always preferable to exposing the whole function as `unsafe fn` — it narrows what callers must reason about to nothing at all.
+- Under Rust 2024's `unsafe_op_in_unsafe_fn`, even inside an `unsafe fn`, each unsafe operation needs its own `unsafe {}` block — the lint is warn-by-default in the 2024 edition, so add `#![deny(unsafe_op_in_unsafe_fn)]` to make it a hard error.
+- A safe wrapper function around one small `unsafe {}` block is almost always preferable to exposing the whole function as `unsafe fn`, but only when the wrapper's own signature and checks establish every precondition. A safe `fn` that takes a raw pointer and dereferences it is unsound: take a reference or slice instead, or keep it `unsafe fn` with a `# Safety` section.
 - Every small unsafe block still needs its own `// SAFETY:` comment explaining why that specific operation is sound at that call site.
 - A single block covering multiple lines is acceptable only when every line shares the exact same precondition and separating them would just repeat the identical justification — otherwise, split it.
 

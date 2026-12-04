@@ -36,8 +36,8 @@ use my_crate::prelude::*;
 
 ## Notes
 - Be conservative about what goes in — a prelude is meant for the small set of items nearly every consumer needs, not a dumping ground for anything `pub`; rarely-used types and internal helpers dilute the point of having a curated list at all.
-- Watch for name collisions with common std or third-party names — `Error` is the classic offender, since a crate's `prelude::Error` glob-imported alongside another crate's own `Error` type produces an ambiguity the compiler will reject.
-- Treat the prelude's contents as part of the crate's stability contract: removing an item from it is a breaking change for anyone who glob-imported it, even though adding new items is safe (this is the same additive-only discipline that governs Cargo features).
+- Watch for name collisions with common std or third-party names — `Error` is the classic offender: two preludes that both export `Error`, glob-imported into one file, make every use of `Error` an ambiguity error.
+- Treat the prelude's contents as part of the crate's stability contract: removing an item is a breaking change, and adding one counts as a minor change but can still break a consumer whose other glob import exports the same name, per the collision note above.
 - Document what the prelude re-exports directly in its module doc comment — a short bullet list naming the key items — so a reader doesn't have to open the source to find out what a `use my_crate::prelude::*;` actually pulled in.
 
 ## References

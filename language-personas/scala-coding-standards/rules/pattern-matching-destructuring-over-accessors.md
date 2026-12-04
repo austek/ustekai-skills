@@ -30,9 +30,9 @@ def summarize(event: Event): String =
 ```
 
 ## Notes
-- An irrefutable destructuring bind — `val Header(timestamp, source) = event.payload.header` — throws `MatchError` at runtime if the pattern can actually fail; it is only safe for product types (case classes, tuples) whose shape is guaranteed to match, not for one variant of a sealed hierarchy that might be a different case.
+- A destructuring bind — `val Header(timestamp, source) = event.payload.header` — is safe for a product type (case class, tuple) whose shape always matches. Binding one variant of a sealed hierarchy this way throws `MatchError` when the value is another case, and Scala 3 warns about such a refutable `val` pattern unless it is marked `: @unchecked`.
 - For a value that might be one of several sealed variants, use a real `match` with a case per variant rather than an irrefutable bind — the irrefutable form has no fallback for the cases it doesn't expect.
-- A `for`-comprehension generator with a pattern (`for Person(name, age) <- people`) silently filters out elements that don't match, rather than raising an error — a useful behavior when that is genuinely intended (extracting one shape out of a mixed collection), but a surprising one if a reader expects every element to be included.
+- In a `for`-comprehension, an irrefutable pattern (`Person(name, age) <- people` over a `List[Person]`) just destructures. A refutable one must be written `case Circle(r) <- shapes` in Scala 3, and it silently filters out elements that don't match — useful when extracting one shape out of a mixed collection, surprising if a reader expects every element to be included.
 - `pattern-matching-guard-clauses` covers adding a condition alongside a destructuring pattern in the same `case`.
 
 ## References

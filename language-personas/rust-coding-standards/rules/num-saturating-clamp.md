@@ -26,13 +26,13 @@ fn apply_damage(health: i32, damage: i32) -> i32 {
 }
 
 fn normalize_alpha(a: f32) -> f32 {
-    a.clamp(0.0, 1.0) // NaN propagates: NaN.clamp(..) == NaN
+    a.clamp(0.0, 1.0) // NaN propagates: f32::NAN.clamp(0.0, 1.0).is_nan()
 }
 ```
 
 ## Notes
 - `clamp` panics if `min > max` — validate ordering first when bounds come from user input.
-- `f32`/`f64` `clamp` propagates `NaN` when `self` is `NaN`; the result is unspecified if `min` or `max` is `NaN` — filter `NaN` before calling it on untrusted floats.
+- `f32`/`f64` `clamp` returns `NaN` when `self` is `NaN`, and panics if `min` or `max` is `NaN` or if `min > max` — reject `NaN` bounds before calling it with bounds from untrusted input.
 - `saturating_*` bounds a single arithmetic operation at the type's absolute limits; `clamp` bounds the final value to arbitrary limits — they compose, as in `apply_damage`.
 - Prefer `clamp` over nested `min`/`max` calls purely for readability even when both are otherwise correct.
 

@@ -44,7 +44,7 @@ property("customers are stable across serialization") {
 
 ## Notes
 - Define domain `Arbitrary` instances in a shared test-support object imported by every suite that needs them, not duplicated per-suite.
-- An `Arbitrary[A]` that can produce an invalid `A` (one the smart constructor would reject) makes every property using it test the wrong thing; build it from validated construction, not `A.apply` directly on raw fields.
+- An `Arbitrary[A]` that can produce an invalid `A` (one the smart constructor would reject) makes every property using it test the wrong thing. For a type with a smart constructor, generate raw values that satisfy its invariant and build through it (`genRawEmail.map(Email.parse).collect { case Right(e) => e }`); `OrderId.apply` in the example is fine only because `OrderId` has no invariant.
 - [`api-design-smart-constructors`](../../scala-coding-standards/rules/api-design-smart-constructors.md) covers keeping construction validated in the first place, which is what a well-formed `Arbitrary` instance should rely on.
 
 ## References

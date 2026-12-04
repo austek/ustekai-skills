@@ -1,7 +1,7 @@
 ---
 name: improve-codebase-architecture
 model: opus
-description: Scan codebase for deepening opportunities, present visual HTML report, and grill user on selection.
+description: Use when asked to improve a codebase's architecture or find refactoring candidates. Scans for deepening opportunities, presents a visual HTML report, and grills the user on the selection.
 disable-model-invocation: true
 ---
 
@@ -10,9 +10,9 @@ disable-model-invocation: true
 # Improve Codebase Architecture
 
 Propose **deepening opportunities** to turn shallow modules into deep ones.
-- **Vocab (`/codebase-design`)**: module, interface, depth, seam, adapter, leverage, locality. NO substitutions (e.g., API, component, service).
-- **Domain (`CONTEXT.md`)**: Use exact domain names.
-- **ADRs**: Respect `docs/adr/`.
+- **Vocab (`/architecture:codebase-design`)**: module, interface, depth, seam, adapter, leverage, locality. NO substitutions (e.g., API, component, service).
+- **Domain (`CONTEXT.md`, or each context's via `CONTEXT-MAP.md`)**: Use exact domain names.
+- **ADRs**: Respect `docs/adr/` (per context when `CONTEXT-MAP.md` exists) and `docs/decisions/`.
 
 ## 1. Explore
 - **Scope**: Target user-specified areas OR git commit hot spots.
@@ -20,7 +20,7 @@ Propose **deepening opportunities** to turn shallow modules into deep ones.
 - **Test**: Apply "deletion test" (does deleting the module concentrate or just move complexity?).
 
 ## 2. HTML Report
-- **Output**: Write self-contained HTML to `<tmpdir>/architecture-review-<timestamp>.html` (`$TMPDIR`, `/tmp`, or `%TEMP%`).
+- **Output**: Write single-file HTML to `<tmpdir>/architecture-review-<timestamp>.html` (`$TMPDIR`, `/tmp`, or `%TEMP%`).
 - **Open**: Auto-open via `xdg-open <path>`, `open <path>`, or `start <path>`. Print absolute path.
 - **Content**: See `HTML-REPORT.md` for Tailwind/Mermaid scaffolding and diagram patterns.
 - **Cards**: Include Files, Problem, Solution, Benefits, Before/After diagram, Recommendation badge.
@@ -28,7 +28,7 @@ Propose **deepening opportunities** to turn shallow modules into deep ones.
 - **Next**: Do NOT propose interfaces. Ask: "Which of these would you like to explore?"
 
 ## 3. Grilling Loop
-User picks candidate -> run `/grilling` skill.
-- **Domain Modeling**: Run `/domain-modeling` inline to add/sharpen terms in `CONTEXT.md`.
+User picks candidate -> run `/productivity:grilling`. It needs the `productivity` plugin; if that is not installed, interview the user one question at a time until the design is settled.
+- **Domain Modeling**: Run `/architecture:domain-modeling` inline to add/sharpen terms in `CONTEXT.md`.
 - **ADRs**: If user rejects candidate for load-bearing reasons, offer to record an ADR.
-- **Interfaces**: To explore alternative interfaces, run `/codebase-design` (design-it-twice pattern).
+- **Interfaces**: To explore alternative interfaces, run `/architecture:codebase-design` (design-it-twice pattern).

@@ -46,7 +46,7 @@ static INIT: extern "C" fn() = init;
 - Symbol collisions are especially dangerous in plugin architectures, `cdylib` crates, embedded firmware with custom linker scripts, and any codebase linking multiple Rust crates into one binary.
 - `cargo fix --edition` rewrites bare attribute forms to `#[unsafe(...)]` automatically when migrating to the 2024 edition; still manually confirm each exported symbol name is unique across the binary afterward.
 - These attributes interact with `unsafe extern` blocks: symbols you export and symbols you import from C both follow the same 2024-edition explicit-unsafe rules.
-- The bare forms are a hard compile error under the Rust 2024 edition; they still compile under earlier editions but emit a deprecation warning under `--warn future-incompatible`.
+- The bare forms are a hard compile error under the Rust 2024 edition; they still compile silently under earlier editions, where the allow-by-default `unsafe_attr_outside_unsafe` lint (in the `rust-2024-compatibility` group) flags them once enabled.
 
 ## References
 - [unsafe-extern-block](unsafe-extern-block.md)

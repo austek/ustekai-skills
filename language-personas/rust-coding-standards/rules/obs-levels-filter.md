@@ -51,7 +51,7 @@ fn main() {
 
 ## Notes
 - Rough guide: `error!` for failures needing immediate attention, `warn!` for recoverable anomalies, `info!` for lifecycle milestones, `debug!` for development-time diagnostic detail, `trace!` for per-iteration verbosity nobody wants on by default.
-- `try_from_default_env()` with a fallback string, rather than `from_default_env()`, keeps the binary starting normally when `RUST_LOG` is unset or contains a typo, instead of failing at startup.
+- `try_from_default_env()` with a fallback string, rather than `from_default_env()`, lets you pick the fallback filter used when `RUST_LOG` is unset or unparseable; `from_default_env()` falls back to `ERROR`-only output when `RUST_LOG` is unset, empty or has no valid directive, and otherwise keeps the valid directives and reports the invalid ones on stderr (`RUST_LOG=info,myapp=invalid` runs at `info`), so a typo can hide the logs you expected.
 - Cargo features `max_level_debug` / `release_max_level_info` on the `tracing` dependency compile out call sites below the chosen level entirely — this removes even the branch-check overhead in release builds, not just the output.
 
 ## References

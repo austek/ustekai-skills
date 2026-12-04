@@ -24,14 +24,18 @@ test("confirming an order notifies the customer") {
 
 ## Good Example
 ```scala
-test("confirming a payment charges the external gateway") {
-  val gateway = mock[PaymentGatewayClient] // wraps a third-party SDK we don't own or control
-  when(gateway.charge(any[ChargeRequest])).thenReturn(IO.pure(ChargeResult.Success("txn-1")))
+import cats.effect.IO
+import org.mockito.{ArgumentMatchersSugar, MockitoSugar}
 
-  PaymentService(gateway).charge(order)
+class PaymentServiceSuite extends munit.CatsEffectSuite with MockitoSugar with ArgumentMatchersSugar:
+  test("confirming a payment charges the external gateway") {
+    val gateway = mock[PaymentGatewayClient] // wraps a third-party SDK we don't own or control
+    when(gateway.charge(any[ChargeRequest])).thenReturn(IO.pure(ChargeResult.Success("txn-1")))
 
-  verify(gateway).charge(ChargeRequest(order.total, order.customer.paymentMethod))
-}
+    PaymentService(gateway).charge(order).map { _ =>
+      verify(gateway).charge(ChargeRequest(order.total, order.customer.paymentMethod))
+    }.void
+  }
 ```
 
 ## Notes

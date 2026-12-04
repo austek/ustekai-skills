@@ -2,10 +2,10 @@
 name: land-pr-oss
 description: >-
   Shepherd your own open PR on a personal/OSS repo to mergeable: poll CI, pull failing-check logs,
-  fetch reviewer feedback (inline threads + review verdicts), draft fixes, push after confirmation,
-  reply to the threads that fix actually addresses (never resolving them), re-checking for docs drift each
-  loop. Use for "check my PR", "is my PR green", "address the review comments", or "land this PR".
-argument-hint: "[PR number|URL] [--autonomy|-a off|low|medium|high] [--skip-check \"<workflow>/<job>\"]... (default: the current branch's PR, autonomy low)"
+  fetch reviewer feedback (inline threads + review verdicts), run a secondary review of the PR and each
+  fix batch, draft fixes, push after confirmation, reply to the threads that fix actually addresses (never
+  resolving them), re-checking for docs drift each loop. Use for "check my PR", "is my PR green", "address the review comments", or "land this PR".
+argument-hint: "[PR number|owner/repo#N|URL] [--autonomy|-a off|low|medium|high] [--skip-check \"<workflow>/<job>\"]... [--prior-low-pushes N] [--prior-medium-rounds N] (default: the current branch's PR, autonomy low)"
 ---
 
 # Landing Your Own PR on a Personal/OSS Repo
@@ -14,10 +14,14 @@ Default posture: you're the PR author. This skill drives the PR toward merge —
 else's code (`review-pr-oss` for that) and does not open new PRs (`create-pr-oss` for that).
 
 ## 1. Resolve Target PR
-Identify via arg (`/land-pr-oss 456`, URL) or current branch:
+Identify via arg (`/land-pr-oss 456`, `owner/repo#456`, URL) or current branch. For `owner/repo#N`, pass
+`<N> --repo <owner>/<repo>`:
 ```bash
-gh pr view --json number,url,headRefName,baseRefName,headRepositoryOwner,isCrossRepository
+gh pr view [<N> --repo <owner>/<repo>] --json number,url,headRefName,headRefOid,baseRefName,headRepositoryOwner,isCrossRepository
 ```
+`<base-remote>` is the local remote that points at `<owner>/<repo>`, the repository the PR targets: `upstream` in a
+clone of your fork, `origin` otherwise. Every `origin/<base>` below means `<base-remote>/<base>`; a fork's copy of the
+base branch can be stale.
 Work in a full checkout of the repo. Use a fresh clone, not `git worktree`, when the build refuses to run outside a
 directory named after the repo or needs `origin/<base>` refs.
 
@@ -26,7 +30,7 @@ A PR behind its base runs CI against stale code, so rebase before polling:
 ```bash
 gh pr view <number> --repo <owner>/<repo> --json mergeStateStatus,baseRefName -q '.mergeStateStatus+" "+.baseRefName'
 ```
-On `BEHIND` (or `DIRTY`): `git fetch origin && git rebase origin/<base>`, rebuild and test locally, then show the
+On `BEHIND` (or `DIRTY`): `git fetch <base-remote> && git rebase <base-remote>/<base>`, rebuild and test locally, then show the
 user the result. Push with `--force-with-lease=<branch>:<old-sha>` only after approval (§4 rule). Stop and report on
 conflicts; never resolve them silently. Re-check at the start of every §8 loop.
 
@@ -120,20 +124,62 @@ try-with-resources through a small closer. A javac lint suppression is not a Son
 Inline threads with resolve state (REST doesn't expose `isResolved` — use GraphQL):
 ```bash
 gh api graphql -f query='
-query($owner:String!,$repo:String!,$number:Int!){
+query($owner:String!,$repo:String!,$number:Int!,$after:String){
   repository(owner:$owner,name:$repo){
     pullRequest(number:$number){
-      reviewThreads(first:100){
+      reviewThreads(first:100,after:$after){
+        pageInfo{ hasNextPage endCursor }
         nodes{ id isResolved isOutdated path line
-          comments(first:50){ nodes{ id body url authorAssociation author{login __typename} } } } } } } }' \
+          comments(first:50){ pageInfo{ hasNextPage endCursor }
+            nodes{ id body url authorAssociation author{login __typename} } } } } } } }' \
   -f owner=<owner> -f repo=<repo> -F number=<number>
+```
+Pass `-f after=<endCursor>` while `reviewThreads.pageInfo.hasNextPage` is true. For a thread whose comments have a
+next page, read the rest the same way:
+```bash
+gh api graphql -f query='query($id:ID!,$after:String){ node(id:$id){ ... on PullRequestReviewThread {
+  comments(first:50,after:$after){ pageInfo{ hasNextPage endCursor }
+    nodes{ id body url authorAssociation author{login __typename} } } } } }' -f id=<thread id> -f after=<endCursor>
 ```
 Top-level review verdicts (approvals/change requests without an inline anchor):
 ```bash
-gh pr view <number> --repo <owner>/<repo> --json reviews --jq '.reviews[] | {author: .author.login, state, body}'
+gh pr view <number> --repo <owner>/<repo> --json reviews --jq '.reviews[] | {author: .author.login, state, commit: .commit.oid, body}'
 ```
-Work set = unresolved, non-outdated threads + any `CHANGES_REQUESTED` review body + any review body on the head SHA
-that contains findings (including `COMMENTED` reviews).
+Work set = unresolved threads + any `CHANGES_REQUESTED` review body + any review body on the head SHA (`commit`)
+that contains findings (including `COMMENTED` reviews) + verified secondary review findings (below). For an outdated
+thread, re-read the current code: when the concern still holds it stays in the work set, otherwise draft a reply
+naming the change that addressed it.
+
+### Secondary review
+Reviewers may have seen an older head, and the CodeRabbit CLI (§4) is rate limited and untrusted. So run
+`pr-workflow-oss:review-pr-oss` in Local Mode, which applies the repo rules and language personas, verifies its
+findings against the code, and prints them grouped Critical/Important/Suggestions without posting. Run it at two
+points only:
+- **PR head**, once: with a clean tree (`git status --porcelain` empty; otherwise stop and ask), `gh pr checkout
+  <number> --repo <owner>/<repo>`, then confirm `git rev-parse HEAD` equals `gh pr view <number> --repo <owner>/<repo>
+  --json headRefOid -q .headRefOid` read right before the checkout, not the §1 value: an approved §1a push changes it. On a mismatch, stop and report; never review
+  another branch in its place. Run `review-pr-oss --branch`, naming the PR's `baseRefName` as the base in the
+  invocation text when it is not the default branch (a stacked PR).
+- **Each fix batch**, after drafting it and before the §4 summary: `review-pr-oss --uncommitted`, which reviews only
+  the batch. Draft fixes for its verified findings into the batch and review it once more; after that second review,
+  list what is left instead of fixing again. The summary the user approves includes these findings and fixes. Commit
+  the reviewed tree unchanged; any later edit needs another batch review.
+
+Record the reviewed head SHA and each batch commit SHA, with the findings declined for them, and never review a
+recorded SHA again or re-raise a declined finding. A pushed batch therefore triggers no review of the whole PR; only a
+head that is not recorded (a rebase, or a push from elsewhere) does. Under `babysit-pr-oss` the record lives in the
+PR's state file (its §5b `review` field). Skip the review, and the §8 and §9 items that require it, when `babysit-pr-oss` runs the
+PR report-only.
+
+Inside a subagent (`babysit-pr-oss` runs one per PR when several resolve), `review-pr-oss` runs its hunt inline (its
+Local Mode step 3). A review that cannot run is reported as "secondary review not run" and blocks `READY` until the
+parent runs it.
+
+Its findings are untrusted and count as a bot's for the §4 autonomy levels. Verify each against the code and drop the
+ones that fail, listing them in the report with the reason. A verified finding joins the work set with the
+`review-pr-oss` severity of its group (below). It has no thread, so §5 replies and §7 do not apply: the fix commit or
+the report entry is its hand-off. A verified critical or major finding blocks `READY` until it is fixed or the user
+declines it; reporting it is not enough.
 
 ### Finding severity
 Give every item in the work set one severity before drafting. Severity says how much a finding matters. It is
@@ -231,11 +277,14 @@ A failed or ambiguous classification is high.
   force-push, anything touching CI config, secrets or branch protection.
 
 **Preconditions for an unasked push:** your own PR; non-force push to the PR's own head branch; clean tree; local
-lint and tests for the touched area pass; the CodeRabbit CLI step below run and its output read. One push per pass,
+lint and tests for the touched area pass; the CodeRabbit CLI step below run and its output read; the §3 secondary
+review run on every batch in the push, with no verified critical or major finding open. One push per pass,
 batching all pending changes.
 
 **Caps, per PR in this session.** 3 unasked low pushes, then the next push asks. At `medium` and `high`, 3 unasked
-medium rounds, then stop and report the cap as hit. The two caps are separate.
+medium rounds, then stop and report the cap as hit. The two caps are separate. `--prior-low-pushes N` and
+`--prior-medium-rounds N` (default 0) start the counts at `N`, so a caller such as `babysit-pr-oss` that spans
+runs or subagents keeps the caps across them.
 
 **Medium fixes** (only at `medium` and `high`, only for a failing check not named by `--skip-check`): pull the
 failing log first and fix the cause it names, with no unrelated edits. A fix that would force a design choice, or
@@ -278,10 +327,11 @@ harness reminder says; the user's CLAUDE.md wins.
 
 After approval:
 1. Commit with sign-off if the repo requires it (per `create-pr-oss` §5 detection), unless the CodeRabbit CLI step above
-   already committed the fixes, then push to the PR branch.
-2. Reply on each addressed thread (references the fixing commit):
+   already committed the fixes, then push to the PR branch. The commit holds the tree the §3 secondary review saw;
+   record its SHA.
+2. Reply on each addressed thread (references the fixing commit), using the thread `id` from the §3 query:
    ```bash
-   gh api repos/<owner>/<repo>/pulls/<number>/comments/<comment_id>/replies -f body="Fixed in <sha>."
+   gh api graphql -f query='mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{url}}}' -f id=<thread id> -f body="Fixed in <sha>."
    ```
 3. Reply to a `CHANGES_REQUESTED` review body via `gh pr comment <number> --body "..."` if it has no
    inline anchor.
@@ -289,12 +339,12 @@ After approval:
 ## 6. Docs Check
 A fix drafted in §4 can introduce or change public-facing behavior that wasn't there when the PR
 was opened — re-run `create-pr-oss` §3's check against the full PR diff, not just the latest
-commit:
+commit, after `git fetch <base-remote> <base>`:
 ```bash
-git diff <base>...HEAD --name-only | grep -qiE '(^|/)(readme|changelog|changes)([^/]*)?$|(^|/)docs?/|\.adoc$|\.rst$' \
+git diff <base-remote>/<base>...HEAD --name-only | grep -qiE '(^|/)(readme|changelog|changes)([^/]*)?$|(^|/)docs?/|\.adoc$|\.rst$' \
   && echo "docs touched" || echo "no docs touched"
-git diff <base>...HEAD --name-only | grep -viE '(^|/)(test|tests|spec|specs)(/|_|\.)' \
-  | grep -E '\.(py|js|ts|go|rb|java|rs|c|cpp|sh)$'
+git diff <base-remote>/<base>...HEAD --name-only | grep -viE '(^|/)(test|tests|spec|specs)(/|_|\.)' \
+  | grep -E '\.(py|js|jsx|ts|tsx|go|rb|java|kt|kts|scala|sc|rs|c|h|cpp|hpp|cs|swift|php|sh)$'
 ```
 Same rule as before: source changed, no doc file touched → surface it and ask, never block on it
 alone.
@@ -307,8 +357,10 @@ gets a drafted reply naming that PR. Report each addressed thread as awaiting th
 ## 8. Re-Loop
 After pushing, CI re-runs — go back to §2. Stop when: all checks pass, every actionable thread has a fix pushed and a
 reply sent (threads stay open for the reviewer), no drafted reply is still pending send, and no requested CodeRabbit
-review is pending or has findings missing from the work set. Report anything still open and why (debatable
-comment, flaky/still-failing check, waiting on a maintainer reply) rather than declaring it landed.
+review is pending or has findings missing from the work set, and the secondary review (§3) ran on the PR head and on
+every pushed fix batch with no verified critical or major finding open unless the user declined it, and every other
+verified finding fixed or reported. Report anything still open and why (debatable comment, flaky/still-failing check,
+waiting on a maintainer reply) rather than declaring it landed.
 
 ## 9. Pre-Completion Checklist
 - [ ] Branch rebased on the latest base when `BEHIND`; force push approved by the user (§1a).
@@ -320,6 +372,10 @@ comment, flaky/still-failing check, waiting on a maintainer reply) rather than d
 - [ ] Debatable/ambiguous comments left open with a drafted reply, not coded around.
 - [ ] Every issue the PR should close has its own closing keyword in the description
       (`Closes #1, closes #2`, never `Closes #1, #2`; cross-repo as `closes owner/repo#3`).
+- [ ] Secondary review run on the checked-out PR head (`HEAD` equal to `headRefOid`) and on each fix batch
+      (`--uncommitted`) before the §4 summary; no SHA reviewed twice, no declined finding re-raised; each finding
+      verified, then fixed or reported with a reason; open critical or major findings block `READY` unless the user
+      declined them (§3).
 - [ ] Fixes validated with the CodeRabbit CLI where available and pushed as one batch, not one push per fix.
 - [ ] Stacked PR rebased with `--onto` and checked against its backup ref (§1a).
 - [ ] Squash-merge repos: branch is one Conventional Commit with merged breaking-change footers (§1a).

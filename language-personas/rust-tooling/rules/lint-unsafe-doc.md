@@ -8,11 +8,11 @@ tags: [tooling, clippy, unsafe, safety, documentation]
 # Require SAFETY Comments on unsafe Blocks [HIGH]
 
 ## Description
-An `unsafe` block is a promise to the compiler that invariants it can't check itself — pointer validity, absence of aliasing, correct alignment — are upheld by the surrounding code. Without a comment recording what that promise actually is, the only record of it lives in whatever the author was thinking at the time, which is gone the moment they move to a different task, and completely invisible to the next person who has to change nearby code without breaking that invariant. Clippy's `undocumented_unsafe_blocks` lint forces the invariant into text: every `unsafe { .. }` must be immediately preceded by a `// SAFETY:` comment, which converts an implicit assumption into something a reviewer can actually check and a future change can be measured against.
+An `unsafe` block is a promise to the compiler that invariants it can't check itself — pointer validity, absence of aliasing, correct alignment — are upheld by the surrounding code. Without a comment recording what that promise actually is, the only record of it lives in whatever the author was thinking at the time, which is gone the moment they move to a different task, and completely invisible to the next person who has to change nearby code without breaking that invariant. Clippy's `undocumented_unsafe_blocks` lint forces the invariant into text: every `unsafe { .. }` must be immediately preceded by a `// SAFETY:` comment, which converts an implicit assumption into something a reviewer can actually check and a future change can be measured against. It is a restriction lint, off by default, so enable it explicitly.
 
 ## Bad Example
 ```rust
-pub fn read_data(ptr: *const u8, len: usize) -> &[u8] {
+pub unsafe fn read_data<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
     unsafe {
         std::slice::from_raw_parts(ptr, len) // no record of why this is sound
     }
@@ -20,11 +20,20 @@ pub fn read_data(ptr: *const u8, len: usize) -> &[u8] {
 ```
 
 ## Good Example
+```toml
+# Cargo.toml
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+```
+
 ```rust
-pub fn read_data(ptr: *const u8, len: usize) -> &[u8] {
-    // SAFETY: caller guarantees `ptr` is valid for reads of `len` bytes,
-    // is properly aligned for u8, points to initialized memory, and that
-    // no mutable reference to this memory exists for the returned lifetime.
+/// # Safety
+///
+/// `ptr` must be non-null, properly aligned, and valid for reads of `len`
+/// initialized bytes within a single allocation that stays allocated and
+/// unmutated for `'a`; `len` must not exceed `isize::MAX`.
+pub unsafe fn read_data<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
+    // SAFETY: the caller upholds every precondition in this function's `# Safety` section.
     unsafe { std::slice::from_raw_parts(ptr, len) }
 }
 ```

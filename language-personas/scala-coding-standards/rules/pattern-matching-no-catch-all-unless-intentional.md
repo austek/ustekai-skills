@@ -41,8 +41,8 @@ def isFinal(status: PaymentStatus): Boolean = status match
 ## Notes
 - On an open, non-sealed scrutinee — an `Int`, a `String`, a third-party type outside the codebase's control — a `case _` default is the normal and correct way to close the match; the rule targets sealed hierarchies specifically, where exhaustiveness is knowable and worth preserving.
 - If a wildcard default over a sealed type really is intentional (e.g. "every status added after v2 defaults to non-final until explicitly reviewed"), say so in a short comment on the `case _` line — that turns a silent gap into a documented decision a reviewer can push back on.
-- Grouping several variants behind one `case A | B | C =>` alternative pattern is not the same anti-pattern — it still names each covered case explicitly and still fails to compile if a new variant is added and left out.
+- Grouping several variants behind one `case A | B | C =>` alternative pattern is not the same anti-pattern — it still names each covered case explicitly, so a new variant left out still triggers the exhaustiveness warning (a build failure under `-Werror`).
 - `pattern-matching-sealed-trait-exhaustiveness` is the rule this one directly protects — sealing a hierarchy and then wildcarding every match over it gets none of sealing's benefit.
 
 ## References
-- [Scala 3 Reference — Exhaustivity Checking](https://docs.scala-lang.org/scala3/reference/enums/enums.html)
+- [Scala 3 Reference — Enums](https://docs.scala-lang.org/scala3/reference/enums/enums.html)

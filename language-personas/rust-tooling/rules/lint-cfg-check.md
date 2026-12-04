@@ -8,7 +8,7 @@ tags: [tooling, lints, cfg, feature-flags, compiler]
 # Declare Custom Cfgs and Enable unexpected_cfgs [HIGH]
 
 ## Description
-`#[cfg(...)]` conditions are evaluated by name matching against a string the compiler otherwise has no way to spell-check — misspell a feature (`"serde_"` instead of `"serde"`) or reference a custom cfg flag that nothing ever declared (`tokio_unstable`), and the block silently vanishes from the build with zero diagnostic output. The `unexpected_cfgs` lint closes that gap by requiring every cfg name and value to be known ahead of time: Cargo registers your `[features]` automatically, but any other custom cfg has to be listed explicitly via `check-cfg` in `[lints.rust]`, after which an unrecognized cfg produces a compiler warning instead of quietly compiling to nothing. The underlying `--check-cfg` compiler flag was stabilized in Rust 1.79.
+`#[cfg(...)]` conditions are evaluated by name matching against a string the compiler otherwise has no way to spell-check — misspell a feature (`"serde_"` instead of `"serde"`) or reference a custom cfg flag that nothing ever declared (`tokio_unstable`), and the block silently vanishes from the build. Since Rust 1.80, when Cargo stabilized `--check-cfg`, the `unexpected_cfgs` lint warns by default on any cfg name or value it doesn't know: Cargo registers your `[features]` automatically, but any other custom cfg has to be listed explicitly via `check-cfg` in `[lints.rust]`, or every legitimate use of it warns too. Declare your custom cfgs so the warning stays meaningful, and raise the lint to `deny` in CI so a misspelling fails the build.
 
 ## Bad Example
 ```rust

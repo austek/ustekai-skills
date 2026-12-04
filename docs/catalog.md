@@ -53,7 +53,7 @@ flowchart TD
 | `pr-workflow-oss` | You open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; replies to threads it addressed but never resolves them, since closing a thread is the reviewer's call; bounded watch loops | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit`, which must be installed |
 | `babysit-pane` | You run `babysit-pr-oss` and want a live view | Terminal pane plus printed fallback for web and mobile | Needs `pr-workflow-oss` 1.10.0 or later; pane shows in the terminal only |
 | `architecture` | You design modules, record decisions or start a repo | Shared vocabulary (deep modules, seams), ADR and C4 output, HTML architecture report | Heavier than a quick sketch; some skills interview you before producing anything |
-| `productivity` | A plan, decision or handoff needs sharpening | Short skills with one job each; most only talk, `grill-with-docs` also writes `CONTEXT.md` and ADRs | Interview skills are deliberately relentless; `grill-me`, `grilling` and `grill-with-docs` overlap |
+| `productivity` | A plan, decision or handoff needs sharpening | Short skills with one job each; `grilling`, `grill-me` and `wait-what` only talk; `grill-with-docs` writes `CONTEXT.md` and ADRs, `handoff` and `to-questionnaire` write a Markdown file | Interview skills are deliberately relentless; `grill-me`, `grilling` and `grill-with-docs` overlap |
 | `dev-utilities` | Misc tooling: audits, comment cleanup, claim verification, remote sessions | Budget-capped audits, mechanical and structural comment removal, HTML diff explainer | Grab-bag; `claude-remote` needs tmux; `claude-settings-split` and `idea-mcp-tools` assume specific personal setups |
 
 ## Language personas
@@ -82,7 +82,7 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 | `review-pr-oss` | skill | Review any PR, or your own branch with `--branch` or `--uncommitted` | Thorough but spawns several review agents |
 | `land-pr-oss` | skill | Drive one PR to green: read CI logs and feedback, draft fixes, push after confirmation, reply to threads | Asks before pushing and replying, so it needs you present |
 | `babysit-pr-oss` | skill | Run `land-pr-oss` for a bounded number of CI cycles across a PR, repo, user or org | Costs tokens while CI runs; merges only at `--autonomy max` or when you ask |
-| `review-comprehension` | skill | Not user-invoked. `review-pr-oss` adds a predict-and-quiz layer through it | None |
+| `review-comprehension` | skill | Not user-invoked. A host review skill that supplies its Context Contract adds a predict-and-quiz layer through it; `review-pr-oss` does not | None |
 | `/babysit-pane`, `/babysit-panel` | command | Print watch state; show or hide the pane | Requires `babysit-pane` |
 
 ## Architecture
@@ -102,7 +102,7 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 |---|---|
 | `grilling` | Stress-test a plan, decision or idea through relentless questions |
 | `grill-me` | Same, scoped to sharpening a plan or design |
-| `grill-with-docs` | Same, and write ADRs and a glossary as answers arrive |
+| `grill-with-docs` | Same, and write ADRs and a glossary as answers arrive; needs the `architecture` plugin |
 | `handoff` | Compact the conversation into a document a fresh agent can pick up |
 | `to-questionnaire` | Turn an open decision into a Markdown questionnaire for someone else to answer |
 | `wait-what` | Last message was unclear; re-explain in simpler language |

@@ -1,6 +1,6 @@
 ---
 name: rust-testing
-description: Rust test-writing best practices covering test structure, fixtures, mocking, property-based testing, and benchmarks. Use when writing, reviewing, or refactoring tests, adding test coverage, or working in a tests directory or #[cfg(test)] module.
+description: "Rust test-writing best practices covering test structure, fixtures, mocking, property-based testing, and benchmarks. Use when writing, reviewing, or refactoring tests, adding test coverage, or working in a tests directory or #[cfg(test)] module."
 paths:
   - "**/tests/**"
 ---
