@@ -12,7 +12,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from auditlib import auditr, budget, cron, deps, findings, issues, ledger, plan, report, stack, state  # noqa: E402
+from auditlib import (
+    auditr,
+    budget,
+    cron,
+    deps,
+    findings,
+    issues,
+    ledger,
+    plan,
+    report,
+    stack,
+    state,
+)
 
 CONFIG_PATH = Path.home() / ".config" / "audit" / "config.json"
 ALL_LANES = ("ci", "docs", "deps", "security", "arch", "tests")
@@ -90,7 +102,7 @@ def _is_source(root: Path, rel: str) -> bool:
 
 def _exclude_path(root: Path) -> Path:
     cmd = ["git", "-C", str(root), "rev-parse", "--git-path", "info/exclude"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, check=False)
     return root / r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else root / ".git" / "info" / "exclude"
 
 
@@ -275,7 +287,7 @@ def _read_findings(path: str) -> list[dict] | None:
         return None
     data = json.loads(Path(path).read_text())
     if not isinstance(data, list):
-        raise ValueError(f"findings must be a JSON array: {path}")
+        raise findings.FindingError(f"findings must be a JSON array: {path}")
     return [findings.validate(f) for f in data]
 
 
@@ -364,7 +376,7 @@ def cmd_auditr(a) -> int:
 
 
 def _remote(root: Path) -> str:
-    r = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"], capture_output=True, text=True, check=False)
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
@@ -436,7 +448,7 @@ def cmd_schedule(a) -> int:
     if not a.install:
         print(entry)
         return 0
-    current = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
+    current = subprocess.run(["crontab", "-l"], capture_output=True, text=True, check=False)
     existing = current.stdout if current.returncode == 0 else ""
     subprocess.run(["crontab", "-"], input=cron.merge(existing, entry, str(root)), text=True, check=True)
     print(f"installed: {entry}")

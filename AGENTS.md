@@ -33,10 +33,13 @@ Every plugin directory has a `version` in `.claude-plugin/marketplace.json`. Bum
 
 - `claude-remote`: `python3 -m pytest dev-utilities/claude-remote/tests -q`.
 - `context-spend`: `python3 -m pytest dev-utilities/context-spend/tests -q`.
-- `audit`: tests live in `dev-utilities/audit/tests`; new behavior needs one.
+- `audit`: `python3 -m pytest dev-utilities/audit/tests -q`; new behavior needs a test there.
 - `nuke-comments`: `python3 -m pytest dev-utilities/nuke-comments/tests -q`.
 - `pr-workflow-oss`: `python3 -m pytest pr-workflow-oss/tests -q` covers `scripts/babysit_sweep.py` and its `hooks/hooks.json` entry.
-- Shell scripts pass `shellcheck`; Python passes `ruff`.
+- `babysit-pane`: `claude plugin test babysit-pane` runs the TypeScript hook tests.
+- `scripts/check_catalog.py`: `python3 -m pytest scripts/tests -q`.
+- Catalog: `python3 scripts/check_catalog.py` (CI runs it) fails when `docs/catalog.md` misses a plugin, skill or command in the marketplace, or names one that no longer exists.
+- Shell scripts pass `shellcheck`; Python passes `ruff check .` under the repo `ruff.toml`.
 
 ## claude-remote
 

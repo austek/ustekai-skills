@@ -4,11 +4,11 @@
 --template tolerates {{PLACEHOLDER}} markers.
 """
 import re
-from collections import Counter
 import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -38,11 +38,11 @@ class Structure(HTMLParser):
 
 
 def strip_comments(html):
-    return re.sub(r"<!--.*?-->", "", html, flags=re.S)
+    return re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
 
 
 def without_pre(html):
-    return re.sub(r"<pre\b.*?</pre>", "", html, flags=re.S)
+    return re.sub(r"<pre\b.*?</pre>", "", html, flags=re.DOTALL)
 
 
 def check_structure(html):
@@ -57,13 +57,13 @@ def check_scripts(html):
     if not node:
         return ["node not found: script syntax not checked"]
     errors = []
-    bodies = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+    bodies = re.findall(r"<script[^>]*>(.*?)</script>", html, re.DOTALL)
     if 'class="quiz-q"' in html and not any("querySelectorAll('.quiz-q')" in b for b in bodies):
         errors.append("quiz questions present but the quiz script is missing")
     for i, body in enumerate(bodies):
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
             f.write(body)
-        r = subprocess.run([node, "--check", f.name], capture_output=True, text=True)
+        r = subprocess.run([node, "--check", f.name], capture_output=True, text=True, check=False)
         Path(f.name).unlink()
         if r.returncode:
             detail = " | ".join(r.stderr.strip().splitlines()[:4])
@@ -119,7 +119,7 @@ def check_hygiene(html, allow_placeholders):
     unfilled = sorted(set(re.findall(r"[{][{][A-Z_]+[}][}]", html)))
     if not allow_placeholders and unfilled:
         errors.append(f"unfilled placeholders: {unfilled}")
-    for block in re.findall(r"<pre\b[^>]*>(.*?)</pre>", html, re.S):
+    for block in re.findall(r"<pre\b[^>]*>(.*?)</pre>", html, re.DOTALL):
         raw = re.sub(r"</?(?:code|span)\b[^>]*>", "", block)
         if re.search(r"<[A-Za-z!/]", raw):
             errors.append("unescaped HTML inside <pre>: html.escape code and captured output")
@@ -129,7 +129,7 @@ def check_hygiene(html, allow_placeholders):
     key = re.search(r"explain-diff-read-sections:([^']*)'", html)
     if not key or not key.group(1).strip():
         errors.append("localStorage key has no page-unique slug")
-    css = "".join(re.findall(r"<style[^>]*>(.*?)</style>", html, re.S))
+    css = "".join(re.findall(r"<style[^>]*>(.*?)</style>", html, re.DOTALL))
     for cls in set(re.findall(r'<div class="([^"]*(?:code|snippet|diff)[^"]*)"', html)):
         rule = re.search(r"\." + re.escape(cls.split()[0]) + r"\s*\{[^}]*white-space:\s*pre", css)
         if not rule:

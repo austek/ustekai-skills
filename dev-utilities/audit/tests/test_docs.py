@@ -8,7 +8,7 @@ SUBCOMMANDS = ("preflight", "plan", "next", "record", "record-lane", "deps", "au
 
 def frontmatter(path: Path) -> dict:
     text = path.read_text()
-    block = re.match(r"---\n(.*?)\n---\n", text, re.S).group(1)
+    block = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL).group(1)
     return dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
 
 
