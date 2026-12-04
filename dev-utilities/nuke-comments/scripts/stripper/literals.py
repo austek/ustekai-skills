@@ -10,13 +10,15 @@ from dataclasses import dataclass
 
 from .syntax import RegexLiteral, ScriptDocs, Syntax, Verbatim
 
-Rescan = Callable[[str], str]
-
 
 @dataclass(frozen=True)
 class Span:
+    """Emits ``text``, then ``rescan`` with its comments removed, then ``after``."""
+
     consumed: int
     text: str
+    rescan: str = ""
+    after: str = ""
 
 
 _LUA_LONG_COMMENT = re.compile(r"--\[(=*)\[")
@@ -221,7 +223,7 @@ def _owns_block(source: str, i: int) -> bool:
     return mark == ":" or (mark in "-?" and (k < 2 or source[k - 2] in " \t\n"))
 
 
-def _yaml_block(source: str, i: int, rescan: Rescan) -> Span | None:
+def _yaml_block(source: str, i: int) -> Span | None:
     header = _YAML_BLOCK_HEADER.match(source, i)
     if not header or not _owns_block(source, i):
         return None
@@ -230,25 +232,24 @@ def _yaml_block(source: str, i: int, rescan: Rescan) -> Span | None:
     eol = _line_end(source, header.end())
     end = _yaml_block_end(source, eol, owner_indent)
     # Only the header tail is scanned for comments; the block body is emitted verbatim.
-    return Span(end - i, source[i : header.end()] + rescan(source[header.end() : eol]) + source[eol:end])
+    return Span(end - i, source[i : header.end()], source[header.end() : eol], source[eol:end])
 
 
-def _heredoc(source: str, i: int, rescan: Rescan, pattern: re.Pattern[str]) -> Span | None:
+def _heredoc(source: str, i: int, pattern: re.Pattern[str]) -> Span | None:
     found = pattern.match(source, i)
     if not found:
         return None
     # The rest of the header line is ordinary code, so a comment there is removed; the body is kept.
-    header = source[i : found.start(4)] + rescan(found.group(4))
-    return Span(len(found.group(0)), header + found.group(5))
+    return Span(len(found.group(0)), source[i : found.start(4)], found.group(4), found.group(5))
 
 
-def _verbatim(source: str, i: int, kind: Verbatim, rescan: Rescan) -> Span | None:
+def _verbatim(source: str, i: int, kind: Verbatim) -> Span | None:
     if kind is Verbatim.HEREDOC:
-        return _heredoc(source, i, rescan, _HEREDOC)
+        return _heredoc(source, i, _HEREDOC)
     if kind is Verbatim.SCRIPT_HEREDOC:
-        return _heredoc(source, i, rescan, _SCRIPT_HEREDOC)
+        return _heredoc(source, i, _SCRIPT_HEREDOC)
     if kind is Verbatim.YAML_BLOCK:
-        return _yaml_block(source, i, rescan)
+        return _yaml_block(source, i)
     return _whole(_MATCHED_STRINGS[kind](source, i))
 
 
@@ -309,9 +310,9 @@ def _js_regex(source: str, i: int, out: Sequence[str]) -> Span | None:
     return _whole(found) if found and _BEFORE_REGEX.search(_tail(out, 256)) else None
 
 
-def literal_span(source: str, i: int, out: Sequence[str], syntax: Syntax, rescan: Rescan) -> Span | None:
+def literal_span(source: str, i: int, out: Sequence[str], syntax: Syntax) -> Span | None:
     """Return the literal at ``i`` whose text is emitted without being scanned for comments, or None."""
-    found = None if syntax.verbatim is None else _verbatim(source, i, syntax.verbatim, rescan)
+    found = None if syntax.verbatim is None else _verbatim(source, i, syntax.verbatim)
     if found is not None:
         return found
     if syntax.long_bracket:

@@ -329,7 +329,16 @@ def _strip_seconds(source):
     return time.perf_counter() - start
 
 
-@pytest.mark.parametrize("unit", ["a | ", "a > "])
+@pytest.mark.parametrize("count", [3, 5_000])
+@pytest.mark.parametrize("indicator", ["|", ">"])
+def test_yaml_line_of_owned_block_headers_strips_only_its_trailing_comment(indicator, count):
+    line = "key: " + f"a - {indicator} " * count
+    body = "  body # kept\nnext: 1"
+    assert strip("a.yml", f"{line}# gone\n{body} # gone\n") == f"{line}\n{body} \n"
+    assert strip("a.yml", f"{line}\n{body}\n") == f"{line}\n{body}\n"
+
+
+@pytest.mark.parametrize("unit", ["a | ", "a > ", "a - | ", "a - > "])
 def test_yaml_long_line_of_block_indicators_strips_in_linear_time(unit):
     size = 60_000
     plain = _strip_seconds("key: " + "x" * size + "\n")

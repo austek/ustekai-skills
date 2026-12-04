@@ -6,8 +6,7 @@ how much it consumed, the chunks it emits and the next state.
 
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
-from functools import partial
+from dataclasses import dataclass, field, replace
 
 from .literals import (
     block_opener,
@@ -65,6 +64,18 @@ class Step:
     consumed: int
     emitted: tuple[str, ...]
     state: State
+    rescan: str = ""
+    after: str = ""
+
+
+@dataclass
+class _Frame:
+    source: str
+    sink: list[str]
+    after: str
+    out: list[str] = field(default_factory=list)
+    i: int = 0
+    state: State = CODE
 
 
 CodeRule = Callable[[str, int, Sequence[str], Syntax], Step | None]
@@ -107,8 +118,8 @@ def _line_open(source: str, i: int, out: Sequence[str], syntax: Syntax) -> Step 
 
 
 def _literal(source: str, i: int, out: Sequence[str], syntax: Syntax) -> Step | None:
-    span = literal_span(source, i, out, syntax, partial(scan, syntax=syntax))
-    return Step(span.consumed, tuple(span.text), CODE) if span else None
+    span = literal_span(source, i, out, syntax)
+    return Step(span.consumed, tuple(span.text), CODE, span.rescan, span.after) if span else None
 
 
 def _is_lifetime(source: str, i: int, syntax: Syntax) -> bool:
@@ -210,15 +221,32 @@ def _step(source: str, i: int, out: Sequence[str], state: State, syntax: Syntax)
 
 def scan(source: str, syntax: Syntax) -> str:
     """Return ``source`` with its comments removed; every line break survives."""
-    out: list[str] = []
-    i = 0
-    state: State = CODE
-    while i < len(source):
-        step = _step(source, i, out, state, syntax)
-        out.extend(step.emitted)
-        i += step.consumed
-        state = step.state
-    return "".join(out)
+    result: list[str] = []
+    frames = [_Frame(source, result, "")]
+    while frames:
+        _run(frames, syntax)
+    return "".join(result)
+
+
+def _run(frames: list[_Frame], syntax: Syntax) -> None:
+    frame = frames.pop()
+    while frame.i < len(frame.source):
+        step = _step(frame.source, frame.i, frame.out, frame.state, syntax)
+        frame.out.extend(step.emitted)
+        frame.i += step.consumed
+        frame.state = step.state
+        if step.rescan or step.after:
+            frames.extend(_nested(frame, step))
+            return
+    frame.sink.extend("".join(frame.out) + frame.after)
+
+
+def _nested(frame: _Frame, step: Step) -> list[_Frame]:
+    if frame.i < len(frame.source):
+        return [frame, _Frame(step.rescan, frame.out, step.after)]
+    # A finished frame hands its place to the rescan, so a line of nested block headers never deepens the stack.
+    frame.sink.extend("".join(frame.out))
+    return [_Frame(step.rescan, frame.sink, step.after + frame.after)]
 
 
 def _drop_emptied_lines(original: str, cleaned: str) -> str:
