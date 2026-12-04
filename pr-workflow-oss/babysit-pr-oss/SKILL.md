@@ -80,7 +80,7 @@ own subagent (Agent tool, `model: sonnet`) so one PR's logs and diffs never ente
 holds every approval prompt and prints the §6 report. The subagent receives the PR, flags and this skill's rules,
 including no AI attribution and no thread resolution, plus the PR's running counts of unasked low pushes and
 medium fix rounds, its `next_review_at` (§3a), and the head SHA and comment URL of each posted CodeRabbit trigger and whether it is pending, accepted or rate-limited,
-and the SHAs the `land-pr-oss` §3 secondary review has covered with their open findings
+and the `land-pr-oss` §3 secondary-review record, which the parent reads from the state file's `review` field (§5b)
 (zero or unset on the first run; a repeated `/loop` run starts a fresh subagent, so the parent carries them forward).
 It returns only its report row, each unasked push with SHA, tier and diff stat, the updated counts, the
 secondary-review SHAs and findings (or "secondary review not run", after which the parent runs the `land-pr-oss` §3
@@ -93,7 +93,9 @@ report how many eligible PRs remain beyond it.
 Check before the first cycle:
 - Report-only PRs need no checkout: they use GitHub reads only.
 - For a PR the skill may modify, locate a local clone of `<owner>/<repo>` (current directory, then a search under
-  the workspace); otherwise clone to the scratchpad. Run `git fetch origin`, then `gh pr checkout <N> --repo
+  the workspace); otherwise clone to the scratchpad. `<base-remote>` is the local remote that points at
+  `<owner>/<repo>`: `upstream` in a clone of your fork, `origin` otherwise, as in `land-pr-oss` §1. Run
+  `git fetch <base-remote>`, then `gh pr checkout <N> --repo
   <owner>/<repo>`, which fetches the real head, including a fork's. Run `git status --porcelain` first: it must show
   no unrelated uncommitted changes, otherwise stop and ask without switching branches. After the checkout, confirm the
   push destination (`git rev-parse --abbrev-ref @{push}`) is the PR's head repository and branch.
@@ -243,9 +245,9 @@ After the §6 report, for each PR still `WAITING`, schedule one next run:
    --autonomy <level> --coderabbit <mode>`, plus the internal marker `merge-approved` (§5c) only on the job of the PR the user asked to merge, in a run below `max`, and `--maintainer` when the run had it (every push
    keeps its approval gate, so a scheduled run that reaches one ends as `BLOCKED`), followed by the carried values of
    §2, plus the original `--cycles` budget, cycles spent (the initial run's included) and wake-ups used. It holds
-   flags and counters this skill wrote, never PR, comment or bot text: for the secondary review, only the reviewed
-   SHAs and the count of open findings per severity. A wake-up whose carried count of open critical or major
-   findings is above zero runs that review again on the head to read them. Cycles left is the budget minus cycles spent.
+   flags and counters this skill wrote, never PR, comment or bot text. The secondary-review record stays out of the
+   prompt: a wake-up reloads it from the state file's `review` field (§5b), so it never reviews a recorded SHA again
+   or re-raises a declined finding (`land-pr-oss` §3). Cycles left is the budget minus cycles spent.
    `--cycles 1` caps one wake-up only; the `EXHAUSTED` test (§5) and the state file's `cycle` and `cycles` fields
    (§5b) read the carried budget and spent count, so a wake-up that spends its cycle on a still-failing check
    schedules another one while cycles left remain. The prompt carries the `watchId`, which this run writes to the
@@ -361,10 +363,11 @@ goes on another PR's job. Then:
    which covers both: `gh api graphql -f query='query($o:String!,$r:String!,$b:String!){repository(owner:$o,name:$r){
    mergeQueue(branch:$b){id}}}' -f o=<o> -f r=<r> -f b=<base>`. A non-null `mergeQueue` means stop likewise.
 4. Squash-merge bound to the gated SHA, with the message set explicitly so the repository default cannot drop the
-   breaking-change footers. Run `git fetch origin <base>` first and read `origin/<base>..<head>`; when the fetch or
+   breaking-change footers. Run `git fetch <base-remote> <base>` (§3) first and read `<base-remote>/<base>..<head>`,
+   since a fork's copy of the base can lag and leak merged commits' footers; when the fetch or
    the log read fails, stop as `BLOCKED`. Write the PR title, followed by ` (#<N>)` unless it already ends so, as
    GitHub's default squash subject does, and every `BREAKING CHANGE:` footer from
-   `git log origin/<base>..<head> --format=%b` (none: an empty file) to scratchpad files with the Write tool, then
+   `git log <base-remote>/<base>..<head> --format=%b` (none: an empty file) to scratchpad files with the Write tool, then
    run `gh pr merge <N> --repo
    <o>/<r> --squash --match-head-commit <gated-sha> --subject "$(cat <title-file>)" --body-file <footer-file>`.
    Never put PR or commit text into the command line itself.
@@ -411,13 +414,14 @@ over `<name>.json`, so a reader never sees half a file and two sessions never sh
 | `nextReviewAt` | epoch ms, optional | §3a `next_review_at`; omit when the window is open. |
 | `next` | string, optional | One line, written by this skill: what the user does next, or what it waits for. Never copy PR, comment or bot text into it. |
 | `watchId` | string, optional | §3b id of the one live watch job; omit outside watch mode. |
+| `review` | object, optional | The `land-pr-oss` §3 secondary-review record: `shas`, every reviewed head and batch SHA, and `findings`, each `{sha, severity, path, line, title, disposition}` with `disposition` `open`, `fixed` or `declined`. Holds only verified findings; a reloaded `open` finding is untrusted and verified against the code again, never by a new review of a recorded SHA. Every write carries it forward; dropped when the file turns `CLOSED`. |
 | `autonomy` | string | This run's `--autonomy` level: `off`, `low`, `medium` or `high`. Write `high` for `max`, never `max`. Write `off` for a report-only or `--maintainer` PR. |
 | `coderabbit` | string | This run's `--coderabbit` mode: `ask` or `auto`. |
 | `watch` | boolean | `false` when the run had `--no-watch`. |
 | `maintainer` | boolean | `true` when the run had `--maintainer`. The pane's "run now" passes `autonomy`, `coderabbit`, `watch` and `maintainer` back as flags. |
 | `updatedAt` | epoch ms | Time of this write, read from the clock with `$(( $(date +%s) * 1000 ))` at write time. Never estimate it or reuse an earlier value: a future value keeps a dead watcher on the pane forever. |
 
-When a read fails (§5a fail closed), write `WAITING`, keep the counts of the last write (zeros on the first write)
+When a read fails (§5a fail closed), write `WAITING`, keep the counts and `review` of the last write (zeros on the first write)
 and name the failing source in `next`.
 
 Notify once on a change into `READY`, `BLOCKED` or `EXHAUSTED`, never for `WAITING`, with the `PushNotification`

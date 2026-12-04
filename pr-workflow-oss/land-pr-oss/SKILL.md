@@ -156,7 +156,8 @@ Reviewers may have seen an older head, and the CodeRabbit CLI (§4) is rate limi
 findings against the code, and prints them grouped Critical/Important/Suggestions without posting. Run it at two
 points only:
 - **PR head**, once: with a clean tree (`git status --porcelain` empty; otherwise stop and ask), `gh pr checkout
-  <number>`, then confirm `git rev-parse HEAD` equals the §1 `headRefOid`. On a mismatch, stop and report; never review
+  <number> --repo <owner>/<repo>`, then confirm `git rev-parse HEAD` equals `gh pr view <number> --repo <owner>/<repo>
+  --json headRefOid -q .headRefOid` read right before the checkout, not the §1 value: an approved §1a push changes it. On a mismatch, stop and report; never review
   another branch in its place. Run `review-pr-oss --branch`, naming the PR's `baseRefName` as the base in the
   invocation text when it is not the default branch (a stacked PR).
 - **Each fix batch**, after drafting it and before the §4 summary: `review-pr-oss --uncommitted`, which reviews only
@@ -166,8 +167,8 @@ points only:
 
 Record the reviewed head SHA and each batch commit SHA, with the findings declined for them, and never review a
 recorded SHA again or re-raise a declined finding. A pushed batch therefore triggers no review of the whole PR; only a
-head that is not recorded (a rebase, or a push from elsewhere) does. Under `babysit-pr-oss` the record travels with the
-PR's running counts (its §2). Skip the review, and the §8 and §9 items that require it, when `babysit-pr-oss` runs the
+head that is not recorded (a rebase, or a push from elsewhere) does. Under `babysit-pr-oss` the record lives in the
+PR's state file (its §5b `review` field). Skip the review, and the §8 and §9 items that require it, when `babysit-pr-oss` runs the
 PR report-only.
 
 Inside a subagent (`babysit-pr-oss` runs one per PR when several resolve), `review-pr-oss` runs its hunt inline (its

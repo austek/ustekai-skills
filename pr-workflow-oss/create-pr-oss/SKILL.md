@@ -25,7 +25,8 @@ authoritative. Never impose Collibra's `<JIRA-KEY>: subject` or PR template on a
 
 ## 2. Comment Pass
 Before writing the PR description, fetch the PR's target branch and check whether the diff touches comments. A stale
-or local base counts upstream comments as yours, or hides yours. Stop if the fetch fails.
+or local base counts upstream comments as yours, or hides yours. Stop if the fetch fails. `<remote>` is the local
+remote that points at `<owner>/<repo>`: `upstream` in a clone of your fork, `origin` otherwise.
 ```bash
 git fetch <remote> +refs/heads/<base>:refs/remotes/<remote>/<base>
 git diff <remote>/<base>...HEAD -U0 -- . | grep -qE '^\+(.*(//|#[^!]|/\*|\*/|<!--|--([[:space:]]|$))|[[:space:]]*\*)'
@@ -115,11 +116,11 @@ gh api repos/<owner>/<repo>/contents/.github/workflows --jq '.[].name' 2>/dev/nu
 The contents API is case-sensitive and GitHub reads these files from several places. When the root path returns
 404, try `.github/CONTRIBUTING.md` and `docs/CONTRIBUTING.md`; for the template, try
 `.github/PULL_REQUEST_TEMPLATE.md`, `pull_request_template.md`, `PULL_REQUEST_TEMPLATE.md`,
-`docs/pull_request_template.md` and the `.github/PULL_REQUEST_TEMPLATE/` directory (ask which one when it holds
-several). A DCO or CLA GitHub App leaves no workflow file: also look for a `dco` or `cla` check on a recent PR
+`docs/pull_request_template.md` and a `PULL_REQUEST_TEMPLATE/` directory under `.github/`, the root or `docs/`
+(ask which one when it holds several). A DCO or CLA GitHub App leaves no workflow file: also look for a `dco` or `cla` check on a recent PR
 (`gh pr checks <recent-pr> --repo <owner>/<repo>`).
 
-If `CONTRIBUTING.md` requires sign-off, commit with `git commit -s` (adds `Signed-off-by:`) — check
+If `CONTRIBUTING.md` requires sign-off, or a DCO workflow or check is present, commit with `git commit -s` (adds `Signed-off-by:`) — check
 before the first commit, not after CI flags it.
 
 ### Branch and commit identifiers
@@ -133,9 +134,9 @@ Confirm the match with the user before naming the branch. Never copy `NOJIRA` fr
 
 ## 6. Mechanics That Bite
 - **Force Push**: Use `--force-with-lease=<ref>:<sha>` even on your own fork branch.
-- **Existing PRs**: Check `gh pr list --repo <owner>/<repo> --head <branch> --state open --json url,headRepositoryOwner`
-  before creating, and keep the entries whose `headRepositoryOwner.login` is `<you>`. `--head` takes a bare branch
-  name; `<you>:<branch>` matches nothing.
+- **Existing PRs**: Check `gh api "repos/<owner>/<repo>/pulls?state=open&head=<head-owner>:<branch>" --jq '.[].html_url'`
+  before creating. `<head-owner>` owns the repository you pushed the branch to: your fork's owner, or `<owner>` for a
+  direct push. GitHub filters on owner and branch server-side, so a branch name shared by many PRs cannot hide yours.
 - **Upstream drift**: Rebase onto current upstream default branch before opening — OSS maintainers expect
   a clean rebase, not a merge commit, unless the repo says otherwise.
 - **Zsh & Shell**: Quote glob args (`--include="*.yaml"`). Use plain `grep -rn` and `find`.
