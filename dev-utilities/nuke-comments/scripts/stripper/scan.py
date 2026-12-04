@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 
 from .literals import (
     block_opener,
+    forget_terminators,
     line_opener,
     line_start_span,
     literal_span,
@@ -118,7 +119,7 @@ def _line_open(source: str, i: int, out: Sequence[str], syntax: Syntax) -> Step 
 
 
 def _literal(source: str, i: int, out: Sequence[str], syntax: Syntax) -> Step | None:
-    span = literal_span(source, i, out, syntax)
+    span = literal_span(source, i, out, syntax, lambda text: _code_starts(text, syntax))
     return Step(span.consumed, tuple(span.text), CODE, span.rescan, span.after) if span else None
 
 
@@ -219,12 +220,30 @@ def _step(source: str, i: int, out: Sequence[str], state: State, syntax: Syntax)
             return _raw_rust_step(source, i, state)
 
 
+def _code_starts(text: str, syntax: Syntax) -> frozenset[int]:
+    # Without verbatim literals this walk never nests, so finding the code in a heredoc header cannot recurse.
+    plain = replace(syntax, verbatim=None)
+    out: list[str] = []
+    starts: list[int] = []
+    i, state = 0, CODE
+    while i < len(text):
+        if isinstance(state, Code):
+            starts.append(i)
+        step = _step(text, i, out, state, plain)
+        out.extend(step.emitted)
+        i, state = i + step.consumed, step.state
+    return frozenset(starts)
+
+
 def scan(source: str, syntax: Syntax) -> str:
     """Return ``source`` with its comments removed; every line break survives."""
     result: list[str] = []
     frames = [_Frame(source, result, "")]
-    while frames:
-        _run(frames, syntax)
+    try:
+        while frames:
+            _run(frames, syntax)
+    finally:
+        forget_terminators()
     return "".join(result)
 
 

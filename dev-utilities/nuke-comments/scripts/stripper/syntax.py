@@ -19,6 +19,7 @@ class Verbatim(Enum):
     TEXT_BLOCK = "text_block"
     HEREDOC = "heredoc"
     SCRIPT_HEREDOC = "script_heredoc"
+    PERL_HEREDOC = "perl_heredoc"
     YAML_BLOCK = "yaml_block"
 
 
@@ -63,6 +64,7 @@ class Syntax:
     backslash_escapes: bool = False
     backtick_escapes: bool = False
     apostrophe_in_words: bool = False
+    keyword_opens_quote: bool = False
     parameter_expansion: bool = False
     last_index_sigil: bool = False
     line_start_only: bool = False
@@ -97,6 +99,7 @@ SYNTAXES: tuple[Syntax, ...] = (
         block=_C_BLOCK,
         regex_literal=RegexLiteral.JS,
         apostrophe_in_words=True,
+        keyword_opens_quote=True,
         backtick_escapes=True,
     ),
     Syntax(exts=frozenset({".py", ".pyw", ".toml", ".r"}), line=("#",), raw_string=RawString.PYTHON),
@@ -122,7 +125,7 @@ SYNTAXES: tuple[Syntax, ...] = (
         exts=frozenset({".pl", ".pm"}),
         line=("#",),
         raw_string=RawString.PYTHON,
-        verbatim=Verbatim.SCRIPT_HEREDOC,
+        verbatim=Verbatim.PERL_HEREDOC,
         regex_literal=RegexLiteral.PERL,
         last_index_sigil=True,
         docs=ScriptDocs(

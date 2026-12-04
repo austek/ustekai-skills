@@ -9,7 +9,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-from stripper import get_syntax, strip_source
+from stripper import get_syntax, literals, strip_source
 
 
 def strip(name, source):
@@ -161,6 +161,8 @@ def test_jsx_expressions_split_by_a_slash_do_not_hide_a_comment():
 @pytest.mark.parametrize("source, expected", [
     ("s = foldl' f z xs -- sum\nt = 1 -- one\n", "s = foldl' f z xs \nt = 1 \n"),
     ("go'' n = n {- x -}\nc = 'a' -- char\n", "go'' n = n \nc = 'a' \n"),
+    ("return' x = x -- remove\n", "return' x = x \n"),
+    ("f = do' -- 'x'\n", "f = do' \n"),
 ])
 def test_haskell_primes_do_not_open_a_char_literal(source, expected):
     assert strip("a.hs", source) == expected
@@ -179,9 +181,92 @@ def test_a_java_text_block_keeps_its_slashes_and_quotes():
     ("a.pl", "print OUT<<EOT;\n#ifndef H\nEOT\n", "print OUT<<EOT;\n#ifndef H\nEOT\n"),
     ("a.pl", 'print <<"EOF";\n# keep\nEOF\nmy $x; # gone\n', 'print <<"EOF";\n# keep\nEOF\nmy $x; \n'),
     ("a.pl", "print <<~EOF;\n  # keep\n  EOF\n", "print <<~EOF;\n  # keep\n  EOF\n"),
+    ("a.pl", "my $s = << 'EOF';\n# literal\nEOF\n", "my $s = << 'EOF';\n# literal\nEOF\n"),
+    ("a.pl", 'print << "EOF"; # gone\n# keep\nEOF\n', 'print << "EOF"; \n# keep\nEOF\n'),
+    ("a.pl", "print << EOF; # gone\n# gone\nEOF\n", "print << EOF; \nEOF\n"),
+    ("a.rb", "a = b << 'EOF' # gone\n# gone\nEOF\n", "a = b << 'EOF' \nEOF\n"),
 ])
 def test_ruby_and_perl_heredoc_bodies_are_kept(name, source, expected):
     assert strip(name, source) == expected
+
+
+@pytest.mark.parametrize("name, source, expected", [
+    ("a.rb", "puts(<<ONE, <<TWO)\nfirst\nONE\n# literal\nTWO\n", "puts(<<ONE, <<TWO)\nfirst\nONE\n# literal\nTWO\n"),
+    (
+        "a.rb",
+        "puts(<<ONE, <<~TWO) # gone\n# a\nONE\n  # b\n  TWO\nx # gone\n",
+        "puts(<<ONE, <<~TWO) \n# a\nONE\n  # b\n  TWO\nx \n",
+    ),
+    ("a.pl", 'print <<A, << "B";\n# a\nA\n# b\nB\n', 'print <<A, << "B";\n# a\nA\n# b\nB\n'),
+    ("a.sh", "cat <<A <<-'B' # gone\n# a\nA\n\t# b\n\tB\n", "cat <<A <<-'B' \n# a\nA\n\t# b\n\tB\n"),
+])
+def test_every_heredoc_opened_on_one_line_keeps_its_body(name, source, expected):
+    assert strip(name, source) == expected
+
+
+@pytest.mark.parametrize("name, first, second", [
+    ("a.rb", "a = <<~SQL # like <<EOS\n  select 1\nSQL\n", "b = <<DOC\n"),
+    ("a.rb", 'a = <<~SQL + "<<EOS"\n  select 1\nSQL\n', "b = <<DOC\n"),
+    ("a.sh", "cat <<SQL # like <<EOS\nselect 1\nSQL\n", "cat <<DOC\n"),
+    ("a.sh", "cat <<SQL 'a <<EOS b'\nselect 1\nSQL\n", "cat <<DOC\n"),
+    ("a.pl", "print <<SQL; # like <<EOS\nselect 1\nSQL\n", "print <<DOC;\n"),
+    ("a.pl", 'print <<SQL, "<<EOS";\nselect 1\nSQL\n', "print <<DOC;\n"),
+])
+def test_a_heredoc_opener_in_a_header_comment_or_string_opens_no_body(name, first, second):
+    body = "EOS\n# literal in doc\nDOC\n"
+    assert strip(name, first + second + body) == strip(name, first) + second + body
+
+
+def test_code_after_a_heredoc_with_an_opener_in_its_header_comment_is_stripped():
+    source = "a = <<~SQL # like <<EOS\n  select 1\nSQL\nb = 2 # gone\nc = <<EOS\nx\nEOS\n"
+    assert strip("a.rb", source) == "a = <<~SQL \n  select 1\nSQL\nb = 2 \nc = <<EOS\nx\nEOS\n"
+
+
+@pytest.mark.parametrize("operand", ["$x", "$a[0]", "f(1)", "2", "$::x", "$x::y", "return $x", "print STDOUT $x"])
+@pytest.mark.parametrize("shift", ["<< 'B'", '<< "B"', "<<B"])
+def test_perl_shift_after_a_term_opens_no_heredoc(operand, shift):
+    source = f"my $y = {operand} {shift}; # gone\nmy $z = 1; # also gone\nB\n"
+    assert strip("a.pl", source) == f"my $y = {operand} {shift}; \nmy $z = 1; \nB\n"
+
+
+@pytest.mark.parametrize("header", [
+    'print << "B";\n',
+    "print STDERR <<B;\n",
+    "print $fh <<B;\n",
+    '$n++ or print $err <<"B";\n',
+    'say $fh <<"B";\n',
+    "system $x <<B;\n",
+    "exec $x <<'B';\n",
+    "my @s = sort $by <<B;\n",
+    "my $o = new $class <<B;\n",
+])
+def test_perl_heredoc_after_print_or_an_indirect_object_keeps_its_body(header):
+    source = header + "# kept\nB\n"
+    assert strip("a.pl", source) == source
+
+
+def test_perl_blank_before_a_quoted_delimiter_after_a_filehandle_is_a_shift():
+    source = 'print $fh << "B"; # gone\n# gone too\nB\n'
+    assert strip("a.pl", source) == 'print $fh << "B"; \nB\n'
+
+
+@pytest.mark.parametrize("name, literal", [
+    ("a.rb", "%q(a <<B # kept)"),
+    ("a.rb", "%w[<<B #kept]"),
+    ("a.rb", "%Q{<<B # kept}"),
+    ("a.pl", "q(a <<B # kept)"),
+    ("a.pl", "qq{<<B # kept}"),
+    ("a.pl", "qw(<<B #kept)"),
+])
+def test_quote_like_literals_keep_their_text_and_open_no_heredoc(name, literal):
+    source = f"x = {literal};\n# gone\nB\n"
+    assert strip(name, source) == f"x = {literal};\nB\n"
+
+
+def test_a_scan_keeps_no_terminator_index():
+    strip("a.rb", "a = <<~A\n  x\nA\nb = <<B\ny\nB\n")
+    assert literals._terminator_ends.cache_info().currsize == 0
+    assert literals._last_index.cache_info().currsize == 0
 
 
 def test_haskell_pragmas_are_kept():
@@ -344,6 +429,42 @@ def test_yaml_long_line_of_block_indicators_strips_in_linear_time(unit):
     plain = _strip_seconds("key: " + "x" * size + "\n")
     indicators = _strip_seconds("key: " + unit * (size // len(unit)) + "\n")
     assert indicators < 8 * plain + 0.5
+
+
+def _seconds(name, source):
+    start = time.perf_counter()
+    assert strip(name, source) == source
+    return time.perf_counter() - start
+
+
+@pytest.mark.parametrize("name, line", [
+    ("a.pl", "print << 'EOF';\n"),
+    ("a.pl", "print <<'EOF';\n"),
+    ("a.rb", "x(<<A, <<B)\nA\n"),
+    ("a.sh", "x <<A <<B\nA\n"),
+    ("a.pl", "x(<<A, <<B);\nA\n"),
+])
+def test_unterminated_heredocs_strip_in_linear_time(name, line):
+    lines = 12_000
+    plain = _seconds(name, "".join("z" * len(part) + "\n" for part in line.splitlines()) * lines)
+    openers = _seconds(name, line * lines)
+    assert openers < 4 * plain + 0.5
+
+
+@pytest.mark.parametrize("name, line", [("a.pl", "$x = q{a\n"), ("a.pl", "@x = qw[a\n"), ("a.rb", "x = %w[a\n")])
+def test_unterminated_quote_like_literals_strip_in_linear_time(name, line):
+    lines = 8_000
+    plain = _seconds(name, ("z" * (len(line) - 1) + "\n") * lines)
+    openers = _seconds(name, line * lines)
+    assert openers < 4 * plain + 0.5
+
+
+@pytest.mark.parametrize("name, opener", [("a.sh", "x <<-Q\n"), ("a.rb", "x <<~Q\n")])
+def test_many_two_opener_lines_keep_unterminated_heredocs_linear(name, opener):
+    block = opener + "".join(f"cat <<A <<B{k}\nA\nB{k}\n" for k in range(16))
+    plain = _seconds(name, "".join("z" * len(part) + "\n" for part in block.splitlines()) * 500)
+    openers = _seconds(name, block * 500)
+    assert openers < 4 * plain + 0.5
 
 
 def test_yaml_apostrophe_inside_a_plain_scalar_opens_no_string():

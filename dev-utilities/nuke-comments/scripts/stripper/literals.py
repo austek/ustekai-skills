@@ -5,8 +5,11 @@ regex recognisers look back over a fixed number of its chunks.
 """
 
 import re
-from collections.abc import Callable, Sequence
+from bisect import bisect_left
+from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
+from itertools import chain
 
 from .syntax import RegexLiteral, ScriptDocs, Syntax, Verbatim
 
@@ -20,6 +23,8 @@ class Span:
     rescan: str = ""
     after: str = ""
 
+
+CodeStarts = Callable[[str], Container[int]]
 
 _LUA_LONG_COMMENT = re.compile(r"--\[(=*)\[")
 # Without the trailing lookahead, two divisions on a line read as one regex and hide what follows.
@@ -39,27 +44,58 @@ _TRIPLE_DOUBLE = re.compile(r'"""[\s\S]*?"""+')
 _TRIPLE_DOUBLE_ESCAPED = re.compile(r'"""(?:\\[\s\S]|[^\\])*?"""+')
 _TRIPLE_EITHER_ESCAPED = re.compile(r'"""(?:\\[\s\S]|[^\\])*?"""+|' + r"'''(?:\\[\s\S]|[^\\])*?'''")
 _TRIPLE_EITHER = re.compile(r'"""[\s\S]*?"""+|' + r"'''[\s\S]*?'''")
-# A tab-indented line ends the body only under `<<-`; under `<<` it is body text.
-_HEREDOC = re.compile(
-    r"""(?<!<)<<(?!<)(-)?[ \t]*\\?(['"]?)([A-Za-z_]\w*)\2(?=[\s;&|<>()])"""
-    r"""([^\n]*\n)((?:[^\n]*\n)*?(?(1)\t*)\3(?=\r?\n|$))"""
+_SHELL_HEREDOC = re.compile(r"""(?<!<)<<(?!<)(-)?[ \t]*\\?(['"]?)([A-Za-z_]\w*)\2(?=[\s;&|<>()])""")
+
+
+def _script_heredoc(gap: str) -> re.Pattern[str]:
+    # Right after a word, `arr<<x` is a shift and only an all-caps terminator, as in `print OUT<<EOT`, opens one.
+    return re.compile(
+        rf"""(?:(?<![<\w)\]])|(?<=\w)(?=<<[-~]?{gap}['"`]?[A-Z_][A-Z0-9_]*['"`]?(?!\w)))"""
+        rf"""<<([-~])?{gap}(['"`]?)([A-Za-z_]\w*)\2(?!\w)"""
+    )
+
+
+_PERL_SHIFT_OPERAND = re.compile(r"(?:(?<![\w$@%])\$(?:\w|::)+|(?<![\w.])\d[\w.]*|[)\]])[ \t]*\Z")
+# A call such as `print $fh <<EOF` or `system $cmd <<EOF` takes the scalar as its indirect object.
+_PERL_INDIRECT_OBJECT = re.compile(
+    r"(?<![\w$@%&>:-])(?!(?:return|and|or|not|xor|x|lt|gt|le|ge|eq|ne|cmp|if|unless|while|until)\b|[A-Z_\d]+\b)"
+    r"[A-Za-z_]\w*[ \t]+\$\w+[ \t]*\Z"
 )
-# Ruby and Perl: `<<~` and Ruby's `<<-` allow an indented terminator. Right after a word, `arr<<x` is a shift
-# and only an all-caps terminator, as in `print OUT<<EOT`, opens a heredoc.
-_SCRIPT_HEREDOC = re.compile(
-    r"""(?:(?<![<\w)\]])|(?<=\w)(?=<<[-~]?['"`]?[A-Z_][A-Z0-9_]*['"`]?(?!\w)))"""
-    r"""<<([-~])?(['"`]?)([A-Za-z_]\w*)\2(?!\w)"""
-    r"""([^\n]*\n)((?:[^\n]*\n)*?(?(1)[ \t]*)\3(?=\r?\n|$))"""
-)
+
+
+def _never(_before: str, _opener: str) -> bool:
+    return False
+
+
+def _perl_shift(before: str, opener: str) -> bool:
+    indirect = _PERL_INDIRECT_OBJECT.search(before) and not opener.startswith(("<< ", "<<\t"))
+    return bool(_PERL_SHIFT_OPERAND.search(before)) and not indirect
+
+
+@dataclass(frozen=True)
+class _HeredocKind:
+    opener: re.Pattern[str]
+    indent: str
+    is_shift: Callable[[str, str], bool] = _never
+
+
+# Under `<<-` a shell terminator may follow tabs only; Ruby and Perl `<<~` and Ruby `<<-` allow any indent.
+# Perl alone allows blanks before a quoted terminator, as in `<< "EOF"`.
+_HEREDOCS = {
+    Verbatim.HEREDOC: _HeredocKind(_SHELL_HEREDOC, "\t"),
+    Verbatim.SCRIPT_HEREDOC: _HeredocKind(_script_heredoc(""), " \t"),
+    Verbatim.PERL_HEREDOC: _HeredocKind(_script_heredoc(r"""(?:[ \t]+(?=['"`]))?"""), " \t", _perl_shift),
+}
+_LINE = re.compile(r"[^\n]*\n|[^\n]+")
 _LUA_LONG_STRING = re.compile(r"\[(=*)\[[\s\S]*?\]\1\]")
 _EXPANSION_TOKENS = re.compile(r"\\.|'[^']*'|\$\{|\}")
 _CSHARP_VERBATIM = re.compile(r'"(?:[^"]|"")*"')
 _YAML_BLOCK_HEADER = re.compile(r"[|>][1-9+-]{0,2}(?=[ \t]|\r?\n|$)")
 _YAML_INDENT = re.compile(r"[ \t]*(?:-[ \t]+)*")
 _PAIRS = {"(": ")", "[": "]", "{": "}", "<": ">"}
-_PERL_QUOTE_LIKE = re.compile(r"(?<![\w$@%&>-])(s|tr|y|m|qr)(?=[^\w\s)\]}>,;=])")
+_PERL_QUOTE_LIKE = re.compile(r"(?<![\w$@%&>-])(s|tr|y|m|qr|qq|qw|qx|q)(?=[^\w\s)\]}>,;=])")
 _PERL_BOUND_QUOTE_LIKE = re.compile(r"(s|tr|y|m|qr)(?=[^\w\s])")
-_RUBY_PERCENT_REGEX = re.compile(r"%r(?=[^\w\s])")
+_RUBY_PERCENT_LITERAL = re.compile(r"(?<![\w)\]])%[qQwWiIsxr](?=[^\w\s])")
 _BEFORE_SCRIPT_REGEX = re.compile(
     r"(?:^|[(,=~!\[{;|&?:]|\b(?:split|grep|map|if|unless|when|and|or|not|return|until|while))$"
 )
@@ -78,6 +114,11 @@ def _tail(out: Sequence[str], chunks: int) -> str:
 
 def _line_before(source: str, i: int) -> str:
     return source[source.rfind("\n", 0, i) + 1 : i]
+
+
+def _recent(source: str, j: int) -> str:
+    lo = max(0, j - 128)
+    return source[source.rfind("\n", lo, j) + 1 or lo : j]
 
 
 def _line_end(source: str, j: int) -> int:
@@ -145,7 +186,7 @@ def _word_apostrophe(source: str, i: int, syntax: Syntax) -> bool:
         return False
     if not _WORD_THEN_PRIMES.search(source, max(i - 64, 0), i):
         return False
-    return not _KEYWORD_BEFORE_STRING.search(source, max(i - 16, 0), i)
+    return not (syntax.keyword_opens_quote and _KEYWORD_BEFORE_STRING.search(source, max(i - 16, 0), i))
 
 
 def quote_opens(source: str, i: int, syntax: Syntax) -> bool:
@@ -235,25 +276,79 @@ def _yaml_block(source: str, i: int) -> Span | None:
     return Span(end - i, source[i : header.end()], source[header.end() : eol], source[eol:end])
 
 
-def _heredoc(source: str, i: int, pattern: re.Pattern[str]) -> Span | None:
-    found = pattern.match(source, i)
-    if not found:
+def _line_text(line: str) -> str:
+    return line.removesuffix("\n").removesuffix("\r") if line.endswith("\n") else line
+
+
+@lru_cache(maxsize=2)
+def _terminator_ends(source: str, indent: str) -> dict[str, list[int]]:
+    ends: dict[str, list[int]] = {}
+    for line in _LINE.finditer(source):
+        text = _line_text(line.group(0))
+        ends.setdefault(text.lstrip(indent), []).append(line.start() + len(text))
+    return ends
+
+
+def _body_end(source: str, j: int, opener: re.Match[str], kind: _HeredocKind) -> int | None:
+    ends = _terminator_ends(source, kind.indent if opener.group(1) else "").get(opener.group(3), [])
+    k = bisect_left(ends, j)
+    return ends[k] if k < len(ends) else None
+
+
+def _bodies_end(source: str, eol: int, openers: Iterable[re.Match[str]], kind: _HeredocKind) -> int | None:
+    end = None
+    for opener in openers:
+        found = _body_end(source, eol if end is None else _line_end(source, end), opener, kind)
+        if found is None:
+            return end
+        end = found
+    return end
+
+
+def _code_openers(source: str, start: int, eol: int, kind: _HeredocKind, code: CodeStarts) -> Iterator[re.Match[str]]:
+    candidates = list(kind.opener.finditer(source, start, eol))
+    starts = code(source[start:eol]) if candidates else frozenset()
+    yield from (opener for opener in candidates if opener.start() - start in starts and _opens(source, opener, kind))
+
+
+def _opens(source: str, opener: re.Match[str], kind: _HeredocKind) -> bool:
+    return not kind.is_shift(_recent(source, opener.start()), opener.group(0))
+
+
+def forget_terminators() -> None:
+    """Drop the terminator index and closer positions kept for the last scanned source."""
+    _terminator_ends.cache_clear()
+    _last_index.cache_clear()
+
+
+def _heredoc(source: str, i: int, kind: _HeredocKind, code: CodeStarts) -> Span | None:
+    first = kind.opener.match(source, i)
+    eol = _line_end(source, first.end()) if first and _opens(source, first, kind) else len(source)
+    if eol >= len(source):
         return None
-    # The rest of the header line is ordinary code, so a comment there is removed; the body is kept.
-    return Span(len(found.group(0)), source[i : found.start(4)], found.group(4), found.group(5))
+    end = _bodies_end(source, eol, chain([first], _code_openers(source, first.end(), eol, kind, code)), kind)
+    if end is None:
+        return None
+    # The rest of the header line is ordinary code, so a comment there is removed; each body is kept.
+    return Span(end - i, source[i : first.end()], source[first.end() : eol], source[eol:end])
 
 
-def _verbatim(source: str, i: int, kind: Verbatim) -> Span | None:
-    if kind is Verbatim.HEREDOC:
-        return _heredoc(source, i, _HEREDOC)
-    if kind is Verbatim.SCRIPT_HEREDOC:
-        return _heredoc(source, i, _SCRIPT_HEREDOC)
+def _verbatim(source: str, i: int, kind: Verbatim, code: CodeStarts) -> Span | None:
+    if kind in _HEREDOCS:
+        return _heredoc(source, i, _HEREDOCS[kind], code)
     if kind is Verbatim.YAML_BLOCK:
         return _yaml_block(source, i)
     return _whole(_MATCHED_STRINGS[kind](source, i))
 
 
+@lru_cache(maxsize=16)
+def _last_index(source: str, char: str) -> int:
+    return source.rfind(char)
+
+
 def _closing(source: str, j: int, opener: str, closer: str) -> int | None:
+    if _last_index(source, closer) < j:
+        return None
     depth = 1
     while j < len(source):
         if source[j] == "\\":
@@ -281,7 +376,7 @@ def _delimited_end(source: str, j: int, parts: int) -> int | None:
 
 def _quote_like(source: str, i: int, out: Sequence[str], kind: RegexLiteral) -> re.Match[str] | None:
     if kind is RegexLiteral.RUBY:
-        return _RUBY_PERCENT_REGEX.match(source, i)
+        return _RUBY_PERCENT_LITERAL.match(source, i)
     bound = _tail(out, 8).endswith(("=~", "!~"))
     return (_PERL_BOUND_QUOTE_LIKE if bound else _PERL_QUOTE_LIKE).match(source, i)
 
@@ -310,9 +405,13 @@ def _js_regex(source: str, i: int, out: Sequence[str]) -> Span | None:
     return _whole(found) if found and _BEFORE_REGEX.search(_tail(out, 256)) else None
 
 
-def literal_span(source: str, i: int, out: Sequence[str], syntax: Syntax) -> Span | None:
-    """Return the literal at ``i`` whose text is emitted without being scanned for comments, or None."""
-    found = None if syntax.verbatim is None else _verbatim(source, i, syntax.verbatim)
+def literal_span(source: str, i: int, out: Sequence[str], syntax: Syntax, code: CodeStarts) -> Span | None:
+    """Return the literal at ``i`` whose text is emitted without being scanned for comments, or None.
+
+    ``code`` returns the offsets in a line where the scanner reads code, so a heredoc opener inside a comment or
+    string on a header line opens no body.
+    """
+    found = None if syntax.verbatim is None else _verbatim(source, i, syntax.verbatim, code)
     if found is not None:
         return found
     if syntax.long_bracket:
