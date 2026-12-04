@@ -31,7 +31,7 @@ RemoveUnused.locals = true
 RemoveUnused.params = false
 ```
 ```scala
-// build.sbt
+// build.sbt (Scala 2.13; on Scala 3 use "-Wunused:all")
 scalacOptions ++= Seq("-Wunused:imports,privates,locals")
 ```
 

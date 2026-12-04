@@ -31,7 +31,7 @@ object PriceCalculator {
 ## Notes
 - Requires SemanticDB — see [`scalafix-semantic-rules-require-semanticdb`](scalafix-semantic-rules-require-semanticdb.md).
 - On Scala 3, the rule needs scalafix 0.13.0+.
-- `ExplicitResultTypes.skipSimpleDefinitions` defaults to `true`, leaving simple definitions such as `val x = 2` unannotated; set it to `false` to annotate them too.
+- `ExplicitResultTypes.skipSimpleDefinitions` defaults to `['Term.Ref', 'Lit', 'Term.New']`, leaving literals, references and `new` expressions such as `val x = 2` unannotated; set it to `false` or `[]` to annotate them too.
 - Covers public and protected members by default (`ExplicitResultTypes.memberVisibility = [Public, Protected]`); set `memberVisibility = [Public]` to leave protected members inferred.
 - Run once against an existing codebase as a one-time bulk fix (`sbt scalafixAll`), then rely on [`scalafix-ci-check-mode`](scalafix-ci-check-mode.md) to keep new public members annotated going forward.
 
