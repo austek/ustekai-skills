@@ -322,6 +322,16 @@ def test_yaml_block_scalar_lines_are_content(source, expected):
     assert strip("a.yml", source) == expected
 
 
+def test_yaml_block_check_reads_the_line_only_at_a_block_header(monkeypatch):
+    from stripper import literals
+
+    def unexpected_read(source, i):
+        raise AssertionError(f"line prefix read at {i} without a block header")
+
+    monkeypatch.setattr(literals, "_line_before", unexpected_read)
+    assert literals._yaml_block("key: " + "x" * 50 + "\n", 20, str) is None
+
+
 def test_yaml_apostrophe_inside_a_plain_scalar_opens_no_string():
     source = "key: don't # gone\nother: 'a # kept'\n"
     assert strip("a.yml", source) == "key: don't \nother: 'a # kept'\n"

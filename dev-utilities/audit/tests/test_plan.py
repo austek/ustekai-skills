@@ -165,6 +165,18 @@ def test_churn_counts_paths_git_would_quote(tmp_path):
     (["**/cache"], "a/b/cache/x.js", True),
     (["logs/**"], "logs/a/b.txt", True),
     (["logs/**"], "logs.txt", False),
+    (["src[!x]main.py"], "src/main.py", False),
+    (["src[!x]main.py"], "srcamain.py", True),
+    (["src[.-0]main.py"], "src/main.py", False),
+    (["notes\\ "], "notes ", True),
+    (["notes\\ "], "notes\\", False),
+    (["notes  "], "notes", True),
+    (["\\*.py"], "*.py", True),
+    (["\\*.py"], "main.py", False),
+    (["\\!keep.py"], "!keep.py", True),
+    (["fixtures/", "!fixtures/keep.py"], "fixtures/keep.py", True),
+    (["fixtures/*", "!fixtures/keep.py"], "fixtures/keep.py", False),
+    (["build/", "!build/"], "build/out.js", False),
 ])
 def test_auditignore_follows_gitignore_rules(lines, path, ignored):
     assert plan.is_ignored(path, plan.ignore_rules(lines)) is ignored

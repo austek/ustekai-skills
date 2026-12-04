@@ -63,3 +63,10 @@ def test_corrupt_state_is_a_state_error(data):
 def test_mark_lane_records_each_lane_once():
     st = state().mark_lane("deps", 2).mark_lane("deps", 3)
     assert st.lanes_done == ("deps",) and st.spent == 5
+
+
+@pytest.mark.parametrize("field, value", [("spent", "0"), ("spent", None), ("unit_per_token", "1")])
+def test_non_numeric_saved_spend_is_a_state_error(field, value):
+    data = {**state().to_json(), field: value}
+    with pytest.raises(StateError):
+        model.from_json(data)

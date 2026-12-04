@@ -283,6 +283,25 @@ def test_a_relative_settings_file_is_passed_as_an_absolute_path(tmp_path):
     assert command[-2:] == ["--settings", str(tmp_path / "s.json")]
 
 
+def test_a_settings_path_through_a_symlinked_directory_keeps_its_target(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    _executable(fake_bin / "tmux", RECORD_TMUX)
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "srv" / "account" / "child").mkdir(parents=True)
+    (tmp_path / "srv" / "account" / "s.json").write_text("{}")
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "link").symlink_to(tmp_path / "srv" / "account" / "child")
+    settings = tmp_path / "work" / "link" / ".." / "s.json"
+    env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "TMUX_LOG": str(tmp_path / "tmux.log"),
+           "CLAUDE_REMOTE_SETTINGS": str(settings)}
+    r = subprocess.run([str(SCRIPT), str(tmp_path / "repo")], env=env, capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stderr
+    command = shlex.split((tmp_path / "tmux.log").read_text().splitlines()[-1])
+    assert command[-2] == "--settings"
+    assert Path(command[-1]).resolve() == tmp_path / "srv" / "account" / "s.json"
+
+
 def test_install_boot_leaves_no_temporary_unit_behind(tmp_path):
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()

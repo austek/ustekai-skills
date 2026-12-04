@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
+from typing import NamedTuple
 
 from auditlib import proc
 from auditlib.errors import UsageError
@@ -58,34 +59,53 @@ def _glob_token(token: str) -> str:
     if token.strip("*") == "":
         return "[^/]*"
     if len(token) > 1 and token.startswith("["):
-        return "[^" + token[2:] if token.startswith("[!") else token
+        return "(?!/)[" + ("^" + token[2:] if token.startswith("[!") else token[1:])
     return re.escape(token)
 
 
-def _ignore_rule(line: str) -> tuple[re.Pattern, bool] | None:
+class IgnoreRule(NamedTuple):
+    pattern: re.Pattern
+    negated: bool
+    dir_only: bool
+
+
+def _trim(line: str) -> str:
     text = line.rstrip()
+    escapes = len(text) - len(text.rstrip("\\"))
+    return text + " " if escapes % 2 and line[len(text):].startswith(" ") else text
+
+
+def _ignore_rule(line: str) -> IgnoreRule | None:
+    text = _trim(line)
     if not text or text.startswith("#"):
         return None
     negated = text.startswith("!")
-    text = text[1:] if negated else text.removeprefix("\\")
+    text = text[1:] if negated else text
     dir_only = text.endswith("/")
     text = text.rstrip("/")
     anywhere = "" if "/" in text else "(?:.*/)?"
     body = "".join(_glob_token(t) for t in _GLOB_TOKEN.findall(text.lstrip("/")))
     try:
-        return re.compile(anywhere + body + ("/.+" if dir_only else "(?:/.*)?") + r"\Z"), negated
+        return IgnoreRule(re.compile(anywhere + body + r"\Z"), negated, dir_only)
     except re.error as e:
         raise UsageError(f"invalid .auditignore pattern {line.strip()!r}: {e}") from e
 
 
-def ignore_rules(lines: list[str]) -> list[tuple[re.Pattern, bool]]:
+def ignore_rules(lines: list[str]) -> list[IgnoreRule]:
     """Compile ``.gitignore``-style lines: comments, ``!`` negation, ``dir/`` and root-anchored ``/x``."""
     return [rule for rule in map(_ignore_rule, lines) if rule]
 
 
-def is_ignored(path: str, rules: list[tuple[re.Pattern, bool]]) -> bool:
-    """Whether the last rule matching ``path`` ignores it."""
-    return next((not negated for pattern, negated in reversed(rules) if pattern.match(path)), False)
+def _last_verdict(path: str, rules: list[IgnoreRule], is_dir: bool) -> bool:
+    matching = (r for r in reversed(rules) if (is_dir or not r.dir_only) and r.pattern.match(path))
+    return next((not r.negated for r in matching), False)
+
+
+def is_ignored(path: str, rules: list[IgnoreRule]) -> bool:
+    """Whether git would ignore file ``path``; a file under an ignored directory cannot be re-included."""
+    parts = path.split("/")
+    parents = ("/".join(parts[:n]) for n in range(1, len(parts)))
+    return any(_last_verdict(d, rules, True) for d in parents) or _last_verdict(path, rules, False)
 
 
 def is_binary(head: bytes) -> bool:

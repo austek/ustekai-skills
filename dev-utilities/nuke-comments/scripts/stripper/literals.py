@@ -211,8 +211,10 @@ def _yaml_block_end(source: str, j: int, owner_indent: int) -> int:
 
 def _yaml_block(source: str, i: int, rescan: Rescan) -> Span | None:
     header = _YAML_BLOCK_HEADER.match(source, i)
+    if not header:
+        return None
     before = _line_before(source, i).rstrip()
-    if not header or not _YAML_BLOCK_OWNER.search(before):
+    if not _YAML_BLOCK_OWNER.search(before):
         return None
     owner_indent = min(len(_YAML_INDENT.match(before).group(0)), len(before) - 1)
     eol = _line_end(source, header.end())

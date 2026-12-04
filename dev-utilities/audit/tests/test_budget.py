@@ -63,3 +63,29 @@ def test_usd_needs_a_price_and_tokens_do_not():
     assert Budget(USD, 5).unit_per_token({"usd_per_mtok": 3}) == 3 / 1_000_000
     with pytest.raises(budget.BudgetError):
         Budget(USD, 5).unit_per_token({})
+
+
+@pytest.mark.parametrize("config", [
+    {"default_usd": "oops"},
+    {"default_usd": None},
+    {"plan_ceiling_tokens": "lots"},
+])
+def test_non_numeric_config_is_a_budget_error(config):
+    with pytest.raises(budget.BudgetError):
+        budget.resolve_budget("", "enterprise", config)
+
+
+def test_numeric_config_strings_are_still_accepted():
+    assert budget.resolve_budget("", "enterprise", {"default_usd": "3"}) == Budget(USD, 3.0)
+    assert budget.resolve_budget("50%", "subscription", {"plan_ceiling_tokens": "1000"}) == Budget(TOKENS, 500)
+
+
+def test_non_numeric_usd_price_is_a_budget_error():
+    with pytest.raises(budget.BudgetError):
+        Budget(USD, 5).unit_per_token({"usd_per_mtok": "cheap"})
+
+
+@pytest.mark.parametrize("amount", ["100", None, True])
+def test_saved_budget_amount_must_be_a_number(amount):
+    with pytest.raises(budget.BudgetError):
+        Budget.from_json({"unit": "tokens", "amount": amount})

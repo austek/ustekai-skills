@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
-from auditlib.budget import Budget
+from auditlib.budget import Budget, saved_number
 from auditlib.errors import AuditError, StateError
 
 SOFT_LIMIT = 0.9
@@ -96,8 +96,8 @@ def _fields(data: Mapping) -> dict:
     return {
         "budget": Budget.from_json(data["budget"]),
         "root": data.get("root", ""),
-        "unit_per_token": data.get("unit_per_token", 1.0),
-        "spent": data["spent"],
+        "unit_per_token": saved_number(data.get("unit_per_token", 1.0), "unit_per_token"),
+        "spent": saved_number(data["spent"], "spent"),
         "units": {u: UnitStatus(s) for u, s in data["units"].items()},
         "meta": {u: _meta(m) for u, m in data.get("units_meta", {}).items()},
         "lanes": tuple(data.get("lanes", ())),
