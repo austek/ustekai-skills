@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -322,14 +323,18 @@ def test_yaml_block_scalar_lines_are_content(source, expected):
     assert strip("a.yml", source) == expected
 
 
-def test_yaml_block_check_reads_the_line_only_at_a_block_header(monkeypatch):
-    from stripper import literals
+def _strip_seconds(source):
+    start = time.perf_counter()
+    assert strip("a.yml", source) == source
+    return time.perf_counter() - start
 
-    def unexpected_read(source, i):
-        raise AssertionError(f"line prefix read at {i} without a block header")
 
-    monkeypatch.setattr(literals, "_line_before", unexpected_read)
-    assert literals._yaml_block("key: " + "x" * 50 + "\n", 20, str) is None
+@pytest.mark.parametrize("unit", ["a | ", "a > "])
+def test_yaml_long_line_of_block_indicators_strips_in_linear_time(unit):
+    size = 60_000
+    plain = _strip_seconds("key: " + "x" * size + "\n")
+    indicators = _strip_seconds("key: " + unit * (size // len(unit)) + "\n")
+    assert indicators < 8 * plain + 0.5
 
 
 def test_yaml_apostrophe_inside_a_plain_scalar_opens_no_string():

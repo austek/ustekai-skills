@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import fnmatch
+import functools
 import posixpath
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
@@ -91,21 +92,27 @@ def _ignore_rule(line: str) -> IgnoreRule | None:
         raise UsageError(f"invalid .auditignore pattern {line.strip()!r}: {e}") from e
 
 
-def ignore_rules(lines: list[str]) -> list[IgnoreRule]:
+def ignore_rules(lines: list[str]) -> tuple[IgnoreRule, ...]:
     """Compile ``.gitignore``-style lines: comments, ``!`` negation, ``dir/`` and root-anchored ``/x``."""
-    return [rule for rule in map(_ignore_rule, lines) if rule]
+    return tuple(rule for rule in map(_ignore_rule, lines) if rule)
 
 
-def _last_verdict(path: str, rules: list[IgnoreRule], is_dir: bool) -> bool:
+def _last_verdict(path: str, rules: Sequence[IgnoreRule], is_dir: bool) -> bool:
     matching = (r for r in reversed(rules) if (is_dir or not r.dir_only) and r.pattern.match(path))
     return next((not r.negated for r in matching), False)
 
 
-def is_ignored(path: str, rules: list[IgnoreRule]) -> bool:
-    """Whether git would ignore file ``path``; a file under an ignored directory cannot be re-included."""
-    parts = path.split("/")
+@functools.lru_cache(maxsize=65_536)
+def _parents_ignored(dir_prefix: str, rules: tuple[IgnoreRule, ...]) -> bool:
+    parts = dir_prefix.split("/")
     parents = ("/".join(parts[:n]) for n in range(1, len(parts)))
-    return any(_last_verdict(d, rules, True) for d in parents) or _last_verdict(path, rules, False)
+    return any(_last_verdict(d, rules, True) for d in parents)
+
+
+def is_ignored(path: str, rules: Sequence[IgnoreRule]) -> bool:
+    """Whether git would ignore file ``path``; a file under an ignored directory cannot be re-included."""
+    frozen = tuple(rules)
+    return _parents_ignored(path[: path.rfind("/") + 1], frozen) or _last_verdict(path, frozen, False)
 
 
 def is_binary(head: bytes) -> bool:

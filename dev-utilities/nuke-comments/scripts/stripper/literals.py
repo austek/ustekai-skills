@@ -53,7 +53,6 @@ _LUA_LONG_STRING = re.compile(r"\[(=*)\[[\s\S]*?\]\1\]")
 _EXPANSION_TOKENS = re.compile(r"\\.|'[^']*'|\$\{|\}")
 _CSHARP_VERBATIM = re.compile(r'"(?:[^"]|"")*"')
 _YAML_BLOCK_HEADER = re.compile(r"[|>][1-9+-]{0,2}(?=[ \t]|\r?\n|$)")
-_YAML_BLOCK_OWNER = re.compile(r"(?:^|[ \t])[-?]$|:$")
 _YAML_INDENT = re.compile(r"[ \t]*(?:-[ \t]+)*")
 _PAIRS = {"(": ")", "[": "]", "{": "}", "<": ">"}
 _PERL_QUOTE_LIKE = re.compile(r"(?<![\w$@%&>-])(s|tr|y|m|qr)(?=[^\w\s)\]}>,;=])")
@@ -209,13 +208,24 @@ def _yaml_block_end(source: str, j: int, owner_indent: int) -> int:
     return j
 
 
+def _space_start(source: str, i: int) -> int:
+    k = i
+    while k and source[k - 1] != "\n" and source[k - 1].isspace():
+        k -= 1
+    return k
+
+
+def _owns_block(source: str, i: int) -> bool:
+    k = _space_start(source, i)
+    mark = source[k - 1] if k else "\n"
+    return mark == ":" or (mark in "-?" and (k < 2 or source[k - 2] in " \t\n"))
+
+
 def _yaml_block(source: str, i: int, rescan: Rescan) -> Span | None:
     header = _YAML_BLOCK_HEADER.match(source, i)
-    if not header:
+    if not header or not _owns_block(source, i):
         return None
     before = _line_before(source, i).rstrip()
-    if not _YAML_BLOCK_OWNER.search(before):
-        return None
     owner_indent = min(len(_YAML_INDENT.match(before).group(0)), len(before) - 1)
     eol = _line_end(source, header.end())
     end = _yaml_block_end(source, eol, owner_indent)

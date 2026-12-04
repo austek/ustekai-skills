@@ -182,6 +182,21 @@ def test_auditignore_follows_gitignore_rules(lines, path, ignored):
     assert plan.is_ignored(path, plan.ignore_rules(lines)) is ignored
 
 
+class CountingPattern:
+    def __init__(self):
+        self.seen = []
+
+    def match(self, path):
+        self.seen.append(path)
+
+
+def test_sibling_files_check_each_parent_directory_once():
+    pattern = CountingPattern()
+    rules = (plan.IgnoreRule(pattern, False, True),)
+    assert not any(plan.is_ignored(f"a/b/c/f{i}.py", rules) for i in range(100))
+    assert sorted(pattern.seen) == ["a", "a/b", "a/b/c"]
+
+
 @pytest.mark.parametrize("line", ["[z-a].py", "a/[\\]b"])
 def test_invalid_auditignore_pattern_is_a_usage_error(line):
     with pytest.raises(UsageError, match=re.escape(repr(line))):

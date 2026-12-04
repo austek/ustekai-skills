@@ -119,12 +119,12 @@ def ensure_git_excluded(root: Path) -> None:
     exclude.write_text(current + sep + "\n".join(missing) + "\n")
 
 
-def _auditignore(root: Path) -> list:
+def _auditignore(root: Path) -> tuple:
     path = root / ".auditignore"
     try:
         return plan.ignore_rules(path.read_text(encoding="utf-8").splitlines())
     except FileNotFoundError:
-        return []
+        return ()
     except (OSError, UnicodeError) as e:
         raise UsageError(f"cannot read {path}: {e}") from e
 

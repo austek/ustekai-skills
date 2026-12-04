@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -56,22 +57,42 @@ class Budget:
         return self.unit is BudgetUnit.USD and account == "subscription"
 
 
-def saved_number(value: object, what: str) -> float:
-    """Return ``value`` if it is an int or float; raise ``BudgetError`` for anything else, booleans included."""
+def saved_number(value: object, what: str, *, zero_ok: bool = False) -> float:
+    """Return ``value`` if it is a finite int or float above zero (or zero when ``zero_ok``); else raise ``BudgetError``."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise BudgetError(f"{what} must be a number, not {value!r}")
-    return value
+    return _bounded(value, what, zero_ok=zero_ok)
+
+
+def _bounded(value: float, what: str, *, zero_ok: bool = False) -> float:
+    if _finite(value) and (value > 0 or (zero_ok and value == 0)):
+        return value
+    raise BudgetError(f"{what} must be a finite {'non-negative' if zero_ok else 'positive'} number, not {value!r}")
+
+
+def _finite(value: float) -> bool:
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def _config_number(config: Mapping, key: str, default: float) -> float:
+    if key not in config:
+        return default
+    what = f"{key} in ~/.config/audit/config.json"
+    value = config[key]
+    if isinstance(value, bool):
+        raise BudgetError(f"{what} must be a number, not {value!r}")
     try:
-        return float(config.get(key, default))
-    except (TypeError, ValueError) as e:
-        raise BudgetError(f"{key} in ~/.config/audit/config.json must be a number, not {config.get(key)!r}") from e
+        return _bounded(float(value), what)
+    except (TypeError, ValueError, OverflowError) as e:
+        raise BudgetError(f"{what} must be a number, not {value!r}") from e
 
 
 def _tokens(amount: float) -> Budget:
-    return Budget(BudgetUnit.TOKENS, int(amount))
+    whole = int(_bounded(amount, "token budget", zero_ok=True))
+    return Budget(BudgetUnit.TOKENS, _bounded(whole, "token budget"))
 
 
 def detect_account(env: Mapping) -> str:
@@ -80,7 +101,7 @@ def detect_account(env: Mapping) -> str:
 
 def _usd(rest: str) -> Budget:
     try:
-        return Budget(BudgetUnit.USD, float(rest))
+        return Budget(BudgetUnit.USD, _bounded(float(rest), "usd budget"))
     except ValueError as e:
         raise BudgetError(f"unparseable usd budget: ${rest}") from e
 
@@ -89,7 +110,7 @@ def _percent(number: str, ceiling: float | None) -> Budget:
     if not ceiling:
         raise BudgetError("percent budgets need plan_ceiling_tokens in ~/.config/audit/config.json")
     try:
-        return _tokens(ceiling * float(number) / 100)
+        return _tokens(ceiling * _bounded(float(number), "percent budget") / 100)
     except ValueError as e:
         raise BudgetError(f"unparseable percent budget: {number}%") from e
 

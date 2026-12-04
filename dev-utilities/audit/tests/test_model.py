@@ -65,8 +65,23 @@ def test_mark_lane_records_each_lane_once():
     assert st.lanes_done == ("deps",) and st.spent == 5
 
 
-@pytest.mark.parametrize("field, value", [("spent", "0"), ("spent", None), ("unit_per_token", "1")])
+@pytest.mark.parametrize("field, value", [
+    ("spent", "0"),
+    ("spent", None),
+    ("spent", float("nan")),
+    ("spent", float("inf")),
+    ("spent", -1),
+    ("unit_per_token", "1"),
+    ("unit_per_token", True),
+    ("unit_per_token", float("inf")),
+    ("unit_per_token", 0),
+])
 def test_non_numeric_saved_spend_is_a_state_error(field, value):
     data = {**state().to_json(), field: value}
     with pytest.raises(StateError):
         model.from_json(data)
+
+
+def test_zero_saved_spend_round_trips():
+    st = state(spent=0)
+    assert model.from_json(st.to_json()) == st

@@ -85,7 +85,37 @@ def test_non_numeric_usd_price_is_a_budget_error():
         Budget(USD, 5).unit_per_token({"usd_per_mtok": "cheap"})
 
 
-@pytest.mark.parametrize("amount", ["100", None, True])
+@pytest.mark.parametrize("value", [True, "inf", "nan", float("inf"), float("nan"), pytest.param(10**400, id="huge"), -100, 0])
+@pytest.mark.parametrize("arg", ["", "50%", "100k"])
+def test_bad_plan_ceiling_is_a_budget_error(value, arg):
+    with pytest.raises(budget.BudgetError):
+        budget.resolve_budget(arg, "subscription", {"plan_ceiling_tokens": value})
+
+
+@pytest.mark.parametrize("value", [True, "inf", "nan", "1e400", -5, 0])
+def test_bad_default_usd_is_a_budget_error(value):
+    with pytest.raises(budget.BudgetError):
+        budget.resolve_budget("", "enterprise", {"default_usd": value})
+
+
+@pytest.mark.parametrize("value", [True, "inf", "nan", -3, 0])
+def test_bad_usd_price_is_a_budget_error(value):
+    with pytest.raises(budget.BudgetError):
+        Budget(USD, 5).unit_per_token({"usd_per_mtok": value})
+
+
+@pytest.mark.parametrize("text", ["inf%", "nan%", "$inf", "$nan", "$-5", "0", "0.5"])
+def test_non_finite_or_empty_budget_text_is_a_budget_error(text):
+    with pytest.raises(budget.BudgetError):
+        budget.parse_budget(text, 1_000_000)
+
+
+def test_percent_overflowing_the_ceiling_is_a_budget_error():
+    with pytest.raises(budget.BudgetError):
+        budget.parse_budget("1e308%", 1e308)
+
+
+@pytest.mark.parametrize("amount", ["100", None, True, float("inf"), float("nan"), pytest.param(10**400, id="huge"), -1, 0])
 def test_saved_budget_amount_must_be_a_number(amount):
     with pytest.raises(budget.BudgetError):
         Budget.from_json({"unit": "tokens", "amount": amount})
