@@ -44,6 +44,8 @@ Then enable whichever plugins you want:
   only in the terminal; web and mobile get the printed text.
 - `architecture` — deep-module design, domain modeling, architecture
   improvement, spikes, design docs, and scaffolding a repo from a reference.
+  `improve-codebase-architecture` uses `productivity`'s `grilling` when
+  installed.
 - `productivity` — plan-sharpening interviews, agent handoffs, and
   questionnaire generation. `grill-with-docs` needs the `architecture` plugin
   for its glossary and ADR writing.

@@ -55,7 +55,7 @@ Sections in this order. Every section is required; write "None" when empty.
 
 ## 4. Publish
 
-Save the draft to the resolved draft location. Publishing to a wiki or tracker is outward-facing: show the draft and wait for a yes. Create follow-up tickets with the resolved ticket skill.
+Save the draft to the resolved draft location. Publishing to a wiki or tracker is outward-facing: show the draft and wait for a yes. List the follow-up tickets and wait for a separate yes before creating them with the resolved ticket skill.
 
 ## Common mistakes
 

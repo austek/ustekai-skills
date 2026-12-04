@@ -18,8 +18,8 @@ Look these up in the user's `CLAUDE.md` or any installed house-conventions skill
 
 ## 1. Gates
 
-1. **Approved design.** A design doc with Status Accepted. Without one, stop and write it first.
-2. **Repo or module?** Work that fits an existing module or service gets no scaffold: follow that codebase's own module conventions and stop here. A standalone repo continues below.
+1. **Repo or module?** Work that fits an existing module or service gets no scaffold: follow that codebase's own module conventions and stop here. A standalone repo continues below.
+2. **Approved design.** A design doc with Status Accepted, or the user's explicit confirmation that its stakeholders signed off. Without either, stop and write it first.
 
 ## 2. Copy, never recall
 
