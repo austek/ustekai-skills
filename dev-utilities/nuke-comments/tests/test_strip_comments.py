@@ -1,6 +1,6 @@
+import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -35,13 +35,26 @@ def test_failed_temp_write_leaves_no_temp_file(tmp_path, monkeypatch):
     target = tmp_path / "a.c"
     target.write_text("int x;\n")
 
-    def fail(self, data):
-        raise OSError("disk full")
+    real_fdopen = os.fdopen
 
-    monkeypatch.setattr(tempfile._TemporaryFileWrapper, "write", fail, raising=False)
+    class FullDisk:
+        def __init__(self, fd, mode):
+            self.file = real_fdopen(fd, mode)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.file.close()
+
+        def write(self, data):
+            raise OSError("disk full")
+
+    monkeypatch.setattr(os, "fdopen", FullDisk)
     with pytest.raises(OSError, match="disk full"):
         strip_comments._write_atomically(target, "int y;\n")
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.c"]
+    assert target.read_text() == "int x;\n"
 
 
 def test_in_place_exits_non_zero_when_a_file_cannot_be_read(tmp_path):
