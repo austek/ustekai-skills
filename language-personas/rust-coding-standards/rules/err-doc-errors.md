@@ -34,8 +34,9 @@ pub fn load_config(path: &Path) -> Result<Config, ConfigError> {
 ///
 /// ```
 /// # use mylib::{load_config, ConfigError};
+/// # use std::path::Path;
 /// # fn main() -> Result<(), ConfigError> {
-/// let config = load_config("app.toml")?;
+/// let config = load_config(Path::new("app.toml"))?;
 /// # Ok(())
 /// # }
 /// ```

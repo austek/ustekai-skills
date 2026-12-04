@@ -47,7 +47,7 @@ println!("{:?}", shared.lock().unwrap()); // All values present
 
 ## Notes
 - If a thread panics while holding the lock, the `Mutex` becomes "poisoned"; `lock()` then returns `Err`. Recover with `poisoned.into_inner()` (or `.unwrap_or_else(|e| e.into_inner())`) if the data is still usable, rather than propagating the panic further.
-- `parking_lot::Mutex` is a common drop-in replacement: it never poisons (the guard is returned directly, no `Result` to unwrap), is smaller (1 byte vs 40+), and performs better under contention.
+- `parking_lot::Mutex` is a common drop-in replacement: it never poisons (the guard is returned directly, no `Result` to unwrap), and its raw lock is a single byte (std's futex-based `Mutex`, since Rust 1.62, is a few bytes on Linux, so the size gap is now small).
 - Decision guide: single-threaded interior mutability → `RefCell<T>`; shared mutable state across threads → `Mutex<T>`; many readers, few writers → `RwLock<T>`.
 
 ## References

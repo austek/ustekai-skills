@@ -23,6 +23,7 @@ let (tx, mut rx) = mpsc::channel::<Event>(100);
 ## Good Example
 ```rust
 use tokio::sync::broadcast;
+use tokio::sync::broadcast::error::RecvError;
 
 // broadcast delivers to ALL subscribers
 let (tx, _) = broadcast::channel::<Event>(100);
@@ -31,14 +32,22 @@ let mut rx1 = tx.subscribe();
 let mut rx2 = tx.subscribe();
 
 tokio::spawn(async move {
-    while let Ok(event) = rx1.recv().await {
-        handle_in_logger(event);
+    loop {
+        match rx1.recv().await {
+            Ok(event) => handle_in_logger(event),
+            Err(RecvError::Lagged(missed)) => tracing::warn!(missed, "logger lagged"),
+            Err(RecvError::Closed) => break,
+        }
     }
 });
 
 tokio::spawn(async move {
-    while let Ok(event) = rx2.recv().await {
-        handle_in_metrics(event);
+    loop {
+        match rx2.recv().await {
+            Ok(event) => handle_in_metrics(event),
+            Err(RecvError::Lagged(missed)) => tracing::warn!(missed, "metrics lagged"),
+            Err(RecvError::Closed) => break,
+        }
     }
 });
 

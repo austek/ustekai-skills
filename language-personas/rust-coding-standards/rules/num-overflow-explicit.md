@@ -35,7 +35,7 @@ fn increment_saturating(c: u8) -> u8 {
 - `saturating_*` returns `T` clamped at the type's bounds — use when clamping is itself the correct behavior.
 - `wrapping_*` returns `T` with modular arithmetic — use only when wraparound is intentional (checksums, ring buffer indices).
 - `overflowing_*` returns `(T, bool)` — use when both the result and the overflow flag are needed, e.g. for carry propagation.
-- All four families exist for every primitive integer type and every arithmetic operation (`add`, `sub`, `mul`, `div`, `shl`, `shr`).
+- All four families exist for every primitive integer type for `add`, `sub`, `mul`, and `div`; shifts (`shl`, `shr`) have only the `checked_`, `wrapping_`, and `overflowing_` forms.
 
 ## References
 - [num-saturating-clamp](num-saturating-clamp.md)

@@ -25,19 +25,19 @@ async fn bad_update(state: &Mutex<State>) {
 
 ## Good Example
 ```rust
-use tokio::sync::Mutex;
+use std::sync::Mutex;
 
 async fn good_update(state: &Mutex<State>) {
     // Async work happens with no lock held.
     let data = fetch_from_network().await;
     // Lock scope covers only the synchronous write.
-    state.lock().await.value = data;
+    state.lock().unwrap().value = data;
 }
 ```
 
 ## Notes
 - Prefer `std::sync::Mutex` over `tokio::sync::Mutex` for any critical section that never spans an `.await` — it's simpler and faster, and reaching for the async version at all is usually a sign the critical section is too wide.
-- When data must be read before an async operation, extract it in a scoped block so the guard drops before the `.await`: `let id = { state.lock().await.id.clone() };` followed by the async call.
+- When data must be read before an async operation, extract it in a scoped block so the guard drops before the `.await`: `let id = { state.lock().unwrap().id.clone() };` with the `std::sync::Mutex` above (`state.lock().await` with a `tokio::sync::Mutex`), followed by the async call.
 - Message passing (send the update to an owning task over `mpsc` instead of writing through a shared lock) removes the lock from the async path entirely, at the cost of an extra hop.
 - `RwLock` doesn't change the rule — even a read guard held across an `.await` blocks every writer waiting behind it, and a common bug is a reader that upgrades to expecting a write later without ever dropping the read guard.
 - A held guard that never gets released because the future holding it is dropped mid-poll (cancellation) is a related but distinct failure mode — see the companion rule on cancellation-safety in `select!`.

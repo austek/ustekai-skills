@@ -29,10 +29,26 @@ struct DatabaseSession {
 
 ## Good Example
 ```rust
-struct Transaction; // commits on drop
+struct Transaction {
+    committed: bool,
+}
+
+impl Transaction {
+    fn commit(mut self) {
+        self.finish(); // Drop runs next and sees `committed`, so no second commit
+    }
+
+    fn finish(&mut self) {
+        if !self.committed {
+            println!("transaction committed");
+            self.committed = true;
+        }
+    }
+}
+
 impl Drop for Transaction {
     fn drop(&mut self) {
-        println!("transaction committed");
+        self.finish(); // commits on drop unless commit() already ran
     }
 }
 
@@ -47,8 +63,8 @@ struct DatabaseSession {
 // drop explicitly:
 fn process(conn: Connection, txn: Transaction, guard: LockGuard) {
     do_work(&txn);
-    drop(guard);   // Release lock explicitly before txn commits
-    txn.commit();  // Runs before conn closes
+    txn.commit();  // Commits while the lock is still held
+    drop(guard);   // Releases the lock only after the commit
 } // conn drops here
 ```
 

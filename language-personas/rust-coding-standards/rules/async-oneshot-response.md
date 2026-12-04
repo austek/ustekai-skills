@@ -34,7 +34,7 @@ let response = rx.await?;
 ## Notes
 - Sending on a `oneshot::Sender` whose `Receiver` was dropped returns `Err` with the value back; receiving on a `Receiver` whose `Sender` was dropped without sending returns `Err(RecvError)` — both are ordinary, expected outcomes to match on, not panics.
 - `tx.is_closed()` lets the sender skip an expensive computation once it knows the receiver already gave up waiting, instead of computing a result nobody will read.
-- Wrap `rx.await` in `tokio::time::timeout` when the responder might never reply — an unbounded await on a `oneshot::Receiver` blocks forever if the sending task panics or hangs before calling `send`.
+- Wrap `rx.await` in `tokio::time::timeout` when the responder might never reply — an unbounded await on a `oneshot::Receiver` waits forever if the sending task hangs while still holding the `Sender`; a panic that unwinds drops the `Sender`, so the receiver gets `Err(RecvError)` instead.
 - The request-carries-its-own-reply-channel pattern (an enum variant holding both the request payload and a `oneshot::Sender` for the reply) is the standard actor-style RPC shape paired with an `mpsc` command channel.
 - `oneshot::Sender` is not `Clone` — if more than one reply is conceptually possible, the shape has outgrown `oneshot` and needs `mpsc` or `broadcast` instead.
 

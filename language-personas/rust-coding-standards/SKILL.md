@@ -617,7 +617,7 @@ fn process(input: Option<String>) -> Option<u32> {
     if n == 0 {
         return None;
     }
-    Some(n * 2)
+    n.checked_mul(2)
 }
 ```
 
@@ -685,8 +685,8 @@ pub fn send(req: Request) -> Result<Response, HttpError> {
 ### Compiler Optimization
 ```rust
 #[inline]
-pub fn is_ascii_digit(b: u8) -> bool {
-    b >= b'0' && b <= b'9'
+pub fn digit_value(b: u8) -> Option<u8> {
+    b.is_ascii_digit().then(|| b - b'0')
 }
 ```
 

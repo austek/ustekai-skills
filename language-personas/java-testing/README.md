@@ -78,7 +78,7 @@ Testcontainers rules moved to `jvm-testing`.
 ## Related
 
 - [java-coding-standards](../java-coding-standards/README.md) - General Java coding standards and best practices
-- [java-tooling](../java-tooling/README.md) - Build, static analysis, CI quality gate, dependency management, and formatting rules
+- [java-tooling](../java-tooling/README.md) - Static analysis, CI quality gate, and formatting rules
 
 ## Usage
 

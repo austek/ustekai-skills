@@ -38,7 +38,7 @@ let posts = get_user_posts(UserId(1), PostId(42));
 
 ## Notes
 - Derive `Debug, Clone, Copy, PartialEq, Eq, Hash` as a baseline; add `PartialOrd, Ord` only if the ID needs sorting or a `BTreeMap` key.
-- `#[serde(transparent)]` serializes the newtype as its bare inner value (`123`, not `{"0": 123}`), so JSON compatibility is unaffected.
+- Serde already writes a derived newtype struct as its bare inner value (`123`) in JSON; `#[serde(transparent)]` makes that guarantee hold in every format, because the newtype then (de)serializes exactly as its inner type does.
 - For string-backed IDs (UUIDs, slugs), validate at construction (`SessionId::parse`) rather than accepting an arbitrary `String`.
 - A `macro_rules!` helper that defines the derive list and `From`/`new`/`get` once keeps many sibling ID types consistent without hand-duplicating boilerplate.
 

@@ -35,7 +35,7 @@ This skill provides 223 rules across 23 categories:
 ## Structure
 
 ```
-skills/rust-coding-standards/
+language-personas/rust-coding-standards/
 ├── SKILL.md              # Skill overview with all rule summaries
 ├── metadata.json          # Metadata (version, description)
 ├── NOTICE.md              # MIT attribution to leonardomso/rust-skills

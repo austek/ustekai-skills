@@ -26,14 +26,27 @@ class OrderRepositoryTest {
 
 ## Good Example
 ```java
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import org.junit.jupiter.api.AfterEach;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
 @Testcontainers
 class OrderRepositoryTest {
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16"); // static: one startup for the whole class
 
     @AfterEach
-    void cleanUp() {
-        jdbcTemplate.execute("TRUNCATE orders CASCADE"); // explicit per-test isolation, container itself is shared
+    void cleanUp() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+             Statement statement = connection.createStatement()) {
+            statement.execute("TRUNCATE orders CASCADE"); // explicit per-test isolation, container itself is shared
+        }
     }
 }
 ```
