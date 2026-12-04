@@ -13,7 +13,7 @@ One decision per page. A design doc is the ADR block plus the design sections th
 
 Look these up in the user's `CLAUDE.md` or any installed house-conventions skill. Ask once if neither answers.
 
-- **Title and location:** if the target context has `docs/adr/` (where `/architecture:domain-modeling` writes ADRs: the repo root, or `src/<context>/` when `CONTEXT-MAP.md` routes there), the next `NNNN-<decision>.md` there; otherwise default `docs/decisions/YYYY-MM-DD-<decision>.md` in the repo. A page in `docs/adr/` opens with that skill's `ADR-FORMAT.md` block (title, then the decision in 1-3 sentences) above the Header, so both skills' ADRs read alike.
+- **Title and location:** if the repo uses `/architecture:domain-modeling` (a `CONTEXT.md`, a `CONTEXT-MAP.md` or a `docs/adr/`), write the next `NNNN-<decision>.md` in the target context's `docs/adr/`: the repo root, or `src/<context>/` when `CONTEXT-MAP.md` routes there. Create that directory when it is absent and start at `0001`, so the page stays in the context's ADR sequence. Otherwise default to `docs/decisions/YYYY-MM-DD-<decision>.md` in the repo. A page in `docs/adr/` opens with that skill's `ADR-FORMAT.md` block (title, then the decision in 1-3 sentences) above the Header, so both skills' ADRs read alike.
 - **Diagram syntax:** use what the target renders. Mermaid for repo markdown and GitHub. PlantUML (C4-PlantUML) for wikis that have a PlantUML macro.
 - **Architecture model:** an existing model (Structurizr, a C4 workspace) to link instead of redrawing.
 - **Stakeholder roles and names:** who signs off.
