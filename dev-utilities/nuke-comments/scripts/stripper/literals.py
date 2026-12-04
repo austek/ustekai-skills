@@ -42,6 +42,13 @@ _HEREDOC = re.compile(
     r"""(?<!<)<<(?!<)(-)?[ \t]*\\?(['"]?)([A-Za-z_]\w*)\2(?=[\s;&|<>()])"""
     r"""([^\n]*\n)((?:[^\n]*\n)*?(?(1)\t*)\3(?=\r?\n|$))"""
 )
+# Ruby and Perl: `<<~` and Ruby's `<<-` allow an indented terminator. Right after a word, `arr<<x` is a shift
+# and only an all-caps terminator, as in `print OUT<<EOT`, opens a heredoc.
+_SCRIPT_HEREDOC = re.compile(
+    r"""(?:(?<![<\w)\]])|(?<=\w)(?=<<[-~]?['"`]?[A-Z_][A-Z0-9_]*['"`]?(?!\w)))"""
+    r"""<<([-~])?(['"`]?)([A-Za-z_]\w*)\2(?!\w)"""
+    r"""([^\n]*\n)((?:[^\n]*\n)*?(?(1)[ \t]*)\3(?=\r?\n|$))"""
+)
 _LUA_LONG_STRING = re.compile(r"\[(=*)\[[\s\S]*?\]\1\]")
 _EXPANSION_TOKENS = re.compile(r"\\.|'[^']*'|\$\{|\}")
 _CSHARP_VERBATIM = re.compile(r'"(?:[^"]|"")*"')
@@ -60,6 +67,7 @@ _KEYWORD_BEFORE_STRING = re.compile(
     r"(?<![.\w$])(?:return|typeof|case|throw|in|of|yield|await|else|do|void|delete|new|default)$"
 )
 _WORD_CHAR = re.compile(r"[\w$]")
+_WORD_THEN_PRIMES = re.compile(r"[\w$]'*\Z")
 _NOT_LINE_BREAK = re.compile(r"[^\r\n]")
 
 
@@ -132,7 +140,9 @@ def line_opener(source: str, i: int, syntax: Syntax) -> str | None:
 
 
 def _word_apostrophe(source: str, i: int, syntax: Syntax) -> bool:
-    if not syntax.apostrophe_in_words or source[i] != "'" or not _WORD_CHAR.match(source[i - 1 : i]):
+    if not syntax.apostrophe_in_words or source[i] != "'":
+        return False
+    if not _WORD_THEN_PRIMES.search(source, max(i - 64, 0), i):
         return False
     return not _KEYWORD_BEFORE_STRING.search(source, max(i - 16, 0), i)
 
@@ -183,6 +193,7 @@ def _csharp_string(source: str, i: int) -> re.Match[str] | None:
 
 _MATCHED_STRINGS: dict[Verbatim, Callable[[str, int], re.Match[str] | None]] = {
     Verbatim.TRIPLE_DOUBLE: _TRIPLE_DOUBLE.match,
+    Verbatim.TEXT_BLOCK: _TRIPLE_DOUBLE_ESCAPED.match,
     Verbatim.DART: _dart_string,
     Verbatim.SWIFT: _swift_string,
     Verbatim.CSHARP: _csharp_string,
@@ -210,18 +221,20 @@ def _yaml_block(source: str, i: int, rescan: Rescan) -> Span | None:
     return Span(end - i, source[i : header.end()] + rescan(source[header.end() : eol]) + source[eol:end])
 
 
-def _heredoc(source: str, i: int, rescan: Rescan) -> Span | None:
-    found = _HEREDOC.match(source, i)
+def _heredoc(source: str, i: int, rescan: Rescan, pattern: re.Pattern[str]) -> Span | None:
+    found = pattern.match(source, i)
     if not found:
         return None
-    # The rest of the header line is ordinary shell, so a comment there is removed; the body is kept.
+    # The rest of the header line is ordinary code, so a comment there is removed; the body is kept.
     header = source[i : found.start(4)] + rescan(found.group(4))
     return Span(len(found.group(0)), header + found.group(5))
 
 
 def _verbatim(source: str, i: int, kind: Verbatim, rescan: Rescan) -> Span | None:
     if kind is Verbatim.HEREDOC:
-        return _heredoc(source, i, rescan)
+        return _heredoc(source, i, rescan, _HEREDOC)
+    if kind is Verbatim.SCRIPT_HEREDOC:
+        return _heredoc(source, i, rescan, _SCRIPT_HEREDOC)
     if kind is Verbatim.YAML_BLOCK:
         return _yaml_block(source, i, rescan)
     return _whole(_MATCHED_STRINGS[kind](source, i))
@@ -286,8 +299,9 @@ def _js_regex(source: str, i: int, out: Sequence[str]) -> Span | None:
 
 def literal_span(source: str, i: int, out: Sequence[str], syntax: Syntax, rescan: Rescan) -> Span | None:
     """Return the literal at ``i`` whose text is emitted without being scanned for comments, or None."""
-    if syntax.verbatim is not None:
-        return _verbatim(source, i, syntax.verbatim, rescan)
+    found = None if syntax.verbatim is None else _verbatim(source, i, syntax.verbatim, rescan)
+    if found is not None:
+        return found
     if syntax.long_bracket:
         return _whole(_LUA_LONG_STRING.match(source, i))
     if syntax.regex_literal is RegexLiteral.JS:

@@ -16,7 +16,9 @@ class Verbatim(Enum):
     DART = "dart"
     SWIFT = "swift"
     CSHARP = "csharp"
+    TEXT_BLOCK = "text_block"
     HEREDOC = "heredoc"
+    SCRIPT_HEREDOC = "script_heredoc"
     YAML_BLOCK = "yaml_block"
 
 
@@ -73,11 +75,12 @@ SYNTAXES: tuple[Syntax, ...] = (
     Syntax(exts=frozenset({".rs"}), line=("//",), block=_C_BLOCK, nest_block=True, raw_string=RawString.RUST),
     Syntax(
         exts=frozenset({
-            ".c", ".h", ".cpp", ".hpp", ".cc", ".cxx", ".java", ".proto", ".go", ".php", ".zig", ".jsonc",
+            ".c", ".h", ".cpp", ".hpp", ".cc", ".cxx", ".proto", ".go", ".php", ".zig", ".jsonc",
         }),
         line=("//",),
         block=_C_BLOCK,
     ),
+    Syntax(exts=frozenset({".java"}), line=("//",), block=_C_BLOCK, verbatim=Verbatim.TEXT_BLOCK),
     Syntax(exts=frozenset({".cs"}), line=("//",), block=_C_BLOCK, verbatim=Verbatim.CSHARP),
     Syntax(
         exts=frozenset({".scala", ".kt", ".kts"}),
@@ -101,6 +104,7 @@ SYNTAXES: tuple[Syntax, ...] = (
         exts=frozenset({".rb"}),
         line=("#",),
         raw_string=RawString.PYTHON,
+        verbatim=Verbatim.SCRIPT_HEREDOC,
         regex_literal=RegexLiteral.RUBY,
         docs=ScriptDocs(
             doc_block=re.compile(r"=begin\b(?:[\s\S]*?^=end\b[^\n]*(?:\n|\Z)|[\s\S]*)", re.MULTILINE),
@@ -118,6 +122,7 @@ SYNTAXES: tuple[Syntax, ...] = (
         exts=frozenset({".pl", ".pm"}),
         line=("#",),
         raw_string=RawString.PYTHON,
+        verbatim=Verbatim.SCRIPT_HEREDOC,
         regex_literal=RegexLiteral.PERL,
         last_index_sigil=True,
         docs=ScriptDocs(
@@ -146,7 +151,7 @@ SYNTAXES: tuple[Syntax, ...] = (
     ),
     Syntax(exts=frozenset({".sql"}), line=("--",), block=_C_BLOCK, escape_prefix="Ee", double_escapes=False),
     Syntax(exts=frozenset({".lua"}), line=("--",), long_bracket=True),
-    Syntax(exts=frozenset({".hs"}), line=("--",), block=(("{-", "-}"),), nest_block=True),
+    Syntax(exts=frozenset({".hs"}), line=("--",), block=(("{-", "-}"),), nest_block=True, apostrophe_in_words=True),
 )
 
 

@@ -128,6 +128,32 @@ def test_jsx_expressions_split_by_a_slash_do_not_hide_a_comment():
     assert strip("a.tsx", source) == "<p>{a}/{b} {}</p>\nconst u = 'http://a';\n"
 
 
+@pytest.mark.parametrize("source, expected", [
+    ("s = foldl' f z xs -- sum\nt = 1 -- one\n", "s = foldl' f z xs \nt = 1 \n"),
+    ("go'' n = n {- x -}\nc = 'a' -- char\n", "go'' n = n \nc = 'a' \n"),
+])
+def test_haskell_primes_do_not_open_a_char_literal(source, expected):
+    assert strip("a.hs", source) == expected
+
+
+def test_a_java_text_block_keeps_its_slashes_and_quotes():
+    code = 'String s = """\n    {"u": "http://x"} \\""" // in\n    """; // gone\n'
+    assert strip("a.java", code) == 'String s = """\n    {"u": "http://x"} \\""" // in\n    """; \n'
+
+
+@pytest.mark.parametrize("name, source, expected", [
+    ("a.rb", "s = <<~SH # c\n  # keep\nSH\nx = 1 # gone\n", "s = <<~SH \n  # keep\nSH\nx = 1 \n"),
+    ("a.rb", "s = <<-'EOS'\n# keep\n  EOS\n", "s = <<-'EOS'\n# keep\n  EOS\n"),
+    ("a.rb", "a = b <<c # gone\n", "a = b <<c \n"),
+    ("a.rb", "arr<<x # gone\nx\n", "arr<<x \nx\n"),
+    ("a.pl", "print OUT<<EOT;\n#ifndef H\nEOT\n", "print OUT<<EOT;\n#ifndef H\nEOT\n"),
+    ("a.pl", 'print <<"EOF";\n# keep\nEOF\nmy $x; # gone\n', 'print <<"EOF";\n# keep\nEOF\nmy $x; \n'),
+    ("a.pl", "print <<~EOF;\n  # keep\n  EOF\n", "print <<~EOF;\n  # keep\n  EOF\n"),
+])
+def test_ruby_and_perl_heredoc_bodies_are_kept(name, source, expected):
+    assert strip(name, source) == expected
+
+
 def test_haskell_pragmas_are_kept():
     code = "{-# LANGUAGE OverloadedStrings #-}\nmain = pure ()\n"
     assert strip("a.hs", code) == code
