@@ -34,4 +34,4 @@ class UserValidationSuite extends munit.FunSuite:
 - `scalatest-munit-structure-nested-suites` still applies the same per-unit naming to each nested suite it composes.
 
 ## References
-- [ScalaTest — Suite naming conventions](https://www.scalatest.org/user_guide/selecting_a_style)
+- [ScalaTest — Selecting testing styles](https://www.scalatest.org/user_guide/selecting_a_style)

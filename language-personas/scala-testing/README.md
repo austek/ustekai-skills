@@ -17,7 +17,7 @@ This skill provides 22 rules across 5 categories:
 ## Structure
 
 ```
-skills/scala-testing/
+language-personas/scala-testing/
 ├── SKILL.md                        # Skill overview with quick reference
 ├── metadata.json                   # Metadata (version, description)
 ├── README.md                       # This file
@@ -72,4 +72,4 @@ skills/scala-testing/
 
 ## Usage
 
-This skill is automatically applied when working with test files (`**/*Spec.scala`, `**/*Test.scala`, `**/*Suite.scala`).
+This skill is automatically applied when working with test files (`**/*Spec.scala`, `**/*Test.scala`, `**/*Suite.scala`, `**/*Tests.scala`, `**/*Props.scala`, `**/src/test/**/*.scala`).

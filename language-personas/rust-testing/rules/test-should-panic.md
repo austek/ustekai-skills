@@ -48,7 +48,7 @@ fn non_empty_rejects_empty_vec() {
 ## Notes
 - The `expected` string only needs to be a substring of the actual panic message, not an exact match — this keeps the test resilient to minor wording changes while still confirming the right panic path was hit.
 - Reserve `#[should_panic]` for genuinely unrecoverable, programmer-error conditions. If the failure is something a caller should be able to handle — invalid user input, a malformed file — the function should return `Result` and the test should assert on `is_err()` instead; using panic for recoverable errors pushes error handling out of the type system.
-- A `#[should_panic]` test can still return a `Result` from setup code that uses `?`, as long as the actual panic happens before the function would otherwise return `Ok(())` — the `Ok(())` branch is simply never reached in a passing test.
+- A `#[should_panic]` test must return `()`; rustc rejects one that returns `Result`. Use `.unwrap()` in its setup, or write a `Result`-returning test that asserts on `Err` instead.
 - Without `expected`, the test passes on *any* panic in the function body, including one from an unrelated bug earlier in the setup — prefer the message-checked form whenever the panic message is stable enough to assert on.
 
 ## References

@@ -14,7 +14,7 @@ This skill provides 27 rules across 2 categories:
 ## Structure
 
 ```
-skills/rust-tooling/
+language-personas/rust-tooling/
 ├── SKILL.md              # Skill overview with quick reference
 ├── metadata.json          # Metadata (version, description)
 ├── NOTICE.md              # MIT attribution to leonardomso/rust-skills

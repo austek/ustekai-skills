@@ -24,7 +24,6 @@ nursery = "warn"
 significant_drop_tightening = "warn" # lock/guard held longer than needed
 redundant_clone = "warn"             # .clone() where a move would do
 use_self = "warn"                    # TypeName inside its own impl block should be Self
-redundant_else = "warn"              # else after a diverging if branch
 ```
 
 ```rust
@@ -36,7 +35,7 @@ impl MyStruct {
 ```
 
 ## Notes
-- `significant_drop_tightening` is particularly worth enabling in async code, since a lock guard held across an `.await` point (rather than dropped before it) is a common source of accidental contention or deadlock.
+- `significant_drop_tightening` flags a lock guard kept alive past its last use, which shortens critical sections. A guard held across an `.await` point is a different hazard, caught by the suspicious-group lint `await_holding_lock`, which is on by default.
 - Treat the nursery group as a lint catalog to sample from, not a toggle to flip — review what a candidate lint flags across the actual codebase before adding it, since "correct but unpolished" sometimes means genuinely noisy in specific patterns your code happens to use.
 - Because nursery lints move between releases — graduating to a stable group, getting reworked, or occasionally being removed — pin the clippy version used in CI so a nursery-lint change doesn't silently alter what counts as a passing build.
 - `redundant_clone` catches clones that a move would satisfy just as well; it pairs naturally with ownership-focused review, since the fix is usually to stop borrowing and just move the value.

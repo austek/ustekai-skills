@@ -34,7 +34,7 @@ class OrderServiceSuite extends munit.CatsEffectSuite:
 
 ## Notes
 - `CatsEffectSuite` also accepts a test body returning a plain `Unit` for synchronous tests in the same suite — it isn't all-or-nothing per suite.
-- Override `munitTimeout` on the suite to change the per-test timeout `CatsEffectSuite` enforces, rather than reaching for a manual timeout wrapper.
+- Override `munitIOTimeout` on the suite to change the per-test timeout `CatsEffectSuite` enforces on `IO` bodies (`munitTimeout` only bounds the `Future` MUnit waits on), rather than reaching for a manual timeout wrapper.
 - `async-testing-deterministic-clocks` covers testing time-dependent `IO` programs without waiting on real wall-clock time inside these tests.
 
 ## References

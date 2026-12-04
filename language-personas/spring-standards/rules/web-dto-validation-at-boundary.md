@@ -59,7 +59,7 @@ interface UserService { User create(String name, String email); }
 
 @RestController
 class UserController {
-    record CreateUser(@NotBlank @Size(max = 80) String name, @Email String email) {}
+    record CreateUser(@NotBlank @Size(max = 80) String name, @NotBlank @Email String email) {}
 
     record UserView(String id, String name) {
         static UserView from(User user) { return new UserView(user.id().toString(), user.name()); }

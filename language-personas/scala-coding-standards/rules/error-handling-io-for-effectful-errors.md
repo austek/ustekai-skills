@@ -24,6 +24,7 @@ class UserService(db: Database):
 ## Good Example
 ```scala
 import cats.effect.IO
+import cats.effect.unsafe.implicits.global // the IORuntime unsafeRunSync needs; an IOApp provides its own
 
 class UserService(db: Database):
   def fetchUser(id: UserId): IO[User] =

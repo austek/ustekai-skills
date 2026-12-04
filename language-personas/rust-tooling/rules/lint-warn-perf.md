@@ -12,21 +12,20 @@ tags: [tooling, clippy, performance, allocations]
 
 ## Bad Example
 ```rust
-// Extra allocation just to satisfy Into<String> — take_string already
-// accepts &str directly.
-fn take_string(s: impl Into<String>) {}
-take_string("hello".to_string());
+// expect_fun_call: format! allocates a String on every call, even when
+// the Option is Some and the message is never used.
+let value = config.get("port").expect(&format!("missing key {}", "port"));
 ```
 
 ## Good Example
 ```rust
-take_string("hello");
+let value = config.get("port").unwrap_or_else(|| panic!("missing key {}", "port"));
 ```
 
 ## Notes
-- `single_char_pattern` (use `'x'` instead of `"x"` for a one-character search) is one of the most common hits, and its fix is purely mechanical — the `char` form avoids the string-search machinery entirely for a single-character match.
+- `expect_fun_call` (above) and `or_fun_call` (now in `nursery`, so `perf` does not enable it) share one fix: move work that is only needed on the failure path into a closure, so the success path pays nothing.
 - `unnecessary_to_owned` and `redundant_allocation` both point at the same underlying issue from different angles: a value gets copied or boxed a second time when the existing reference or owned value would already satisfy the call site.
-- `Vec::with_capacity(n)` followed by `n` pushes avoids the repeated reallocation-and-copy that plain `Vec::new()` plus pushes incurs as the vector grows — `slow_vector_initialization` catches the pattern of filling a vector without ever giving it an initial capacity hint.
+- `slow_vector_initialization` flags `Vec::with_capacity(n)` followed by a zero-fill `resize(n, 0)` or `extend(repeat(0).take(n))`; `vec![0; n]` does the same in one step and can use zeroed allocation.
 - These lints report real but usually small per-call costs — worth fixing because the fix is nearly free, but not a substitute for profiling before chasing a genuine performance problem in a hot path.
 
 ## References

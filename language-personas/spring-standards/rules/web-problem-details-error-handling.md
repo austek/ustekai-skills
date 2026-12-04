@@ -119,7 +119,7 @@ ProblemDetail unexpected(Exception e) throws Exception {
 ```
 
 ## Notes
-- Set `spring.mvc.problemdetails.enabled=true` to get Problem Details for Spring's own exceptions.
+- Extending `ResponseEntityExceptionHandler`, as the good example does, already returns Problem Details for Spring MVC's own exceptions. `spring.mvc.problemdetails.enabled=true` does the same only for applications without such an advice; Boot's handler backs off when one exists.
 - Keep the unexpected-error handler generic: status 500 and a correlation id.
 - An `Exception.class` handler also catches exceptions annotated with `@ResponseStatus`, so the good example rethrows them for Spring's status resolver. The status is preserved, but the body comes from the container's `/error` handling, not Problem Details; map such exceptions with an explicit handler when clients need RFC 9457 bodies.
 - The base example has no Spring Security dependency. Use the Spring Security variant when the application uses method security; the rethrown responses are not Problem Details unless you add explicit 403/401 handlers.

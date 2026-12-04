@@ -15,7 +15,7 @@ The fix is not "synchronize the `var`" — a lock closes the race but reintroduc
 ## Bad Example
 ```scala
 class RequestTracker:
-  var processed: Int = 0 // shared across every fiber calling handle concurrently
+  var processed: Int = 0 // shared by every Future callback that handle schedules
 
   def handle(req: Request)(using ec: ExecutionContext): Future[Unit] =
     doWork(req).map(_ => processed += 1) // not atomic: concurrent callbacks can lose updates

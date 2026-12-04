@@ -8,9 +8,9 @@ tags: [mocking, mockito, effect-systems, pure-functions]
 # Avoid Mockito on Pure, Effect-Typed Code [MEDIUM]
 
 ## Description
-Mockito generates a subclass at runtime to intercept method calls, which sits awkwardly against idiomatic Scala 3: `final case class`es and `sealed trait`s can't be subclassed at all, so nothing about them is mockable, and a method returning `IO[Option[Order]]` needs `thenReturn(IO.pure(Some(order)))` — the stub has to know about and construct the wrapping effect correctly, with no compiler check that the stubbed effect matches what the real implementation would actually do (fail, retry, run asynchronously). For a component built the way [`effect-systems-io-for-side-effects`](../../scala-coding-standards/rules/effect-systems-io-for-side-effects.md) and [`error-handling-either-for-domain-errors`](../../scala-coding-standards/rules/error-handling-either-for-domain-errors.md) recommend — pure functions and explicit `Either`/`IO` return types — mocking adds an unsafe, reflection-based layer where a plain fake or a literal function value both work directly against the same types the production code uses.
+Mockito intercepts method calls by instrumenting classes at runtime, which sits awkwardly against idiomatic Scala 3: since Mockito 5 its inline mock maker can mock `final` classes, but a mocked `final case class` loses the value semantics it exists for, and a method returning `IO[Option[Order]]` needs `thenReturn(IO.pure(Some(order)))` — the stub has to know about and construct the wrapping effect correctly, with no compiler check that the stubbed effect matches what the real implementation would actually do (fail, retry, run asynchronously). For a component built the way [`effect-systems-io-for-side-effects`](../../scala-coding-standards/rules/effect-systems-io-for-side-effects.md) and [`error-handling-either-for-domain-errors`](../../scala-coding-standards/rules/error-handling-either-for-domain-errors.md) recommend — pure functions and explicit `Either`/`IO` return types — mocking adds an unsafe, reflection-based layer where a plain fake or a literal function value both work directly against the same types the production code uses.
 
-Where a collaborator is a single-method trait, a plain function value (`OrderId => IO[Option[Order]]`) passed directly into the code under test often replaces both the mock and the trait it mocks — no framework needed, and the compiler still checks the signature matches. Reserve Mockito, if used at all, for the external-boundary case in `mocking-discipline-mock-external-boundaries-only`, where the wrapped type is typically a plain (non-final, non-case) Java or Scala class from a third-party SDK that Mockito can subclass cleanly.
+Where a collaborator is a single-method trait, a plain function value (`OrderId => IO[Option[Order]]`) passed directly into the code under test often replaces both the mock and the trait it mocks — no framework needed, and the compiler still checks the signature matches. Reserve Mockito, if used at all, for the external-boundary case in `mocking-discipline-mock-external-boundaries-only`, where the wrapped type is typically a plain Java or Scala class from a third-party SDK.
 
 ## Bad Example
 ```scala
@@ -27,6 +27,8 @@ test("confirms an order") {
 
 ## Good Example
 ```scala
+import cats.effect.{IO, Ref}
+
 class OrderServiceSuite extends munit.CatsEffectSuite:
   test("confirms an order") {
     val findById: OrderId => IO[Option[Order]] = _ => IO.pure(Some(pendingOrder))
@@ -46,4 +48,4 @@ class OrderServiceSuite extends munit.CatsEffectSuite:
 - When a function-value collaborator needs to record what it was called with, `Ref[IO, A]` gives that without a mutable `var` — the same discipline `mocking-discipline-in-memory-interpreters` applies at the scale of a full interpreter.
 
 ## References
-- [Mockito — Scala limitations with final classes](https://github.com/mockito/mockito-scala#mocking-final-classes-and-methods)
+- [mockito-scala — Mocking final classes and methods](https://github.com/mockito/mockito-scala#mocking-final-classes-and-methods)

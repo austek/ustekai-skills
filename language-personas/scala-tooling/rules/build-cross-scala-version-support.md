@@ -1,7 +1,7 @@
 ---
 title: Cross-Build with crossScalaVersions and the + Command, Not Duplicated Modules
 impact: MEDIUM
-impactDescription: `sbt +test` runs the whole suite against every supported Scala version in one command instead of a hand-maintained matrix
+impactDescription: "`sbt +test` runs the whole suite against every supported Scala version in one command instead of a hand-maintained matrix"
 tags: [sbt, cross-build, crossScalaVersions, scala-version]
 ---
 

@@ -26,6 +26,8 @@ def parseConfig(raw: String): Config =
 
 ## Good Example
 ```scala
+import scala.util.Try
+
 enum ConfigError:
   case MalformedJson(cause: Throwable)
   case MissingField(cause: Throwable)

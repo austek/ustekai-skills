@@ -86,7 +86,7 @@ class ContainersConfig {
 ## Notes
 - Add the `spring-boot-testcontainers` test dependency (and `testcontainers-junit-jupiter` plus the database module) for `@ServiceConnection`.
 - Boot 4 uses Testcontainers 2: the module is `org.testcontainers:testcontainers-postgresql` and `PostgreSQLContainer` is the non-generic `org.testcontainers.postgresql` type.
-- In Boot 4, `@SpringBootTest` no longer provides `MockMvc`, `TestRestTemplate` or `WebClient` by itself: add `@AutoConfigureMockMvc`, `@AutoConfigureTestRestTemplate` or `@AutoConfigureRestTestClient`.
+- In Boot 4, `@SpringBootTest` no longer provides `MockMvc`, `WebTestClient` or `TestRestTemplate` by itself: add `@AutoConfigureMockMvc`, `@AutoConfigureWebTestClient` or `@AutoConfigureTestRestTemplate`. The new `RestTestClient` needs `@AutoConfigureRestTestClient`.
 - Kotlin: confirm that `springmockk` supports your Boot version before using `@MockkBean`; otherwise use `@MockitoBean` or a fake.
 - Do not use H2 in place of the production database; behavior and SQL dialects differ.
 
