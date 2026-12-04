@@ -8,7 +8,7 @@ tags: [unsafe, scope, rust-2024, review]
 # Keep unsafe Blocks as Small as Possible [HIGH]
 
 ## Description
-When an entire function is marked `unsafe fn`, every line inside reads as equally suspect to an auditor, even the arithmetic and bounds checks that are perfectly safe. Shrinking `unsafe` blocks to the minimum necessary isolates exactly which single operation actually violates Rust's safety invariants, which makes review tractable and bugs far easier to spot. Rust 2024 enforces the same discipline mechanically with `unsafe_op_in_unsafe_fn`: an unsafe operation inside an `unsafe fn` body now needs its own explicit `unsafe {}` rather than inheriting unsafety from the function signature.
+When an entire function is marked `unsafe fn`, every line inside reads as equally suspect to an auditor, even the arithmetic and bounds checks that are perfectly safe. Shrinking `unsafe` blocks to the minimum necessary isolates exactly which single operation actually violates Rust's safety invariants, which makes review tractable and bugs far easier to spot. Rust 2024 nudges toward the same discipline with `unsafe_op_in_unsafe_fn`: an unsafe operation inside an `unsafe fn` body without its own explicit `unsafe {}` triggers a warning, which becomes an error only when the lint's severity is raised.
 
 ## Bad Example
 ```rust

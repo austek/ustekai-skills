@@ -38,8 +38,8 @@ fn get_value(opt: Option<i32>) -> i32 {
 ```
 
 ## Notes
-- `fn f() -> !` as a return type has been stable since Rust 1.0 — no feature gate needed; only using `!` as a general type elsewhere is still unstable.
-- Using `!` as an arbitrary type argument (e.g. `Result<(), !>`) still requires the nightly `never_type` feature; on stable, use `std::convert::Infallible` as the conventional stand-in.
+- `fn f() -> !` as a return type has been stable since Rust 1.0 — no feature gate needed.
+- Using `!` as a general type (e.g. `Result<(), !>`) is stable from Rust 1.100. Before 1.100 it needs the nightly `never_type` feature; there, use `std::convert::Infallible` as the conventional stand-in.
 - Standard library examples: `std::process::exit`, the `panic!` macro, `unsafe fn unreachable_unchecked`, and `unreachable!()`.
 - Reach for `-> !` on any function whose only paths are `loop {}` with no `break`, an unconditional `panic!`, or an unconditional process exit.
 

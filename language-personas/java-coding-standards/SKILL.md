@@ -348,6 +348,7 @@ private static final ObjectMapper MAPPER = JsonMapper.builder()
         .build();
 
 public static final ObjectReader READER = MAPPER.reader();
+public static final ObjectWriter WRITER = MAPPER.writer();
 ```
 
 ### Modules

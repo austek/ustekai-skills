@@ -8,7 +8,7 @@ tags: [memory, thinvec, layout, niche-optimization]
 # Use ThinVec for Nullable Collections With Minimal Overhead [LOW]
 
 ## Description
-`Vec<T>` is 24 bytes even when empty — pointer, length, and capacity are all stored inline regardless of content. `ThinVec<T>`, from Mozilla's `thin_vec` crate, is a single 8-byte pointer instead, storing length and capacity in a header alongside the heap allocation (or using a static empty sentinel when there's nothing to store). For structs with many optional or often-empty vector fields — tree nodes where most nodes are leaves, sparse per-entity attribute lists — this cuts per-field overhead by two-thirds. Both types keep their size under `Option` thanks to the non-null pointer niche, so the saving comes from the 8-versus-24-byte base size, not from `Option`.
+On 64-bit targets (the figures throughout this rule; halve them on 32-bit), `Vec<T>` is 24 bytes even when empty — pointer, length, and capacity are all stored inline regardless of content. `ThinVec<T>`, from Mozilla's `thin_vec` crate, is a single 8-byte pointer instead, storing length and capacity in a header alongside the heap allocation (or using a static empty sentinel when there's nothing to store). For structs with many optional or often-empty vector fields — tree nodes where most nodes are leaves, sparse per-entity attribute lists — this cuts per-field overhead by two-thirds. Both types keep their size under `Option` thanks to the non-null pointer niche, so the saving comes from the 8-versus-24-byte base size, not from `Option`.
 
 ## Bad Example
 ```rust
@@ -32,12 +32,14 @@ use thin_vec::ThinVec;
 
 struct TreeNode {
     value: i32,
-    // An empty ThinVec points at a shared static header — 8 bytes, no allocation
+    // ThinVec::new() points at a shared static header — 8 bytes, no allocation
+    // (with_capacity or removed elements leave an allocation behind)
     children: ThinVec<TreeNode>,
 }
 
 struct SparseData {
-    // An empty ThinVec replaces None: 8 bytes each, not 24
+    // An empty ThinVec replaces None: 8 bytes each, not 24. Where None and empty
+    // mean different things, keep Option<ThinVec<T>>, which is also 8 bytes.
     tags: ThinVec<String>,
     metadata: ThinVec<Metadata>,
     // 16 bytes total, versus 48 for the Vec version

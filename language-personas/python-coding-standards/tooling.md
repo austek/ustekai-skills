@@ -29,7 +29,7 @@ name = "myproject"
 version = "0.1.0"
 requires-python = ">=3.11"
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = ["ruff", "mypy", "pytest", "pytest-cov", "pyscn"]
 
 [tool.ruff]
@@ -57,15 +57,15 @@ max_complexity = 15
 ## Quick Commands
 
 ```bash
-# Install dev dependencies
+# Install dependencies and the dev group into .venv
 uv sync
 
-# Run all checks
-ruff check .            # Lint
-ruff format --check .   # Verify formatting
-mypy .                  # Type check
-pytest                  # Run tests
-pyscn check .           # Quality gate
+# Run all checks in that environment
+uv run ruff check .            # Lint
+uv run ruff format --check .   # Verify formatting
+uv run mypy .                  # Type check
+uv run pytest                  # Run tests
+uv run pyscn check .           # Quality gate
 ```
 
 ## Notes

@@ -29,10 +29,26 @@ struct DatabaseSession {
 
 ## Good Example
 ```rust
-struct Transaction; // commits on drop
+struct Transaction {
+    committed: bool,
+}
+
+impl Transaction {
+    fn commit(mut self) {
+        self.finish(); // Drop runs next and sees `committed`, so no second commit
+    }
+
+    fn finish(&mut self) {
+        if !self.committed {
+            println!("transaction committed");
+            self.committed = true;
+        }
+    }
+}
+
 impl Drop for Transaction {
     fn drop(&mut self) {
-        println!("transaction committed");
+        self.finish(); // commits on drop unless commit() already ran
     }
 }
 

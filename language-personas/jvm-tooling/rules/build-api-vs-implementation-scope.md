@@ -21,7 +21,7 @@ dependencies {
     api("com.fasterxml.jackson.core:jackson-databind:2.17.0") // only used inside method bodies
 }
 ```
-Every module depending on `commons` recompiles whenever Jackson's version changes, even though none of them reference Jackson types.
+Every module depending on `commons` recompiles whenever a Jackson upgrade changes Jackson's ABI, even though none of them reference Jackson types.
 
 ## Good Example
 ```kotlin

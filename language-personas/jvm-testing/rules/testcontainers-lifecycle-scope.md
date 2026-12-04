@@ -26,6 +26,15 @@ class OrderRepositoryTest {
 
 ## Good Example
 ```java
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import org.junit.jupiter.api.AfterEach;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
 @Testcontainers
 class OrderRepositoryTest {
     @Container

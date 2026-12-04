@@ -25,6 +25,9 @@ async def fetch_all_data() -> tuple[dict, dict, dict]:
 ## Good Example
 ```python
 import asyncio
+import logging
+
+logger = logging.getLogger(__name__)
 
 async def fetch_all_data() -> tuple[dict, dict, dict]:
     # Fast: concurrent execution minimizes wait time
@@ -36,7 +39,7 @@ async def fetch_all_data() -> tuple[dict, dict, dict]:
     return users, orders, products  # ~1 second (longest operation only)
 
 # With error handling: you MUST inspect the results for exceptions
-async def fetch_all_data_safe() -> dict[str, dict]:
+async def fetch_all_data_safe() -> tuple[dict[str, dict], list[Exception]]:
     sources = ("users", "orders", "products")
     results = await asyncio.gather(
         fetch_users(),
@@ -47,17 +50,20 @@ async def fetch_all_data_safe() -> dict[str, dict]:
 
     data: dict[str, dict] = {}
     failures: list[Exception] = []
+    cancelled: asyncio.CancelledError | None = None
     for name, result in zip(sources, results):
         if isinstance(result, asyncio.CancelledError):
-            raise result  # preserve cancellation instead of treating it as data
-        if isinstance(result, Exception):
+            cancelled = result
+        elif isinstance(result, Exception):
             result.add_note(f"while fetching {name}")
             failures.append(result)
         else:
             data[name] = result
-    if failures:
-        raise ExceptionGroup("fetch_all_data_safe failed", failures)
-    return data
+    if cancelled is not None:
+        for failure in failures:
+            logger.error("fetch failed before cancellation", exc_info=failure)
+        raise cancelled  # preserve cancellation instead of treating it as data
+    return data, failures  # callers keep the sources that succeeded
 ```
 
 ## Notes

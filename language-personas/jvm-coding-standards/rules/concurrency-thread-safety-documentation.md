@@ -32,6 +32,9 @@ public class RequestTracker {
 
 ## Good Example
 ```java
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Tracks in-flight requests per client.
  *

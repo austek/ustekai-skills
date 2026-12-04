@@ -8,7 +8,7 @@ tags: [testcontainers, performance, reuse, singleton-container]
 # Reuse Containers Across a Test Run Instead of Restarting Per Class [HIGH]
 
 ## Description
-Starting a fresh container (a Postgres, Kafka, or Redis instance) for every test class multiplies the same fixed startup cost — image pull, process boot, readiness wait — by the number of test classes, which dominates suite wall time once there are more than a handful of integration test classes. Two mechanisms address this. First, the "singleton container" pattern: start the container once in a `static` field (or a shared base class other test classes extend), so JUnit's class-level `static` initialization runs it once per JVM regardless of how many test classes use it, and let Testcontainers' Ryuk sidecar remove it when the JVM exits (with Ryuk disabled, the container leaks) — don't call `stop()` explicitly, or the next test class in the same JVM finds a dead container. Second, Testcontainers' own reuse feature (`withReuse(true)` plus `testcontainers.reuse.enable=true` in `~/.testcontainers.properties`) keeps a container alive *across separate test runs*, not just within one JVM, trading a small risk of state leaking between runs for a much faster local development loop.
+Starting a fresh container (a Postgres, Kafka, or Redis instance) for every test class multiplies the same fixed startup cost — image pull, process boot, readiness wait — by the number of test classes, which dominates suite wall time once there are more than a handful of integration test classes. Two mechanisms address this. First, the "singleton container" pattern: start the container once in a `static` field (or a shared base class other test classes extend), so JUnit's class-level `static` initialization runs it once per JVM regardless of how many test classes use it, and let Testcontainers' Ryuk sidecar remove it when the JVM exits (with Ryuk disabled, Testcontainers removes the container in a JVM shutdown hook on normal exit; a forced kill such as `kill -9` can leak it) — don't call `stop()` explicitly, or the next test class in the same JVM finds a dead container. Second, Testcontainers' own reuse feature (`withReuse(true)` plus `testcontainers.reuse.enable=true` in `~/.testcontainers.properties`) keeps a container alive *across separate test runs*, not just within one JVM, trading a small risk of state leaking between runs for a much faster local development loop.
 
 Reuse is safe specifically for stateless-from-the-test's-perspective infrastructure — the container itself persists, but each test still needs to establish its own data state (via migration + per-test cleanup, or transactions rolled back per test) rather than depending on a clean container. Reusing a container is not a substitute for test isolation; it only removes container startup from the critical path, and the tests must still ensure they don't observe leftover data from a previous run.
 
@@ -16,6 +16,10 @@ CI environments typically disable `withReuse` (it's off by default outside expli
 
 ## Bad Example
 ```java
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
 @Testcontainers
 class OrderRepositoryTest {
     @Container

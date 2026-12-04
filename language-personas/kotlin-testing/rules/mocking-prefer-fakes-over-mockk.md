@@ -12,9 +12,21 @@ For a stateful collaborator, write a small in-memory fake. Use MockK only at rea
 
 ## Bad Example
 ```kotlin
-val repo = mockk<UserRepository>(relaxed = true)
-service.rename(id, "Ada")
-coVerify { repo.save(any()) } // proves a call happened, not that the name changed
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+
+// UserId, UserRepository and UserService as in the Good Example
+class UserServiceTest {
+    @Test
+    fun `rename saves`() = runTest {
+        val repo = mockk<UserRepository>(relaxed = true)
+        val service = UserService(repo)
+        service.rename(UserId("u-1"), "Ada")
+        coVerify { repo.save(any()) } // proves a call happened, not that the name changed
+    }
+}
 ```
 
 ## Good Example

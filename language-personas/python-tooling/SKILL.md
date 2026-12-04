@@ -126,6 +126,7 @@ pytest --cov=src                # With coverage
 
 # Package management (uv)
 uv add --dev pytest             # Add a dev dependency
-uv sync                         # Install project and dev group from uv.lock
+uv sync                         # Install dependencies and dev group from uv.lock; the project too only with a [build-system]
+uv sync --all-extras            # Also install extras, such as pkg-pyproject's dev and test
 uv sync --locked                # CI: fail if uv.lock is out of date
 ```

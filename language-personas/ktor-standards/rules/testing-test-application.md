@@ -67,6 +67,7 @@ fun Application.module(orderService: OrderService) {
     routing {
         get("/orders/{id}") {
             val id = call.parameters.getOrFail("id")
+            if (id.toLongOrNull() == null) throw BadRequestException("Order id must be numeric")
             when (val order = orderService.find(id)) {
                 null -> call.respond(HttpStatusCode.NotFound, ErrorBody("not_found", "Order not found", id))
                 else -> call.respond(order)
@@ -90,10 +91,20 @@ class OrderRoutesTest {
     fun `maps an unknown order to a 404 problem body`() = testApplication {
         application { module(orderService = FakeOrderService()) }
 
-        val response = client.get("/orders/missing")
+        val response = client.get("/orders/7")
 
         assertEquals(HttpStatusCode.NotFound, response.status)
-        assertEquals("""{"type":"not_found","title":"Order not found","detail":"missing"}""", response.bodyAsText())
+        assertEquals("""{"type":"not_found","title":"Order not found","detail":"7"}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `maps a malformed id to a 400 through StatusPages`() = testApplication {
+        application { module(orderService = FakeOrderService()) }
+
+        val response = client.get("/orders/abc")
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals("""{"type":"bad_request","title":"Bad request","detail":""}""", response.bodyAsText())
     }
 }
 ```
