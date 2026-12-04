@@ -14,7 +14,7 @@ disable-model-invocation: true
 Summarize the current conversation so a fresh agent can continue the work.
 
 ## Requirements
-- **Destination**: Save the document as `handoff-<YYYY-MM-DD>-<HHMM>.md` in `${CLAUDE_CONFIG_DIR:-~/.claude}/scratches/handoff/`. If a dev ticket, issue, or PR number is available for the work, save under a subfolder named for it (e.g. `.../handoff/DEV-1234/`); otherwise save directly in the `handoff/` directory. Do NOT save in the current workspace.
+- **Destination**: Save the document as `handoff-<YYYY-MM-DD>-<HHMM>.md` in `${CLAUDE_CONFIG_DIR:-~/.claude}/scratches/handoff/`. If a dev ticket, issue, or PR number is available for the work, save under a subfolder named for it (e.g. `.../handoff/DEV-1234/`); otherwise save directly in the `handoff/` directory. Do NOT save in the current workspace. Never overwrite an existing handoff: if the path exists, add `-2`, `-3`, and so on before `.md` until the name is free.
 - **Path**: After writing, print the resolved absolute path of the document so the user can pass it to the next session.
 - **Location**: Record the repo path, branch, and working directory (worktree, if any) the work lives in.
 - **Focus**: Use `$ARGUMENTS` (if provided) as the description of the next session's focus and tailor the document accordingly.

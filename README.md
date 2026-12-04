@@ -42,7 +42,8 @@ Then enable whichever plugins you want:
 - `architecture` — deep-module design, domain modeling, architecture
   improvement, spikes, design docs, and scaffolding a repo from a reference.
 - `productivity` — plan-sharpening interviews, agent handoffs, and
-  questionnaire generation.
+  questionnaire generation. `grill-with-docs` needs the `architecture` plugin
+  for its glossary and ADR writing.
 - `dev-utilities` — misc skills: IDE MCP tool selection, comment
   cleanup, code-claim verification, business analysis, HTML diff explanations,
   starting remote Claude sessions in tmux, budgeted sharded repo audits
