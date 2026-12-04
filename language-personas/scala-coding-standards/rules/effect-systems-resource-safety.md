@@ -17,11 +17,11 @@ Cats-effect's `Resource[F, A]` (built on the lower-level `bracket`/`bracketCase`
 import cats.effect.IO
 
 def readFirstLine(path: String): IO[String] =
-  IO.blocking {
-    val source = scala.io.Source.fromFile(path)
-    try source.getLines().next()
-    finally source.close() // does not run if this IO is cancelled before reaching this point
-  }
+  for
+    source <- IO.blocking(scala.io.Source.fromFile(path))
+    line   <- IO.blocking(source.getLines().next())
+    _      <- IO.blocking(source.close()) // skipped if the fiber is cancelled or the read fails
+  yield line
 ```
 
 ## Good Example

@@ -30,7 +30,7 @@ Turn on the Scala compiler's warning and strictness flags deliberately, and gate
 |------|-------------|
 | [compiler-flags-deprecation-and-feature-warnings](rules/compiler-flags-deprecation-and-feature-warnings.md) | Always enable -deprecation and -feature, not just the warning count |
 | [compiler-flags-scala3-strict-mode](rules/compiler-flags-scala3-strict-mode.md) | Assemble a strict Scala 3 flag profile beyond the defaults |
-| [compiler-flags-unused-imports-error](rules/compiler-flags-unused-imports-error.md) | Fail the build on unused imports with -Wunused, not the retired 2.13 flag name |
+| [compiler-flags-unused-imports-error](rules/compiler-flags-unused-imports-error.md) | Fail the build on unused imports with -Wunused, not the legacy -Ywarn-unused name |
 | [compiler-flags-xfatal-warnings](rules/compiler-flags-xfatal-warnings.md) | Pair -Xfatal-warnings with -Wconf instead of an all-or-nothing switch |
 
 ### Scalafix [HIGH]
@@ -38,7 +38,7 @@ Run Scalafix's syntactic and semantic rules in CI check mode to keep the codebas
 
 | Rule | Description |
 |------|-------------|
-| [scalafix-ci-check-mode](rules/scalafix-ci-check-mode.md) | Compile first, then run scalafixAll --check on CI |
+| [scalafix-ci-check-mode](rules/scalafix-ci-check-mode.md) | Run scalafixAll --check on CI, never write mode |
 | [scalafix-explicitresulttypes-rule](rules/scalafix-explicitresulttypes-rule.md) | Add explicit result types with the ExplicitResultTypes rule |
 | [scalafix-removeunused-rule](rules/scalafix-removeunused-rule.md) | Prune unused imports and locals with the RemoveUnused rule |
 | [scalafix-semantic-rules-require-semanticdb](rules/scalafix-semantic-rules-require-semanticdb.md) | Enable SemanticDB before running Scalafix's semantic rules |
@@ -75,7 +75,7 @@ Gate line length and naming style with a committed scalastyle-config.xml.
 ```scala
 // build.sbt
 lazy val commonSettings = Seq(
-  scalaVersion := "3.3.3",
+  scalaVersion := "3.3.4",
   organization := "com.example"
 )
 
@@ -95,17 +95,18 @@ lazy val root = (project in file("."))
 
 ### Compiler Flags
 ```scala
-// build.sbt — fatal by default, with a deliberate, visible carve-out
+// build.sbt — fatal by default, with a deliberate, visible carve-out scoped to legacy sources
 scalacOptions ++= Seq(
   "-Xfatal-warnings",
-  "-Wconf:cat=deprecation:s"
+  "-Wconf:cat=deprecation&src=.*/legacy/.*:i"
 )
 ```
+
+The `src` filter needs Scala 2.13, Scala 3.3.4+ in the 3.3.x line, or Scala 3.5.0+; Scala 3.4 rejects it, so use `-Wconf:cat=deprecation:i` there.
 
 ### Scalafix
 ```yaml
 # CI
-- run: sbt compile
 - run: sbt "scalafixAll --check"
 ```
 

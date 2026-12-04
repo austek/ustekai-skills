@@ -82,7 +82,7 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 | `review-pr-oss` | skill | Review any PR, or your own branch with `--branch` or `--uncommitted` | Thorough but spawns several review agents |
 | `land-pr-oss` | skill | Drive one PR to green: read CI logs and feedback, draft fixes, push after confirmation, reply to threads | Asks before pushing and replying, so it needs you present |
 | `babysit-pr-oss` | skill | Run `land-pr-oss` for a bounded number of CI cycles across a PR, repo, user or org | Costs tokens while CI runs; merges only at `--autonomy max` or when you ask |
-| `review-comprehension` | skill | Not user-invoked. `review-pr-oss` adds a predict-and-quiz layer through it | None |
+| `review-comprehension` | skill | Not user-invoked. A host review skill that supplies its Context Contract adds a predict-and-quiz layer through it; `review-pr-oss` does not | None |
 | `/babysit-pane`, `/babysit-panel` | command | Print watch state; show or hide the pane | Requires `babysit-pane` |
 
 ## Architecture
@@ -102,7 +102,7 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 |---|---|
 | `grilling` | Stress-test a plan, decision or idea through relentless questions |
 | `grill-me` | Same, scoped to sharpening a plan or design |
-| `grill-with-docs` | Same, and write ADRs and a glossary as answers arrive |
+| `grill-with-docs` | Same, and write ADRs and a glossary as answers arrive; needs the `architecture` plugin |
 | `handoff` | Compact the conversation into a document a fresh agent can pick up |
 | `to-questionnaire` | Turn an open decision into a Markdown questionnaire for someone else to answer |
 | `wait-what` | Last message was unclear; re-explain in simpler language |

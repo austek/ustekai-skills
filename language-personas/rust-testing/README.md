@@ -13,7 +13,7 @@ This skill provides 15 rules across 1 category:
 ## Structure
 
 ```
-skills/rust-testing/
+language-personas/rust-testing/
 ├── SKILL.md              # Skill overview with quick reference
 ├── metadata.json          # Metadata (version, description)
 ├── NOTICE.md              # MIT attribution to leonardomso/rust-skills

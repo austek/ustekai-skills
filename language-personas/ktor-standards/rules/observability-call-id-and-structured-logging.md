@@ -37,7 +37,7 @@ fun Application.module() {
     install(CallId) {
         header(HttpHeaders.XRequestId)
         generate { UUID.randomUUID().toString() }
-        verify { it.isNotBlank() }
+        verify { it.matches(Regex("[A-Za-z0-9-]{1,64}")) }
     }
     install(CallLogging) {
         level = Level.INFO
@@ -57,7 +57,7 @@ fun Application.module() {
 
 ## Notes
 - Place the appender and `<root>` inside `<configuration>` in `logback.xml` and remove any plain-text appender-ref from the root logger.
-- Add the `ktor-server-call-id` and `ktor-server-call-logging` artifacts. The default `verify` accepts only lowercase letters, digits and `+/=-`; set your own `verify` if clients send other characters.
+- Add the `ktor-server-call-id` and `ktor-server-call-logging` artifacts. The default `verify` accepts only lowercase letters, digits and `+/=-`; a custom `verify` must still bound length and characters, because the id lands in the MDC and every log line.
 - Add the `net.logstash.logback:logstash-logback-encoder` artifact. It provides `LogstashEncoder`, which the JSON appender requires.
 - MDC is thread-local; coroutines need `MDCContext()` from `kotlinx-coroutines-slf4j` when they hop threads.
 - Return the call id in the `X-Request-Id` response header so clients can quote it.

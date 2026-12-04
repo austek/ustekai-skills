@@ -38,8 +38,8 @@ trait Repo {
     async fn get(&self, id: u64) -> anyhow::Result<String>;
 }
 
-// Needs dyn dispatch or Send futures on a multi-threaded runtime:
-// bound the return type explicitly instead of reaching for async-trait.
+// Needs Send futures on a multi-threaded runtime: bound the return type
+// explicitly. This form is still not dyn-compatible (see Notes).
 trait SendRepo {
     fn get(&self, id: u64) -> impl Future<Output = anyhow::Result<String>> + Send;
 }
@@ -54,10 +54,10 @@ impl Repo for PgRepo {
 ```
 
 ## Notes
-- Native AFIT is not dyn-compatible: `Box<dyn Repo>` fails to compile against the plain definition above. Keep `#[async_trait]`, or use the `trait-variant` crate's `#[trait_variant::make]`, which generates a boxed-future, dyn-compatible sibling trait alongside the native one.
-- The compiler-generated future from a native async fn captures `&self` but makes no `Send` promise. Spawning it on a multi-threaded Tokio runtime fails to compile unless the trait method returns `impl Future<Output = T> + Send` explicitly, or the `trait-variant` `Send`-bounded variant is used.
-- Default to native async fn for static dispatch (generics, `impl Trait` callers); reach for `#[async_trait]` or `trait-variant` only once a concrete need for `dyn Trait` or cross-thread spawning shows up.
-- A single-threaded runtime (`current_thread` flavor or a `LocalSet`) never needs the `Send` bound, so native async fn works there with no extra ceremony.
+- Native AFIT is not dyn-compatible: `Box<dyn Repo>` fails to compile against the plain definition above. Keep `#[async_trait]` for `dyn` dispatch, or write the method by hand as `fn get(&self, id: u64) -> Pin<Box<dyn Future<Output = anyhow::Result<String>> + Send + '_>>`. The `trait-variant` crate's `#[trait_variant::make(SendRepo: Send)]` only generates a `Send`-bounded sibling; its methods still return `impl Future`, so it is not dyn-compatible either.
+- The compiler-generated future from a native async fn captures `&self` but makes no `Send` promise. Spawning it with `tokio::spawn` fails to compile unless the trait method returns `impl Future<Output = T> + Send` explicitly, or the `trait-variant` `Send`-bounded variant is used.
+- Default to native async fn for static dispatch (generics, `impl Trait` callers); reach for `#[async_trait]` only once a concrete need for `dyn Trait` shows up, and for `trait-variant` only once spawning with `tokio::spawn` does.
+- `tokio::spawn` requires a `Send` future on every runtime flavor, `current_thread` included. Only `tokio::task::spawn_local` on a `LocalSet` (or awaiting the future directly) accepts a `!Send` one, so native async fn needs no extra ceremony there.
 
 ## References
 - [async-async-fn-bounds](async-async-fn-bounds.md)

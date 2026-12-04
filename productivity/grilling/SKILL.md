@@ -1,7 +1,9 @@
 ---
 name: grilling
 description: >-
-  Grill the user relentlessly about a plan, decision, or idea to stress-test their thinking.
+  Grill the user relentlessly about a plan, decision, or idea to stress-test their thinking. Use when the user
+  asks to be grilled or interviewed about a plan, or when another skill (grill-me, grill-with-docs,
+  improve-codebase-architecture) starts a grilling session.
 ---
 
 > Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) — see `THIRD-PARTY-LICENSES.md`.

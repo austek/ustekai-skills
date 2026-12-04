@@ -39,7 +39,7 @@ fn build_response(items: &[Item]) -> String {
     let mut result = String::with_capacity(items.len() * 64);
     for item in items {
         // Writes directly into result's existing capacity — no intermediate String
-        write!(&mut result, "{}: {}\n", item.name, item.value).unwrap();
+        writeln!(&mut result, "{}: {}", item.name, item.value).unwrap();
     }
     result
 }

@@ -26,11 +26,9 @@ test("sortedInsert keeps the list sorted") {
 import org.scalacheck.Prop.forAll
 
 class SortedInsertSuite extends munit.ScalaCheckSuite:
-  property("inserting into a sorted list keeps it sorted") {
+  property("inserting into a sorted list equals sorting with the element added") {
     forAll { (xs: List[Int], x: Int) =>
-      val sorted = xs.sorted
-      val result = sortedInsert(sorted, x)
-      result.sorted == result && result.sorted(Ordering[Int]) == result
+      sortedInsert(xs.sorted, x) == (x :: xs).sorted
     }
   }
 ```

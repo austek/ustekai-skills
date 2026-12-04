@@ -12,6 +12,7 @@ Think of any value written to a log line as data that has left the application's
 
 ## Bad Example
 ```rust
+#[derive(Debug)]
 struct Credentials { username: String, password: String, api_key: String }
 
 #[tracing::instrument] // auto-captures password and api_key as span fields

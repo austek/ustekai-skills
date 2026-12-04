@@ -8,7 +8,7 @@ tags: [type-safety, generics, trait-bounds, readability]
 # Place Trait Bounds Where Needed, Prefer where Clauses [LOW]
 
 ## Description
-A trait bound placed on a struct definition constrains every use of that type, even code paths — like plain storage — that never need it. Bounds belong on the smallest scope that actually requires them: an `impl` block for functionality that needs the trait, or an individual function rather than the whole type. Once a signature accumulates more than one or two bounds, a `where` clause reads far better than inline bounds crammed between angle brackets, and it's the only syntax available for bounds on associated types or on expressions like `Vec<U>: Debug`.
+A trait bound placed on a struct definition constrains every use of that type, even code paths — like plain storage — that never need it. Bounds belong on the smallest scope that actually requires them: an `impl` block for functionality that needs the trait, or an individual function rather than the whole type. Once a signature accumulates more than one or two bounds, a `where` clause reads far better than inline bounds crammed between angle brackets, and it's the only syntax available for bounds on arbitrary types like `Vec<U>: Debug`.
 
 ## Bad Example
 ```rust
@@ -48,7 +48,7 @@ where
 ## Notes
 - Start a generic type or function with no bounds and add them only when a specific method or operation demands one.
 - Supertrait bounds are implied: `trait Foo: Clone + Debug {}` means a `T: Foo` bound already gives you `T: Clone` and `T: Debug`.
-- Associated-type bounds (`I::Item: Clone`) and bounds on expressions (`Vec<U>: Debug`) require a `where` clause — there's no inline syntax for them.
+- Bounds on other types (`Vec<U>: Debug`) require a `where` clause. Associated-type bounds can go either way: `I::Item: Clone` in a `where` clause, or inline as `I: Iterator<Item: Clone>` (stable since Rust 1.79).
 - Conditional trait impls (`impl<T: Clone> Clone for Wrapper<T>`) let a generic type support a trait only for the type arguments that support it, without forcing the bound onto every instantiation.
 
 ## References

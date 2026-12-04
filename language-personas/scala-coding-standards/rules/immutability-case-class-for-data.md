@@ -38,7 +38,7 @@ order match
 - Every case class constructor parameter is a `val` unless explicitly declared `var` — never declare one `var`; that reintroduces mutation into a type whose entire contract is value equality (`immutability-val-over-var`).
 - Case classes compare structurally, so two `Order` instances with the same field values are `==`, regardless of identity — the opposite default from a plain class, and usually the correct default for data.
 - Extending a case class with another case class is disallowed (case-to-case inheritance is forbidden); model variation with a sealed hierarchy of case classes/objects instead.
-- A single-field case class wrapping a primitive (an opaque type or a value class) is the idiomatic way to give a bare `String`/`Int` a domain-specific type without runtime overhead.
+- To give a bare `String`/`Int` a domain-specific type without runtime overhead, use an opaque type (`api-design-opaque-types-for-domain-primitives`); a single-field case class allocates a wrapper object per value, and a value class (`extends AnyVal`) still boxes in generic code and collections.
 
 ## References
 - [Scala 3 Book — Case Classes](https://docs.scala-lang.org/scala3/book/taste-modeling.html#case-classes)

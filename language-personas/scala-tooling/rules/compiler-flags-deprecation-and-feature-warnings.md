@@ -27,7 +27,7 @@ scalacOptions ++= Seq("-deprecation", "-feature", "-Xfatal-warnings")
 
 ## Notes
 - Enable both regardless of whether `-Xfatal-warnings` is also on — they're worth having even in warning-only mode, purely for the added detail.
-- Combine with [`compiler-flags-xfatal-warnings`](compiler-flags-xfatal-warnings.md)'s `-Wconf` carve-outs to silence a specific noisy deprecation (a dependency's API) while still seeing the rest with full detail.
+- Combine with [`compiler-flags-xfatal-warnings`](compiler-flags-xfatal-warnings.md)'s `-Wconf` carve-outs to downgrade a specific noisy deprecation to info (a dependency's API) while still seeing the rest with full detail.
 - A missing `-deprecation` is easy to overlook precisely because the build still "works" — the summary line appears in build output but is routinely ignored since it names no actionable location.
 
 ## References

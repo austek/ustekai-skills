@@ -45,10 +45,11 @@ import kotlinx.serialization.json.Json
 data class UserDto(val id: String, val name: String = "")
 
 val json = """{"id": "42"}"""
-val dto = Json { ignoreUnknownKeys = true }.decodeFromString<UserDto>(json)
+val dto = Json.decodeFromString<UserDto>(json)
 ```
 
 ## Notes
+- Both examples reject unknown fields: `FAIL_ON_UNKNOWN_PROPERTIES` for Jackson, the default `Json` (`ignoreUnknownKeys = false`) for kotlinx. Pick one unknown-field policy per service and apply it to both libraries during a migration.
 - Spring Boot auto-configures a `JsonMapper`. Add a test that deserializes `{"id": "42"}` into `data class UserDto(val id: String, val name: String = "")` and asserts both `id` and `name`; the required parameter forces the Kotlin module, so a missing module fails the build.
 - The `com.fasterxml.jackson.annotation` package (annotations) keeps its name; only databind, modules and core moved to `tools.jackson`.
 - Declare DTO properties non-null where the contract guarantees them. A non-null property with a default (`name` above) still accepts an absent field and takes the default; a field that must be present needs a non-null type and no default. Test the configured mapper with the field missing.

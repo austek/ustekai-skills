@@ -36,7 +36,7 @@ src/
 
 ## Notes
 - A rough rule of thumb: adjacent-file style (`user.rs` + `user/`) tends to read better for a module with only a few submodules, while `mod.rs` scales more comfortably once a module accumulates many of them — large projects like tokio and serde lean on the `mod.rs` convention throughout.
-- Clippy can enforce whichever style you pick automatically: `mod_module_files = "warn"` flags adjacent-file modules (pushing toward `mod.rs`), and `self_named_module_files = "warn"` does the reverse — enable exactly one, never both, since they contradict each other.
+- Clippy can enforce whichever style you pick automatically: `mod_module_files = "warn"` flags `mod.rs` files (pushing toward adjacent files), and `self_named_module_files = "warn"` flags adjacent files (pushing toward `mod.rs`). Both are restriction lints, off by default; enable exactly one, never both, since they contradict each other.
 - Whichever style is chosen, keep `mod.rs` (or the adjacent root file) itself thin — its job is declaring submodules and re-exporting the module's public surface, not holding substantial logic of its own.
 - Mixing styles within one codebase is the actual problem worth avoiding — a reader who has to check, per directory, which convention is in play loses exactly the navigational clarity either style is supposed to provide on its own.
 

@@ -53,7 +53,7 @@ public class ConnectionRegistry {
 ## Notes
 - If double-checked locking is unavoidable for some other reason, the field it guards must be `volatile` — without it, a reader thread can observe a partially constructed object.
 - The holder idiom's `Holder` class loads lazily on first access to `Holder.INSTANCE`, not when the outer class loads — this is what makes initialization lazy.
-- `computeIfAbsent`'s mapping function must not attempt to modify the same map (including via another `computeIfAbsent` call), which can deadlock or throw `ConcurrentModificationException`.
+- `computeIfAbsent`'s mapping function must not attempt to modify the same map (including via another `computeIfAbsent` call), which on `ConcurrentHashMap` can deadlock or throw `IllegalStateException("Recursive update")`.
 
 ## References
 - [Effective Java, 3rd Edition — Item 83: Use lazy initialization judiciously](https://www.oreilly.com/library/view/effective-java-3rd/9780134686097/)

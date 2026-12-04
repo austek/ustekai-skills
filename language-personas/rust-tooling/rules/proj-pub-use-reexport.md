@@ -38,7 +38,7 @@ use my_crate::{HttpClient, Token};
 - Re-export selectively, not with a blanket `pub use internal::*;` for every module — naming exactly which items are re-exported is what makes the crate's real public surface legible from `lib.rs` alone, without cross-referencing every submodule.
 - `pub use old_impl::Client as LegacyClient;` alongside `pub use new_impl::Client;` is a clean way to keep a deprecated implementation reachable under an explicit name during a migration, without the new and old types colliding under the same name.
 - Re-exporting a type from an external dependency (`pub use bytes::Bytes;`) can be a deliberate API choice — it lets consumers use that type without adding the dependency themselves — but do it consciously, since it also means your crate's version now implicitly constrains which version of that dependency consumers can use.
-- Glob re-exports (`pub use internal::*;`) are reasonable for consolidating an internal module's exports at the crate root, but avoid them for external crates specifically — `pub use serde::*;` pulls in far more than any consumer is likely to want and risks name collisions with your own public items.
+- The one place a glob belongs is a consumer-side `use my_crate::prelude::*;` of a curated prelude ([proj-prelude-module](proj-prelude-module.md)). Never glob-re-export an external crate: `pub use serde::*;` pulls in far more than any consumer wants and risks name collisions with your own public items.
 
 ## References
 - [proj-prelude-module](proj-prelude-module.md)

@@ -8,14 +8,14 @@ tags: [async, arc, send, borrowing]
 # Clone Arc/Rc Data Before Await Points [HIGH]
 
 ## Description
-A reference held across an `.await` point extends into the generated future's captured state, since the future must be able to resume from that exact point later. If the reference is to `!Send` data (like the contents behind an `Rc`), the resulting future becomes `!Send` too, which fails to compile the moment you try to `tokio::spawn` it on a multi-threaded runtime. Cloning the `Arc`/`Rc` (or just the specific field you need) before the `.await` sidesteps the problem entirely: the future then holds owned data, is `Send` when its contents are `Send`, and has no borrow-lifetime tangled through the suspension point.
+A reference held across an `.await` point extends into the generated future's captured state, since the future must be able to resume from that exact point later. Any `!Send` value live across the `.await` makes the future `!Send`: an `Rc` the future owns does it on its own, and so does a borrow of `!Send` data. Such a future fails to compile the moment you try to `tokio::spawn` it. Replace the `Rc` with an `Arc`, then clone the `Arc` (or just the specific field you need) before the `.await`: the future then holds owned data, is `Send` when its contents are `Send`, and has no borrow-lifetime tangled through the suspension point.
 
 ## Bad Example
 ```rust
-use std::sync::Arc;
+use std::rc::Rc;
 
-async fn process(data: Arc<Data>) {
-    // Borrow extends across await — future is not Send
+async fn process(data: Rc<Data>) {
+    // `data` is an Rc, so the future is !Send even if the borrow ended before the await
     let slice = &data.items[..];
     expensive_async_operation().await;  // Await with an active borrow
     use_slice(slice);
@@ -36,11 +36,13 @@ async fn process(data: Arc<Data>) {
     use_items(&items);
 }
 
-// Or clone the Arc itself when the whole thing is needed afterward
-async fn share_data(data: Arc<Data>) {
-    let data = data.clone();  // Cheap: another handle to the same allocation
-    some_async_work().await;
-    process(&data);
+// Or clone the Arc itself when a spawned task needs the whole value
+fn spawn_share(data: &Arc<Data>) {
+    let data = Arc::clone(data);  // Cheap: another handle to the same allocation
+    tokio::spawn(async move {
+        some_async_work().await;
+        use_data(&data);
+    });
 }
 ```
 

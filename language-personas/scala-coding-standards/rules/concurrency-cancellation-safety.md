@@ -8,7 +8,7 @@ tags: [concurrency, cancellation, cats-effect, io]
 # Protect Multi-Step Mutations With uncancelable, Not Ad Hoc Hope [HIGH]
 
 ## Description
-Cats-effect's `IO` fibers are cancellable at well-defined points, which is exactly what makes `IO.race` and timeouts work correctly (`concurrency-future-vs-io`) — but that same cancellability is dangerous for an operation with more than one step where the steps must succeed or fail together. A `for`-comprehension chaining a debit and a credit, or a file write followed by an index update, has a window between its steps where cancellation can land: if the fiber running it is cancelled after the debit completes but before the credit runs, the operation is left half-applied, with no exception raised and no code path that ever notices — cancellation is not a thrown error, so an ordinary `try`/`finally`-style construct never sees it.
+Cats-effect's `IO` fibers are cancellable at well-defined points, which is exactly what makes `IO.race` and timeouts work correctly (`concurrency-future-vs-io`) — but that same cancellability is dangerous for an operation with more than one step where the steps must succeed or fail together. A `for`-comprehension chaining a debit and a credit, or a file write followed by an index update, has a window between its steps where cancellation can land: if the fiber running it is cancelled after the debit completes but before the credit runs, the operation is left half-applied, with no exception raised and no code path that ever notices — cancellation is not a thrown error, so `handleErrorWith` or a `try`/`finally` never sees it (only `onCancel`/`guaranteeCase` do).
 
 `IO.uncancelable { poll => ... }` closes that window: the body runs with cancellation masked by default, so a cancellation request arriving mid-body waits until the body finishes rather than interrupting it partway through. Where part of that body is safe (even desirable) to interrupt — an initial validation step that hasn't mutated anything yet — wrap just that part in the `poll` function `uncancelable` provides, which reinstates cancellability for that one sub-effect while the rest of the block stays masked. This is the same concern `effect-systems-resource-safety`'s `Resource` addresses for acquire/release specifically; `uncancelable`/`poll` is the general-purpose tool for any multi-step invariant that needs to be atomic with respect to cancellation, not just a resource's lifecycle.
 
@@ -45,4 +45,4 @@ def transferFunds(from: Account, to: Account, amount: BigDecimal): IO[Unit] =
 - ZIO's `ZIO.uncancelable` and Ox's cancellation-aware forks solve the same problem for their respective runtimes, with comparable masking semantics.
 
 ## References
-- [Cats Effect — Fiber Cancellation](https://typelevel.org/cats-effect/docs/thread-model)
+- [Cats Effect — MonadCancel (cancellation and masking)](https://typelevel.org/cats-effect/docs/typeclasses/monadcancel)

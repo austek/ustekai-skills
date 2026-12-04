@@ -53,6 +53,10 @@ Idiomatic, coroutine-safe Kotlin for server-side and library code. Builds on [jv
 | [idioms-limit-scope-function-nesting](rules/idioms-limit-scope-function-nesting.md) | Do not nest or chain scope functions |
 | [idioms-named-arguments-for-flags](rules/idioms-named-arguments-for-flags.md) | Use named arguments for booleans and same-typed parameters |
 | [api-design-explicit-api-mode](rules/api-design-explicit-api-mode.md) | Enable explicit API mode for libraries and shared modules |
+
+### Java Interop & Documentation [LOW]
+| Rule | Description |
+|------|-------------|
 | [interop-jvm-annotations-only-when-needed](rules/interop-jvm-annotations-only-when-needed.md) | Add @Jvm annotations only when a Java caller needs them |
 | [docs-kdoc-avoid-param-return-tags](rules/docs-kdoc-avoid-param-return-tags.md) | Write KDoc as prose and avoid @param and @return tags |
 

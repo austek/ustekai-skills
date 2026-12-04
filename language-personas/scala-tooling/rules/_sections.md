@@ -19,7 +19,7 @@ Turn on the Scala compiler's warning and strictness flags deliberately, and gate
 **Rules:**
 - `compiler-flags-deprecation-and-feature-warnings` - Always enable -deprecation and -feature, not just the warning count
 - `compiler-flags-scala3-strict-mode` - Assemble a strict Scala 3 flag profile beyond the defaults
-- `compiler-flags-unused-imports-error` - Fail the build on unused imports with -Wunused, not the retired 2.13 flag name
+- `compiler-flags-unused-imports-error` - Fail the build on unused imports with -Wunused, not the legacy -Ywarn-unused name
 - `compiler-flags-xfatal-warnings` - Pair -Xfatal-warnings with -Wconf instead of an all-or-nothing switch
 
 ## Scalafix (scalafix)
@@ -28,7 +28,7 @@ Turn on the Scala compiler's warning and strictness flags deliberately, and gate
 Run Scalafix's syntactic and semantic rules in CI check mode to keep the codebase free of unused code and stale patterns.
 
 **Rules:**
-- `scalafix-ci-check-mode` - Compile first, then run scalafixAll --check on CI
+- `scalafix-ci-check-mode` - Run scalafixAll --check on CI, never write mode
 - `scalafix-explicitresulttypes-rule` - Add explicit result types with the ExplicitResultTypes rule
 - `scalafix-removeunused-rule` - Prune unused imports and locals with the RemoveUnused rule
 - `scalafix-semantic-rules-require-semanticdb` - Enable SemanticDB before running Scalafix's semantic rules

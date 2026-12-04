@@ -8,7 +8,7 @@ tags: [mockito, strict-stubbing, mockitoextension]
 # Rely on Mockito's Strict Stubbing [HIGH]
 
 ## Description
-Since Mockito 2, `MockitoExtension` (and `MockitoJUnitRunner`) run with `Strictness.STRICT_STUBS` by default. Two checks come with it. First, any stub set up with `when(...).thenReturn(...)` that no test invocation actually consumes fails the test with `UnnecessaryStubbingException` — a leftover stub from a copy-pasted test, or one that no longer matches after a refactor, is reported instead of silently sitting there. Second, if a mock is invoked with arguments that don't match any stub but do resemble one closely enough to look like a mistake, Mockito raises `PotentialStubbingProblem` rather than quietly returning the type's default value (`null`, `0`, empty `Optional`) and letting the test fail somewhere downstream with a confusing NPE.
+`MockitoExtension` runs with `Strictness.STRICT_STUBS` by default. (`MockitoJUnitRunner` defaults to the weaker `Strict` mode, which reports unused stubs only; use `MockitoJUnitRunner.StrictStubs` for the full check.) Two checks come with it. First, any stub set up with `when(...).thenReturn(...)` that no test invocation actually consumes fails the test with `UnnecessaryStubbingException` — a leftover stub from a copy-pasted test, or one that no longer matches after a refactor, is reported instead of silently sitting there. Second, if the code under test calls a stubbed method with arguments that match none of its stubs, Mockito usually raises `PotentialStubbingProblem` rather than quietly returning the type's default value (`null`, `0`, empty `Optional`) and letting the test fail somewhere downstream with a confusing NPE. This check is a heuristic: it stays silent when a matching call already used the stub, and for calls made from the test's own source file.
 
 Without strict stubbing (bare `Mockito.mock()` calls with no extension, or `Strictness.LENIENT`), unused and mismatched stubs are invisible. A test can pass while asserting nothing meaningful about the interaction it claims to cover, because the stub it depends on was never actually exercised. Strict stubbing turns that into an immediate, specific failure at the point of the mistake instead of a slow leak of test confidence.
 
@@ -46,8 +46,8 @@ class OrderServiceTest {
 ```
 
 ## Notes
-- `UnnecessaryStubbingException` is reported once per test class at the end of the run, listing every unconsumed stub across all its tests.
-- `PotentialStubbingProblem` only triggers when argument matchers are involved in ambiguous ways; exact-argument stubs that are simply never called still surface via `UnnecessaryStubbingException`.
+- `MockitoExtension` reports `UnnecessaryStubbingException` after each test, failing the test that left the stub unused; `MockitoJUnitRunner` reports it once per class, after all tests ran.
+- `PotentialStubbingProblem` triggers only when a stubbed method is called with different arguments; a stubbed method that is never called surfaces via `UnnecessaryStubbingException` instead.
 - Prefer fixing the test over reaching for `lenient()` — an unused stub is almost always a sign the test's arrange section drifted from what it actually exercises.
 
 ## References

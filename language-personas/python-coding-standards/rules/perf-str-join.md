@@ -8,7 +8,7 @@ tags: [performance, string, join]
 # Use join for String Concatenation [CRITICAL]
 
 ## Description
-String concatenation with `+` creates a new string object each time, resulting in O(n²) complexity. The `str.join()` method pre-calculates the final size and allocates memory once, achieving O(n) efficiency.
+String concatenation with `+` creates a new string object each time, resulting in O(n²) complexity. CPython can resize a local string in place when nothing else references it, which hides the cost in simple benchmarks; the optimization is absent on PyPy and lost as soon as another reference exists, so do not rely on it. The `str.join()` method pre-calculates the final size and allocates memory once, achieving O(n) efficiency.
 
 ## Bad Example
 ```python

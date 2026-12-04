@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -41,7 +42,7 @@ def parse_state(text: str) -> dict | None:
     pr, repo, state = data.get("pr"), data.get("repo"), data.get("state")
     is_pr = isinstance(pr, int) and not isinstance(pr, bool) and pr > 0
     is_state = isinstance(state, str) and state in STATES
-    valid = data.get("v") == 1 and is_state and is_pr and isinstance(repo, str) and REPO.match(repo)
+    valid = data.get("v") == 1 and is_state and is_pr and isinstance(repo, str) and REPO.fullmatch(repo)
     return data if valid else None
 
 
@@ -52,7 +53,7 @@ def closed_entry(entry: dict, now_ms: int) -> dict:
 
 def gh_state(repo: str, pr: int, run: Callable = subprocess.run) -> str | None:
     """`OPEN`, `MERGED` or `CLOSED` as GitHub reports it; None when the repo is malformed or the lookup fails."""
-    if not REPO.match(repo) or pr <= 0:
+    if not REPO.fullmatch(repo) or pr <= 0:
         return None
     argv = ["gh", "pr", "view", str(pr), "--repo", repo, "--json", "state", "--jq", ".state"]
     try:
@@ -63,49 +64,66 @@ def gh_state(repo: str, pr: int, run: Callable = subprocess.run) -> str | None:
     return answer if done.returncode == 0 and answer in {"OPEN", *CLOSED_ON_GITHUB} else None
 
 
+class StateFile(NamedTuple):
+    """A parsed state file and the exact text it was parsed from."""
+
+    path: Path
+    text: str
+    entry: dict
+
+    @property
+    def is_closed(self) -> bool:
+        return self.entry["state"] == "CLOSED"
+
+    def is_unchanged(self) -> bool:
+        """Whether the file still holds the text it was read with; raises OSError or UnicodeError when unreadable."""
+        return self.path.read_text(encoding="utf-8") == self.text
+
+
 def _state_files(state_dir: Path) -> list[Path]:
     return sorted(p for p in state_dir.glob("*.json") if p.is_file() and not p.is_symlink())
 
 
-def _read_entry(path: Path) -> tuple[Path, str, dict] | None:
+def _read_entry(path: Path) -> StateFile | None:
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         return None
     entry = parse_state(text)
-    return (path, text, entry) if entry is not None else None
+    return StateFile(path, text, entry) if entry is not None else None
 
 
-def _age_ms(found: tuple[Path, str, dict], now_ms: int) -> float:
-    """Age by the newer of `updatedAt` and the mtime, so a file is never judged older than its latest write."""
-    path, _, entry = found
-    stamp = entry.get("updatedAt")
-    written = stamp if isinstance(stamp, (int, float)) and not isinstance(stamp, bool) else 0
+def _age_ms(found: StateFile, now_ms: int) -> float:
+    """Age by the newer of `updatedAt` and the mtime, so a file is never judged older than its latest write.
+    A non-numeric, non-finite or future `updatedAt` is ignored."""
+    stamp = found.entry.get("updatedAt")
+    is_number = isinstance(stamp, (int, float)) and not isinstance(stamp, bool)
+    written = stamp if is_number and -math.inf < stamp <= now_ms else 0
     try:
-        return now_ms - max(written, path.stat().st_mtime * 1000)
+        return now_ms - max(written, found.path.stat().st_mtime * 1000)
     except OSError:
         return 0.0
 
 
 def retention_ms(env: Mapping[str, str]) -> int:
-    """The retention in ms from `BABYSIT_PURGE_HOURS`; a missing, malformed, non-positive or non-finite value means 24 hours."""
+    """The retention in ms from `BABYSIT_PURGE_HOURS`; a missing, malformed or non-finite value, or one under 1 ms,
+    means 24 hours."""
     try:
-        hours = float(env.get(PURGE_ENV, ""))
+        ms = float(env.get(PURGE_ENV, "")) * 3_600_000
     except ValueError:
         return RETENTION_MS
-    return int(hours * 3_600_000) if 0 < hours * 3_600_000 < float("inf") else RETENTION_MS
+    return int(ms) if math.isfinite(ms) and int(ms) > 0 else RETENTION_MS
 
 
-def _is_expired(found: tuple[Path, str, dict], now_ms: int, retention: int) -> bool:
-    return found[2]["state"] == "CLOSED" and _age_ms(found, now_ms) > retention
+def _is_expired(found: StateFile, now_ms: int, retention: int) -> bool:
+    return found.is_closed and _age_ms(found, now_ms) > retention
 
 
-def _try_delete(found: tuple[Path, str, dict]) -> bool:
-    path, text, _ = found
+def _try_delete(found: StateFile) -> bool:
     try:
-        if path.read_text(encoding="utf-8") != text:
+        if not found.is_unchanged():
             return False
-        path.unlink()
+        found.path.unlink()
     except (OSError, UnicodeError):
         return False
     return True
@@ -122,14 +140,13 @@ def _write_closed(path: Path, entry: dict, now_ms: int) -> None:
         raise
 
 
-def _try_close(found: tuple[Path, str, dict], lookup: Lookup, now_ms: int) -> bool:
-    path, text, entry = found
-    if lookup(entry["repo"], entry["pr"]) not in CLOSED_ON_GITHUB:
+def _try_close(found: StateFile, lookup: Lookup, now_ms: int) -> bool:
+    if lookup(found.entry["repo"], found.entry["pr"]) not in CLOSED_ON_GITHUB:
         return False
     try:
-        if path.read_text(encoding="utf-8") != text:
+        if not found.is_unchanged():
             return False
-        _write_closed(path, entry, now_ms)
+        _write_closed(found.path, found.entry, now_ms)
     except (OSError, UnicodeError):
         return False
     return True
@@ -143,11 +160,11 @@ def sweep(
     most recently written first. A file whose text changed since it was read is left alone; a write between that check and
     the replace or unlink is not detected."""
     found = [read for path in _state_files(state_dir) if (read := _read_entry(path)) is not None]
-    unclosed = sorted((item for item in found if item[2]["state"] != "CLOSED"), key=lambda item: _age_ms(item, now_ms))
+    unclosed = sorted((item for item in found if not item.is_closed), key=lambda item: _age_ms(item, now_ms))
     expired = [item for item in found if _is_expired(item, now_ms, retention_ms)]
     return Swept(
-        closed=[item[0].name for item in unclosed[:limit] if _try_close(item, lookup, now_ms)],
-        deleted=[item[0].name for item in expired if _try_delete(item)],
+        closed=[item.path.name for item in unclosed[:limit] if _try_close(item, lookup, now_ms)],
+        deleted=[item.path.name for item in expired if _try_delete(item)],
     )
 
 

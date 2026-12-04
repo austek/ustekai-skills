@@ -28,9 +28,7 @@ impl Database for ManualMockDatabase {
 
 ## Good Example
 ```rust
-use mockall::automock;
-
-#[automock]
+#[cfg_attr(test, mockall::automock)]
 trait Database {
     fn get_user(&self, id: u64) -> Option<User>;
 }
@@ -59,7 +57,8 @@ mod tests {
 - `.times(1)`, `.times(3..)`, or a bare call with no `.times()` (any number of calls) all constrain how many invocations are acceptable; mockall checks these expectations when the mock is dropped, not when you set them up, so a missed call fails the test even without an explicit assertion.
 - `mockall::Sequence` lets you assert that calls across several `expect_*` clauses happen in a specific order — useful for verifying a connect-query-disconnect lifecycle rather than just that each call happened at some point.
 - `.with(eq(42))` matches an exact value; `.withf(|arg| ...)` accepts an arbitrary predicate closure for cases an exact match can't express, such as checking a string's length or a struct field's range.
-- For traits you don't own (from another crate), `#[cfg_attr(test, mockall::automock)]` applies the macro only during test compilation, so the mocked version never affects the production build.
+- `#[cfg_attr(test, mockall::automock)]` applies the macro only during test compilation, so your own traits stay mockable while `mockall` remains a dev-dependency. For traits you don't own (from another crate), you can't attach an attribute; declare the mock with `mockall::mock!` inside the test module instead.
+- `cfg_attr(test, automock)` mocks do not exist in `tests/` integration tests, which link the library built without `cfg(test)`. There, define a local `mock!`, or enable `automock` through a `mock` cargo feature.
 
 ## References
 - [test-mock-traits](test-mock-traits.md)

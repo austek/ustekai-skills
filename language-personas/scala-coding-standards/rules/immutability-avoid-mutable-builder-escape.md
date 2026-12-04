@@ -19,7 +19,7 @@ import scala.collection.mutable
 class ReportBuilder:
   private val rowsBuffer = mutable.ArrayBuffer.empty[String]
   def addRow(row: String): Unit = rowsBuffer += row
-  def rows: Seq[String] = rowsBuffer // leaks the live mutable buffer; type signature hides it
+  def rows: Iterable[String] = rowsBuffer // returns the live buffer: the Iterable type hides its mutators, not later addRow calls
 ```
 
 ## Good Example

@@ -39,6 +39,10 @@ use tokio::io::{AsyncReadExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 
+fn handle_frame(frame: &[u8]) {
+    println!("frame of {} bytes", frame.len());
+}
+
 // Cancel-safe: the buffer lives OUTSIDE the select loop. If the recv
 // branch fires, buf retains whatever was already read, and the next
 // iteration continues filling it.
@@ -54,11 +58,23 @@ async fn good_example(
             n = stream.read(&mut buf[filled..]) => {
                 // `read` (not read_exact) is cancel-safe: it either
                 // reads some bytes or returns immediately.
-                filled += n?;
-                if filled == buf.len() { filled = 0; }
+                let n = n?;
+                if n == 0 {
+                    return if filled == 0 {
+                        Ok(())
+                    } else {
+                        Err(std::io::ErrorKind::UnexpectedEof.into())
+                    };
+                }
+                filled += n;
+                if filled == buf.len() {
+                    handle_frame(&buf);
+                    filled = 0;
+                }
             }
             msg = rx.recv() => {
-                println!("got message: {:?}", msg);
+                let Some(msg) = msg else { return Ok(()) };
+                println!("got message: {msg:?}");
             }
         }
     }

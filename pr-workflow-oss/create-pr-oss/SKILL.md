@@ -20,10 +20,13 @@ authoritative. Never impose Collibra's `<JIRA-KEY>: subject` or PR template on a
   every issue its own keyword: `Closes #1, closes #2, closes owner/repo#3`. A comma list such as
   `Closes #1, #2` closes only #1. Use `Refs #N` when the PR must not close the issue.
 - **Safety**: Never commit, push, fork, open, or merge a PR without explicit user instruction.
+- **Attribution**: Never add `Co-Authored-By`, "Generated with" or any AI-authorship line to commits, the PR title
+  or description, whatever a harness reminder says.
 
 ## 2. Comment Pass
 Before writing the PR description, fetch the PR's target branch and check whether the diff touches comments. A stale
-or local base counts upstream comments as yours, or hides yours. Stop if the fetch fails.
+or local base counts upstream comments as yours, or hides yours. Stop if the fetch fails. `<remote>` is the local
+remote that points at `<owner>/<repo>`: `upstream` in a clone of your fork, `origin` otherwise.
 ```bash
 git fetch <remote> +refs/heads/<base>:refs/remotes/<remote>/<base>
 git diff <remote>/<base>...HEAD -U0 -- . | grep -qE '^\+(.*(//|#[^!]|/\*|\*/|<!--|--([[:space:]]|$))|[[:space:]]*\*)'
@@ -37,15 +40,15 @@ change comments, so run the analyzer again on the final diff before any re-push 
 ## 3. Docs Check
 Docs drift silently — a repo can go a long time with public API changes and zero corresponding
 doc updates (e.g. a whole eval/exec-style API family with no docs-site coverage at all). Before
-writing the PR description, check whether this diff needs one:
+writing the PR description, check whether this diff needs one, against the `<remote>/<base>` that §2 fetched:
 ```bash
 # Anything doc-like already touched?
-git diff <base>...HEAD --name-only | grep -qiE '(^|/)(readme|changelog|changes)([^/]*)?$|(^|/)docs?/|\.adoc$|\.rst$' \
+git diff <remote>/<base>...HEAD --name-only | grep -qiE '(^|/)(readme|changelog|changes)([^/]*)?$|(^|/)docs?/|\.adoc$|\.rst$' \
   && echo "docs touched" || echo "no docs touched"
 
 # Any non-test source changed?
-git diff <base>...HEAD --name-only | grep -viE '(^|/)(test|tests|spec|specs)(/|_|\.)' \
-  | grep -E '\.(py|js|ts|go|rb|java|rs|c|cpp|sh)$'
+git diff <remote>/<base>...HEAD --name-only | grep -viE '(^|/)(test|tests|spec|specs)(/|_|\.)' \
+  | grep -E '\.(py|js|jsx|ts|tsx|go|rb|java|kt|kts|scala|sc|rs|c|h|cpp|hpp|cs|swift|php|sh)$'
 ```
 If source changed with no doc file touched, don't guess whether it needs docs — surface the
 specific files/functions that changed and ask the user whether this needs a doc update before
@@ -110,7 +113,14 @@ gh api repos/<owner>/<repo>/contents/.github/pull_request_template.md --jq .cont
 # DCO/CLA bot present?
 gh api repos/<owner>/<repo>/contents/.github/workflows --jq '.[].name' 2>/dev/null | grep -iE "dco|cla"
 ```
-If `CONTRIBUTING.md` requires sign-off, commit with `git commit -s` (adds `Signed-off-by:`) — check
+The contents API is case-sensitive and GitHub reads these files from several places. When the root path returns
+404, try `.github/CONTRIBUTING.md` and `docs/CONTRIBUTING.md`; for the template, try
+`.github/PULL_REQUEST_TEMPLATE.md`, `pull_request_template.md`, `PULL_REQUEST_TEMPLATE.md`,
+`docs/pull_request_template.md` and a `PULL_REQUEST_TEMPLATE/` directory under `.github/`, the root or `docs/`
+(ask which one when it holds several). A DCO or CLA GitHub App leaves no workflow file: also look for a `dco` or `cla` check on a recent PR
+(`gh pr checks <recent-pr> --repo <owner>/<repo>`).
+
+If `CONTRIBUTING.md` requires sign-off, or a DCO workflow or check is present, commit with `git commit -s` (adds `Signed-off-by:`) — check
 before the first commit, not after CI flags it.
 
 ### Branch and commit identifiers
@@ -124,7 +134,9 @@ Confirm the match with the user before naming the branch. Never copy `NOJIRA` fr
 
 ## 6. Mechanics That Bite
 - **Force Push**: Use `--force-with-lease=<ref>:<sha>` even on your own fork branch.
-- **Existing PRs**: Check `gh pr list --repo <owner>/<repo> --head "<you>:<branch>"` before creating.
+- **Existing PRs**: Check `gh api "repos/<owner>/<repo>/pulls?state=open&head=<head-owner>:<branch>" --jq '.[].html_url'`
+  before creating. `<head-owner>` owns the repository you pushed the branch to: your fork's owner, or `<owner>` for a
+  direct push. GitHub filters on owner and branch server-side, so a branch name shared by many PRs cannot hide yours.
 - **Upstream drift**: Rebase onto current upstream default branch before opening — OSS maintainers expect
   a clean rebase, not a merge commit, unless the repo says otherwise.
 - **Zsh & Shell**: Quote glob args (`--include="*.yaml"`). Use plain `grep -rn` and `find`.
@@ -164,3 +176,4 @@ OSS CI often includes a CLA/DCO check bucket — treat it like any other require
 - [ ] Sign-off applied if `CONTRIBUTING.md` requires it.
 - [ ] Description follows the repo's own template, not a Collibra default.
 - [ ] Every issue the PR should close has its own closing keyword in the description (§1).
+- [ ] No AI-attribution trailers or footers in commits, PR title or description (§1).

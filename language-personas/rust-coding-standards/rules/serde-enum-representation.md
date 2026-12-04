@@ -27,10 +27,10 @@ enum Shape {
 ```rust
 use serde::{Serialize, Deserialize};
 
-// Internally tagged — {"type":"Circle","radius":5.0}
+// Internally tagged — {"type":"circle","radius":5.0}
 // Matches REST APIs with a discriminator field; every variant must be a struct/map.
 #[derive(Serialize, Deserialize, Debug)]
-#[serde(tag = "type")]
+#[serde(tag = "type", rename_all = "lowercase")]
 enum ShapeInternal {
     Circle { radius: f64 },
     Rectangle { width: f64, height: f64 },
@@ -45,7 +45,7 @@ enum ShapeAdjacent {
     Count(u32),
 }
 
-// Untagged — {"radius":5.0}
+// Untagged — 5, 5.5, or "five": no tag, just the payload
 // For a small set of structurally distinct types; tried in declaration order.
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(untagged)]
