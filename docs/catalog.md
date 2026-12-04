@@ -102,7 +102,7 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 |---|---|
 | `grilling` | Stress-test a plan, decision or idea through relentless questions |
 | `grill-me` | Same, scoped to sharpening a plan or design |
-| `grill-with-docs` | Same, and write ADRs and a glossary as answers arrive |
+| `grill-with-docs` | Same, and write ADRs and a glossary as answers arrive; needs the `architecture` plugin |
 | `handoff` | Compact the conversation into a document a fresh agent can pick up |
 | `to-questionnaire` | Turn an open decision into a Markdown questionnaire for someone else to answer |
 | `wait-what` | Last message was unclear; re-explain in simpler language |

@@ -1,7 +1,8 @@
 ---
 name: grill-me
 description: >-
-  Relentless interview to sharpen a plan or design.
+  Relentless interview to sharpen a plan or design. Use when the user types /grill-me to be grilled
+  without writing any docs; use grill-with-docs to also capture a glossary and ADRs.
 disable-model-invocation: true
 ---
 
@@ -9,4 +10,4 @@ disable-model-invocation: true
 
 # Grill Me
 
-Execute a `/grilling` session.
+Execute a `productivity:grilling` session.
