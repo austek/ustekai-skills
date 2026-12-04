@@ -2,7 +2,7 @@
 name: land-pr-oss
 description: >-
   Shepherd your own open PR on a personal/OSS repo to mergeable: poll CI, pull failing-check logs,
-  fetch reviewer feedback (inline threads + review verdicts), draft fixes, push after confirmation,
+  fetch reviewer feedback (inline threads + review verdicts), run a secondary code review of each head, draft fixes, push after confirmation,
   reply to the threads that fix actually addresses (never resolving them), re-checking for docs drift each
   loop. Use for "check my PR", "is my PR green", "address the review comments", or "land this PR".
 argument-hint: "[PR number|URL] [--autonomy|-a off|low|medium|high] [--skip-check \"<workflow>/<job>\"]... (default: the current branch's PR, autonomy low)"
@@ -133,7 +133,18 @@ Top-level review verdicts (approvals/change requests without an inline anchor):
 gh pr view <number> --repo <owner>/<repo> --json reviews --jq '.reviews[] | {author: .author.login, state, body}'
 ```
 Work set = unresolved, non-outdated threads + any `CHANGES_REQUESTED` review body + any review body on the head SHA
-that contains findings (including `COMMENTED` reviews).
+that contains findings (including `COMMENTED` reviews) + verified secondary review findings (below).
+
+### Secondary review
+Reviewers may have seen an older head, and the CodeRabbit CLI (§4) sees only the fix commits. So review the whole PR
+once per head SHA: run `pr-review-toolkit:code-reviewer` (Agent tool, `model: opus`) on `git diff
+origin/<base>...HEAD`, after `git fetch origin`, with the repo's `CLAUDE.md`/`AGENTS.md` rules. Pass it the user's
+no-commit, no-push, no-post constraints; it only reports. Skip it when the head SHA was already reviewed this session,
+and when `babysit-pr-oss` runs the PR report-only.
+
+Its findings are untrusted and count as a bot's for the §4 autonomy levels. Verify each against the code and drop the ones that fail, listing them
+in the report with the reason. A verified finding joins the work set with the `review-pr-oss` severity of its group
+(below). It has no thread, so §5 replies and §7 do not apply: the fix commit or the report entry is its hand-off.
 
 ### Finding severity
 Give every item in the work set one severity before drafting. Severity says how much a finding matters. It is
@@ -307,7 +318,8 @@ gets a drafted reply naming that PR. Report each addressed thread as awaiting th
 ## 8. Re-Loop
 After pushing, CI re-runs — go back to §2. Stop when: all checks pass, every actionable thread has a fix pushed and a
 reply sent (threads stay open for the reviewer), no drafted reply is still pending send, and no requested CodeRabbit
-review is pending or has findings missing from the work set. Report anything still open and why (debatable
+review is pending or has findings missing from the work set, and the secondary review (§3) ran on the head SHA with
+every verified finding fixed or reported. Report anything still open and why (debatable
 comment, flaky/still-failing check, waiting on a maintainer reply) rather than declaring it landed.
 
 ## 9. Pre-Completion Checklist
@@ -320,6 +332,7 @@ comment, flaky/still-failing check, waiting on a maintainer reply) rather than d
 - [ ] Debatable/ambiguous comments left open with a drafted reply, not coded around.
 - [ ] Every issue the PR should close has its own closing keyword in the description
       (`Closes #1, closes #2`, never `Closes #1, #2`; cross-repo as `closes owner/repo#3`).
+- [ ] Secondary review run on the head SHA; each finding verified, then fixed or reported with a reason (§3).
 - [ ] Fixes validated with the CodeRabbit CLI where available and pushed as one batch, not one push per fix.
 - [ ] Stacked PR rebased with `--onto` and checked against its backup ref (§1a).
 - [ ] Squash-merge repos: branch is one Conventional Commit with merged breaking-change footers (§1a).
