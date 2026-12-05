@@ -65,8 +65,17 @@ def test_another_pr_is_rejected():
     assert wake.check(_state(), "austek/dotfiles#9", _listed()) is not None
 
 
-def test_listed_text_too_short_for_the_digest_is_rejected():
-    assert wake.check(_state(), TARGET, "babysit-watch 0a1b…") is not None
+@pytest.mark.parametrize("listed", [_prompt()[:20] + "…", ""])
+def test_listed_text_too_short_for_the_digest_is_rejected(listed):
+    assert wake.check(_state(), TARGET, listed) is not None
+
+
+def test_cli_check_prints_the_prompt_it_verified(tmp_path, capsys):
+    state, listed = tmp_path / "s.json", tmp_path / "l.txt"
+    state.write_text(json.dumps(_state()))
+    listed.write_text(_listed())
+    assert wake.main(["check", str(state), TARGET, str(listed)]) == 0
+    assert capsys.readouterr().out == _prompt() + "\n"
 
 
 def test_longest_owner_and_repo_names_pass():

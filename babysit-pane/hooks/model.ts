@@ -124,7 +124,7 @@ export const WAKE_COMMAND = 'babysit-pr-oss'
 // The new run replaces a live watch, so it takes over the cycles that watch had left.
 const wakeCycles = (e: Entry): number => (e.watch === true ? Math.max(1, e.cycles - e.cycle) : 1)
 
-const hasLiveWatch = (e: Entry): boolean => e.state === 'WAITING' && e.watchMode !== undefined
+const hasLiveWatch = (e: Entry): boolean => e.state === 'WAITING' && e.watch !== false && e.watchMode !== undefined
 
 /** The run control of an entry: its label, and whether this session may press it. */
 export function runLabelOf(e: Entry, sessionId: string): { text: string; isButton: boolean } {

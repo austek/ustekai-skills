@@ -167,6 +167,7 @@ test('a live watch is woken, not restarted', () => {
   expect(wake(watched)).toBe('austek/dotfiles#97 --wake')
   expect(wake({ ...watched, state: 'BLOCKED' })).not.toContain('--wake')
   expect(wake({ watch: true })).not.toContain('--wake')
+  expect(wake({ ...watched, watch: false })).not.toContain('--wake')
 })
 
 test('the label says when a wake may merge, or the watch is elsewhere', () => {

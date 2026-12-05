@@ -58,15 +58,17 @@ def check(state: Mapping[str, object], target: str, listed: str) -> str | None:
     return _body_problem(match[2], match[1], target, str(state["watchId"]))
 
 
-def _check_files(state_file: Path, target: str, listed_file: Path) -> str | None:
+def _check_files(state_file: Path, target: str, listed_file: Path) -> tuple[bool, str]:
+    """Return ``(True, prompt)`` from the same read that was checked, else ``(False, reason)``."""
     try:
         state = json.loads(state_file.read_text())
         listed = listed_file.read_text()
     except (OSError, ValueError) as error:
-        return f"cannot read the input: {error}"
+        return False, f"cannot read the input: {error}"
     if not isinstance(state, dict):
-        return "state file is not a JSON object"
-    return check(state, target, listed)
+        return False, "state file is not a JSON object"
+    problem = check(state, target, listed)
+    return (False, problem) if problem else (True, str(state["watchPrompt"]))
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -85,10 +87,9 @@ def main(argv: list[str]) -> int:
     if args.command == "digest":
         print(digest(args.body_file.read_text().removesuffix("\n")))
         return 0
-    problem = _check_files(args.state_file, args.target, args.listed_file)
-    if problem:
-        print(problem)
-    return 1 if problem else 0
+    passed, text = _check_files(args.state_file, args.target, args.listed_file)
+    print(text)
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
