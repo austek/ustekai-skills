@@ -291,7 +291,8 @@ authority. With any other flag, or a target that is not one PR, say so and stop:
 4. `CronCreate` the printed prompt unchanged, one-shot, 60 minutes ahead, with the minute rules of
    the **Delay** step above. It covers a run that dies before rescheduling. When `CronCreate` fails, stop.
 5. `CronDelete` the old job, so it cannot fire while this run waits on CI. When that fails, delete the new job and
-   stop. Write the new id as `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`.
+   stop. Write the new id as `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`, with
+   the Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell.
 6. Follow the printed prompt as the wake-up. It counts as one of the 12 and can spend a cycle.
 
 ## 4. Autonomy levels
