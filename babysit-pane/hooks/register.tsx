@@ -12,6 +12,7 @@ import {
   pageSizeOf,
   parseEntry,
   repoName,
+  runLabelOf,
   select,
   STATE_DIR,
   statusOf,
@@ -26,11 +27,10 @@ const PANE = 'babysit-pane'
 const STATUS_COMMAND = 'babysit-pane'
 const TOGGLE_COMMAND = 'babysit-panel'
 const POLL_MS = 10_000
-const RUN_NOW = 'run now'
 // A terminal draws a Button's label inside `[ ]`.
-const RUN_NOW_CELLS = RUN_NOW.length + 4
+const BRACKET_CELLS = 4
 // Change the tag when an Entry's fields change: it declines what an earlier version stored.
-const entries = atom({ plugin: 'babysit-pane', key: 'entries' } as const, [], { shape: 'entries-3' })
+const entries = atom({ plugin: 'babysit-pane', key: 'entries' } as const, [], { shape: 'entries-4' })
 const isPaneShown = atom({ plugin: 'babysit-pane', key: 'isPaneShown' } as const, false)
 const view = atom({ plugin: 'babysit-pane', key: 'view' } as const, { tab: 'open', page: 0 }, { shape: 'view-4' })
 
@@ -109,16 +109,33 @@ function headerRow({ Box, Text }: Ui, entry: Entry, now: number, columns: number
   )
 }
 
-function entryRows($: EngineInterface, ui: Ui, entry: Entry, now: number, columns: number) {
-  const { Box, Button, Text } = ui
-  const isWakeable = !isClosed(entry)
+type RunLabel = ReturnType<typeof runLabelOf>
+
+const cellsOf = (run: RunLabel): number => run.text.length + (run.isButton ? BRACKET_CELLS : 0)
+
+function runControl($: EngineInterface, { Button, Text }: Ui, entry: Entry, run: RunLabel) {
+  if (!run.isButton) return <Text dimColor>{run.text}</Text>
+  return <Button key={`wake-${entry.repo}#${entry.pr}`} label={run.text} onPress={() => void wake($, entry)} />
+}
+
+function noteRow($: EngineInterface, ui: Ui, entry: Entry, now: number, columns: number, sessionId: string) {
+  const { Box, Text } = ui
+  const run = isClosed(entry) ? undefined : runLabelOf(entry, sessionId)
+  const room = run === undefined ? columns : columns - cellsOf(run) - 1
+  return (
+    <Box justifyContent="space-between">
+      <Text dimColor>{room > 1 ? clip(`  ${noteOf(entry, now)}`, room) : ''}</Text>
+      {run !== undefined && runControl($, ui, entry, run)}
+    </Box>
+  )
+}
+
+function entryRows($: EngineInterface, ui: Ui, entry: Entry, now: number, columns: number, sessionId: string) {
+  const { Box } = ui
   return (
     <Box key={`${entry.repo}#${entry.pr}`} flexDirection="column" marginBottom={1}>
       {headerRow(ui, entry, now, columns)}
-      <Box justifyContent="space-between">
-        <Text dimColor>{clip(`  ${noteOf(entry, now)}`, isWakeable ? columns - RUN_NOW_CELLS - 1 : columns)}</Text>
-        {isWakeable && <Button key={`wake-${entry.repo}#${entry.pr}`} label={RUN_NOW} onPress={() => void wake($, entry)} />}
-      </Box>
+      {noteRow($, ui, entry, now, columns, sessionId)}
     </Box>
   )
 }
@@ -172,6 +189,7 @@ export const register: Register = on => {
     const all = await freshEntries($)
     const now = await $.clock.now()
     const current = await read($, view)
+    const sessionId = await $.session.id()
     const columns = Math.max(20, Math.floor(e.props.bodyColumns))
     const { items, page, pages, repos, repo, at } = select(all, current, pageSizeOf(e.props.scroll.bodyRows))
     const go = (next: Partial<View>) => void update($, view, v => ({ ...v, ...next }))
@@ -198,7 +216,7 @@ export const register: Register = on => {
           </Box>
         </Box>
         {items.length === 0 && <Text dimColor>{current.tab === 'open' ? 'No PR is being watched.' : 'No closed PR yet.'}</Text>}
-        {items.map(entry => entryRows($, { Box, Button, Text }, entry, now, columns))}
+        {items.map(entry => entryRows($, { Box, Button, Text }, entry, now, columns, sessionId))}
         {pages > 1 && (
           <Box>
             <Button key="page" label={`next page ${page + 1}/${pages}`} onPress={() => go({ page: (page + 1) % pages })} />

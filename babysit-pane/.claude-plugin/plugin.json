@@ -1,6 +1,6 @@
 {
   "name": "babysit-pane",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "author": { "name": "austek" },
   "description": "A Claude Code pane, band and commands showing the state of the PRs babysit-pr-oss watches, read from ~/.cache/babysit-pr.",
   "types": "./types/index.d.ts"
