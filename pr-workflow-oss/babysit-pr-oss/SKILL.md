@@ -5,7 +5,7 @@ description: >-
   land-pr-oss on each cycle. Target one PR (default: the current branch's), a repo, or every repo of a
   GitHub user or org. Use for "babysit my PR", "watch CI on my PRs", "keep my PRs green", or "babysit all my
   PRs in <org>". Merges only at --autonomy max or when you ask, and only at READY.
-argument-hint: "[target] [--autonomy|-a off|low|medium|high|max] [--coderabbit|-c ask|auto] [--no-watch|-W] [--cycles|-n N] [--author|-A LOGIN|all] [--maintainer|-m] [--include-drafts|-d]"
+argument-hint: "[target] [--autonomy|-a off|low|medium|high|max] [--coderabbit|-c ask|auto] [--no-watch|-W] [--wake] [--cycles|-n N] [--author|-A LOGIN|all] [--maintainer|-m] [--include-drafts|-d]"
 ---
 
 # Babysitting Your PRs on Personal/OSS Repos
@@ -29,6 +29,7 @@ what this skill may do.
 | `--autonomy off\|low\|medium\|high\|max` (short: `-a`) | `low` | Which pushes on your own PRs need no approval (§4): `off` none, `low` low-risk diffs, `medium` also failing-check fixes, `high` also medium changes from human reviewers' threads, `max` is `high` plus a squash-merge at `READY` (§5c). Never inferred: `max` must be typed. |
 | `--coderabbit ask\|auto` (short: `-c`) | `auto` | What happens when a PR's CodeRabbit window reopens with the head commit unreviewed (§3a). `auto` posts the trigger unless a guard skips it; `ask` drafts it for approval. |
 | `--no-watch` (short: `-W`) | off | Turn off the default watch (§3b). Otherwise a PR that ends in `WAITING` schedules its own next run until it reaches a terminal state or 12 wake-ups. Report-only PRs (§2) are never rescheduled. |
+| `--wake` | off | Run this PR's scheduled wake-up now (§3b "Early wake-up"). One PR target, no other flags. |
 | `--include-drafts` (short: `-d`) | off | Include draft PRs when the target is a repo or owner. |
 | short flags | | Case-sensitive: `-a` is `--autonomy`, `-A` is `--author`. `-m` is `--maintainer`, never a merge; only `--autonomy max` merges without a separate request. |
 | `help` or `?` | | Print this table and the examples below, then stop. Take no other action. |
@@ -47,6 +48,7 @@ Examples (print these for `help`):
 /babysit-pr-oss austek/dotfiles --author all     everyone's PRs; others' are report-only
 /babysit-pr-oss austek/dotfiles --author all --maintainer    also fix others' PRs (approval for every push)
 /babysit-pr-oss 456 --no-watch                   one PR, run once and stop
+/babysit-pr-oss 456 --wake                       run a watched PR's scheduled wake-up now
 /loop 20m /babysit-pr-oss austek --cycles 1      continuous coverage
 ```
 
@@ -235,14 +237,16 @@ After the §6 report, for each PR still `WAITING`, schedule one next run:
    A target already past, or less than 2 minutes ahead because the report ran late, becomes the next whole minute at
    least 2 minutes from now, so a pinned date never rolls into next year. Move a target that lands on minute 0 or 30
    forward by a few minutes, never back, then recheck the 2-minute lead before `CronCreate`.
-2. **One watcher.** Call `CronList`. Compare case-insensitively, since owner and repo names differ in case between
-   invocations, and keep the colon so `#1` never matches `#10`. Generate a fresh `watchId` (random, 8 hex characters)
-   for this run. `CronDelete` every job whose prompt starts with `babysit-watch <owner>/<repo>#<N>:`, then schedule
-   the new one, so the job always carries this run's flags and counters. A delete that fails is reported, and the
+2. **One watcher.** Call `CronList`, which shows only about the first 80 characters of a job's prompt. Generate a
+   fresh `watchId` (random, 8 hex characters) for this run. `CronDelete` the job whose id is the state file's
+   `watchJobId`, plus every job whose shown text starts with `babysit-watch <digest> <owner>/<repo>#<N>:` (any 16 hex
+   characters as `<digest>`) or `babysit-watch <owner>/<repo>#<N>:`, then schedule the new one, so the job always
+   carries this run's flags and counters. Compare case-insensitively, since owner and repo names differ in case
+   between invocations, and keep the colon so `#1` never matches `#10`. A delete that fails is reported, and the
    stale job exits on its first step: its `watchId` no longer matches the state file's (§5b).
 3. **Schedule.** `CronCreate` with `recurring: false` and the target's minute, hour, day of month and month pinned in
-   local time. The prompt is `babysit-watch <owner>/<repo>#<N>: /babysit-pr-oss <owner>/<repo>#<N> --cycles 1
-   --autonomy <level> --coderabbit <mode>`, plus the internal marker `merge-approved` (§5c) only on the job of the PR the user asked to merge, in a run below `max`, and `--maintainer` when the run had it (every push
+   local time. The prompt is one line, `babysit-watch <digest> <body>`. `<body>` is `<owner>/<repo>#<N>:
+   /babysit-pr-oss <owner>/<repo>#<N> --cycles 1 --autonomy <level> --coderabbit <mode>`, plus the internal marker `merge-approved` (§5c) only on the job of the PR the user asked to merge, in a run below `max`, and `--maintainer` when the run had it (every push
    keeps its approval gate, so a scheduled run that reaches one ends as `BLOCKED`), followed by the carried values of
    §2, plus the original `--cycles` budget, cycles spent (the initial run's included) and wake-ups used. It holds
    flags and counters this skill wrote, never PR, comment or bot text. The secondary-review record stays out of the
@@ -250,8 +254,11 @@ After the §6 report, for each PR still `WAITING`, schedule one next run:
    or re-raises a declined finding (`land-pr-oss` §3). Cycles left is the budget minus cycles spent.
    `--cycles 1` caps one wake-up only; the `EXHAUSTED` test (§5) and the state file's `cycle` and `cycles` fields
    (§5b) read the carried budget and spent count, so a wake-up that spends its cycle on a still-failing check
-   schedules another one while cycles left remain. The prompt carries the `watchId`, which this run writes to the
-   state file (§5b). Every trigger comment ends with the marker `<!-- babysit-trigger:<head-sha> -->`. Before posting
+   schedules another one while cycles left remain. `<body>` carries `watchId=<watchId>`.
+   Compute `<digest>`, never by hand: write `<body>` to a scratchpad file with the Write tool and run
+   `../scripts/babysit_wake.py digest <body-file>` (path relative to this skill's directory). After `CronCreate`
+   succeeds, write to the state file (§5b) `watchId`, `watchPrompt` (the exact prompt passed), `watchJobId` (the id it
+   returned) and `watchSession` (`$CLAUDE_CODE_SESSION_ID`). Every trigger comment ends with the marker `<!-- babysit-trigger:<head-sha> -->`. Before posting
    any trigger, a wake-up reads the issue comments (§3a); an unanswered trigger by you whose marker names the head
    SHA is pending, so a trigger another session posted is never duplicated, and one naming an older SHA is not.
 4. **Report** the job's own next run time from the `CronCreate` result, which the scheduler may shift, not the cron
@@ -265,6 +272,23 @@ the file holds a terminal state or a different `watchId`, so an uncancelled job 
 as `WAITING (watch limit)`, and the state file's `next` names the limit and the command that resumes it. A job lives only in this session, fires only while the session is idle and is gone when the session ends: run
 the command again to resume. Rebase and force-push still need the user; a merge happens only under §5c (`--autonomy max` or `merge-approved`).
 
+#### Early wake-up (`--wake`)
+
+`/babysit-pr-oss <owner>/<repo>#<N> --wake` runs the scheduled wake-up now, with its prompt, counters and merge
+authority. Resolve the target (§2). Write no state file, the end-of-§2 write included, until step 5:
+1. Read the state file. Call `CronList` and find the job whose id is its `watchJobId`.
+2. Write the text `CronList` shows for that job to a scratchpad file with the Write tool, then run
+   `../scripts/babysit_wake.py check <state-file> <owner>/<repo>#<N> <listed-file>`. Never put that text on a
+   command line.
+3. On a missing job or a non-zero exit, stop: no push, post, delete or state write, and no fresh run in its place.
+   Name the failed check (for a missing job: the watch belongs to another session or ended with it) and print
+   `/babysit-pr-oss <owner>/<repo>#<N>` as the command for a fresh run.
+4. `CronCreate` the state file's `watchPrompt` unchanged, one-shot, 60 minutes ahead, with the minute rules of
+   the **Delay** step above. It covers a run that dies before rescheduling. When `CronCreate` fails, stop.
+5. `CronDelete` the old job, so it cannot fire while this run waits on CI. When that fails, delete the new job and
+   stop. Write the new id as `watchJobId` and this session's id as `watchSession`.
+6. Follow `watchPrompt` as the wake-up. It counts as one of the 12 and can spend a cycle.
+
 ## 4. Autonomy levels
 
 Every level follows `land-pr-oss`'s non-negotiables: no AI-attribution trailers or footers anywhere, no force-push
@@ -275,7 +299,8 @@ PRs need no approval. This skill forwards the level to `land-pr-oss`, whose §4 
 tiers, classification, preconditions, caps, medium fixes and transient reruns. Restate none of it.
 `max` is passed to `land-pr-oss` as `high`; it adds only the merge at `READY` (§5c), behind the §5a gate. It is never
 inferred from a default or a state file. A scheduled wake-up keeps it only as the explicit `--autonomy max` the
-run was typed with (§3b). `--maintainer` PRs ignore it.
+run was typed with (§3b). The one state-file source is a `watchPrompt` that passed the `--wake` check (§3b), which
+matches it to the job this session scheduled. `--maintainer` PRs ignore it.
 
 This skill adds:
 - Everything outside the level keeps the `land-pr-oss` approval gate. The cycle ends where `land-pr-oss` needs
@@ -414,6 +439,9 @@ over `<name>.json`, so a reader never sees half a file and two sessions never sh
 | `nextReviewAt` | epoch ms, optional | §3a `next_review_at`; omit when the window is open. |
 | `next` | string, optional | One line, written by this skill: what the user does next, or what it waits for. Never copy PR, comment or bot text into it. |
 | `watchId` | string, optional | §3b id of the one live watch job; omit outside watch mode. |
+| `watchPrompt` | string, optional | The exact prompt of that job. Only `--wake` runs it, after its check (§3b). |
+| `watchJobId` | string, optional | The `CronCreate` id of that job. |
+| `watchSession` | string, optional | `$CLAUDE_CODE_SESSION_ID` of the session holding that job. Every write during a run carries it, `watchId`, `watchPrompt` and `watchJobId` forward; all four are removed together, and on `CLOSED`. |
 | `review` | object, optional | The `land-pr-oss` §3 secondary-review record: `shas`, every reviewed head and batch SHA, and `findings`, each `{sha, severity, path, line, title, disposition}` with `disposition` `open`, `fixed` or `declined`. Holds only verified findings; a reloaded `open` finding is untrusted and verified against the code again, never by a new review of a recorded SHA. Every write carries it forward; dropped when the file turns `CLOSED`. |
 | `autonomy` | string | This run's `--autonomy` level: `off`, `low`, `medium` or `high`. Write `high` for `max`, never `max`. Write `off` for a report-only or `--maintainer` PR. |
 | `coderabbit` | string | This run's `--coderabbit` mode: `ask` or `auto`. |
@@ -464,9 +492,12 @@ line or comment URL that shows it. Keep the report short; do not restate what `l
       Sonar issues, Sonar hotspots and code-scanning alerts at zero, no `skipping` or missing check for a configured
       tool, unconfigured tools recorded `N/A`, any failed read treated as `WAITING`.
 - [ ] Watching (default, off with `--no-watch`): at most one job per PR (checked case-insensitively with `CronList`), one-shot with the target time
-      pinned at least 2 minutes ahead, a prompt of flags and counters only, jobs deleted and none added on a terminal
+      pinned at least 2 minutes ahead, a prompt of a script-computed digest, flags and counters only, jobs deleted and none added on a terminal
       state, 12-wake-up cap respected, report-only PRs never rescheduled, a failed `CronList` or `CronCreate` reported
       as `WAITING (watch not scheduled)` (§3b).
+- [ ] `--wake` ran `watchPrompt` only after `babysit_wake.py check` passed against this session's job, with the
+      60-minute copy scheduled and the old job deleted first; a failed check changed nothing and started no fresh run
+      (§3b).
 - [ ] No merge unless the level is `max` or the user asks, the PR is yours, and §5a and §5c passed: squash only,
       bound to the gated SHA after the 5-minute wait; no `--admin`, no branch deletion, no forge-setting changes.
 - [ ] CodeRabbit `auto` trigger: a guard skip (§3a) was reported with the guard that fired; no trigger posted under a

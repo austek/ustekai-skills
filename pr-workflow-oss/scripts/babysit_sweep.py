@@ -47,7 +47,7 @@ def parse_state(text: str) -> dict | None:
 
 
 def closed_entry(entry: dict, now_ms: int) -> dict:
-    """The entry as CLOSED: counts and head SHA kept, `next`, `nextReviewAt` and `watchId` dropped, `updatedAt` set to `now_ms`."""
+    """The entry as CLOSED: counts and head SHA kept, `next`, `nextReviewAt` and the `watch*` fields of a live job dropped, `updatedAt` set to `now_ms`."""
     return {**{key: entry[key] for key in KEPT if key in entry}, "state": "CLOSED", "updatedAt": now_ms}
 
 

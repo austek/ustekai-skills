@@ -27,7 +27,8 @@ Then enable whichever plugins you want:
   and reports them as environmental). `--autonomy off|low|medium|high|max` sets
   which pushes need no approval; `high` also pushes medium changes asked for by
   human reviewers' threads (bot threads still ask), and `max` adds a squash-merge
-  at `READY`. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head
+  at `READY`. `/babysit-pr-oss <repo>#<N> --wake` runs a PR's scheduled wake-up
+  now, with its flags and counters. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head
   and `--uncommitted` on each fix batch before its push, and works its verified findings; an
   open critical or major one blocks `READY`. A session-start hook marks the
   state file of a merged or closed PR `CLOSED`, so the pane drops it, and
