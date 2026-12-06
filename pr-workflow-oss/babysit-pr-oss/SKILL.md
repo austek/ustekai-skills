@@ -237,15 +237,9 @@ After the §6 report, for each PR still `WAITING`, schedule one next run:
    A target already past, or less than 2 minutes ahead because the report ran late, becomes the next whole minute at
    least 2 minutes from now, so a pinned date never rolls into next year. Move a target that lands on minute 0 or 30
    forward by a few minutes, never back, then recheck the 2-minute lead before `CronCreate`.
-2. **One watcher.** Call `CronList`, which shows only about the first 80 characters of a job's prompt. Generate a
-   fresh `watchId` (random, 8 hex characters) for this run. `CronDelete` the job whose id is the state file's
-   `watchJobId`, plus every job whose shown text starts with `babysit-watch <digest> <owner>/<repo>#<N>:` (any 16 hex
-   characters as `<digest>`) or `babysit-watch <owner>/<repo>#<N>:`, then schedule the new one, so the job always
-   carries this run's flags and counters. Compare case-insensitively, since owner and repo names differ in case
-   between invocations, and keep the colon so `#1` never matches `#10`. A delete that fails is reported, and the
-   stale job exits on its first step: its `watchId` no longer matches the state file's (§5b).
-3. **Schedule.** `CronCreate` with `recurring: false` and the target's minute, hour, day of month and month pinned in
-   local time. The prompt is one line, `babysit-watch <digest> <body>`. `<body>` is `<owner>/<repo>#<N>:
+2. **Schedule.** Generate a fresh `watchId` (random, 8 hex characters) for this run. `CronCreate` a new job, so it
+   always carries this run's flags and counters, with `recurring: false` and the target's minute, hour, day of month
+   and month pinned in local time. The prompt is one line, `babysit-watch <digest> <body>`. `<body>` is `<owner>/<repo>#<N>:
    /babysit-pr-oss <owner>/<repo>#<N> --cycles 1 --autonomy <level> --coderabbit <mode>`, plus the internal marker `merge-approved` (§5c) only on the job of the PR the user asked to merge, in a run below `max`, and `--maintainer` when the run had it (every push
    keeps its approval gate, so a scheduled run that reaches one ends as `BLOCKED`), followed by the carried values of
    §2, plus the original `--cycles` budget, cycles spent (the initial run's included) and wake-ups used. It holds
@@ -257,14 +251,23 @@ After the §6 report, for each PR still `WAITING`, schedule one next run:
    schedules another one while cycles left remain. `<body>` carries `watchId=<watchId>`.
    Compute `<digest>`, never by hand: write `<body>` to a scratchpad file with the Write tool and run
    `../scripts/babysit_wake.py digest <body-file>` (path relative to this skill's directory). After `CronCreate`
-   succeeds, write to the state file (§5b) `watchId`, `watchPrompt` (the exact prompt passed), `watchJobId` (the id it
+   succeeds, note the state file's current `watchJobId`, then write to it (§5b) `watchId`, `watchPrompt` (the exact prompt passed), `watchJobId` (the id it
    returned) and `watchSession`. Read the session id with `printf %s "$CLAUDE_CODE_SESSION_ID"` and write its value,
-   never the variable name; omit `watchSession` when it is empty. Every trigger comment ends with the marker `<!-- babysit-trigger:<head-sha> -->`. Before posting
+   never the variable name; omit `watchSession` when it is empty. When that write fails, delete the new job, keep the
+   earlier ones and report it. Every trigger comment ends with the marker `<!-- babysit-trigger:<head-sha> -->`. Before posting
    any trigger, a wake-up reads the issue comments (§3a); an unanswered trigger by you whose marker names the head
    SHA is pending, so a trigger another session posted is never duplicated, and one naming an older SHA is not.
+3. **One watcher.** Only after the new job is saved, so an interrupted run never leaves the PR without a job the file
+   accepts, delete the earlier ones. Call `CronList`, which shows only about the first 80 characters of a job's
+   prompt. Except for the new job, `CronDelete` the job with the noted `watchJobId`, plus every job whose shown text
+   starts with `babysit-watch <digest> <owner>/<repo>#<N>:` (any 16 hex characters as `<digest>`) or
+   `babysit-watch <owner>/<repo>#<N>:`. Compare case-insensitively, since owner and repo names differ in case between
+   invocations, and keep the colon so `#1` never matches `#10`. A `CronList` or delete that fails is reported, and a
+   stale job exits on its first step: its `watchId` no longer matches the state file's (§5b). When `CronCreate`
+   failed, run this step too, taking `watchJobId` from the state file.
 4. **Report** the job's own next run time from the `CronCreate` result, which the scheduler may shift, not the cron
-   expression. When `CronList` or `CronCreate` fails, report the PR as `WAITING (watch not scheduled)` with the
-   error and the command that resumes it.
+   expression. When `CronCreate` fails, report the PR as `WAITING (watch not scheduled)` with the error and the
+   command that resumes it.
 
 The watch ends with no new job, and a `CronDelete` of any job this skill made for the PR, on `READY`, `BLOCKED`,
 `EXHAUSTED` or `CLOSED`, sending the notification where §5b defines one (`CLOSED` sends none). When `CronDelete`
@@ -501,8 +504,9 @@ line or comment URL that shows it. Keep the report short; do not restate what `l
       tool, unconfigured tools recorded `N/A`, any failed read treated as `WAITING`.
 - [ ] Watching (default, off with `--no-watch`): at most one job per PR (checked case-insensitively with `CronList`), one-shot with the target time
       pinned at least 2 minutes ahead, a prompt of a script-computed digest, flags and counters only, jobs deleted and none added on a terminal
-      state, 12-wake-up cap respected, report-only PRs never rescheduled, a failed `CronList` or `CronCreate` reported
-      as `WAITING (watch not scheduled)`, and a run with no scheduled job left no `watch*` field of a job (§3b).
+      state, 12-wake-up cap respected, report-only PRs never rescheduled, a new job saved before the earlier ones were
+      deleted, a failed `CronCreate` reported as `WAITING (watch not scheduled)` and a failed `CronList` reported, and
+      a run with no scheduled job left no `watch*` field of a job (§3b).
 - [ ] `--wake` ran only the prompt `babysit_wake.py check` printed after passing against this session's job, with no
       other flag; first the 60-minute copy was scheduled, its id saved, then the old job deleted. A failed check
       changed nothing, started no fresh run and suggested one at `--autonomy off` (§3b).
