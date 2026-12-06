@@ -22,6 +22,7 @@ export type Entry = {
   maintainer?: boolean
   watchMode?: 'plain' | 'merge'
   watchSession?: string
+  watchError?: string
   updatedAt: number
 }
 

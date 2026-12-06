@@ -253,7 +253,7 @@ After the §6 report, for each PR still `WAITING`, schedule one next run:
    `../scripts/babysit_wake.py digest <body-file>` (path relative to this skill's directory). After `CronCreate`
    succeeds, note the state file's current `watchJobId`, then write to it (§5b) `watchId`, `watchPrompt` (the exact prompt passed), `watchJobId` (the id it
    returned) and `watchSession`. Read the session id with `printf %s "$CLAUDE_CODE_SESSION_ID"` and write its value,
-   never the variable name; omit `watchSession` when it is empty. When that write fails, delete the new job, keep the
+   never the variable name; omit `watchSession` when it is empty. The same write removes `watchError`. When it fails, delete the new job, keep the
    earlier ones and report it. Every trigger comment ends with the marker `<!-- babysit-trigger:<head-sha> -->`. Before posting
    any trigger, a wake-up reads the issue comments (§3a); an unanswered trigger by you whose marker names the head
    SHA is pending, so a trigger another session posted is never duplicated, and one naming an older SHA is not.
@@ -274,7 +274,7 @@ The watch ends with no new job, and a `CronDelete` of any job this skill made fo
 fails, report it. Every wake-up begins by reading the PR's state file and ends without acting or scheduling when
 the file holds a terminal state or a different `watchId`, so an uncancelled job cannot push, post or restart the watch. After 12 wake-ups for one PR the watch ends
 as `WAITING (watch limit)`, and the state file's `next` names the limit and the command that resumes it. A run that
-ends with no scheduled job removes `watchId`, `watchPrompt`, `watchJobId` and `watchSession` from the state file: on
+ends with no scheduled job removes `watchId`, `watchPrompt`, `watchJobId`, `watchSession` and `watchError` from the state file: on
 a terminal state, at the wake-up limit, as `WAITING (watch not scheduled)`, and with `--no-watch` or under `/loop`. A job lives only in this session, fires only while the session is idle and is gone when the session ends: run
 the command again to resume. Rebase and force-push still need the user; a merge happens only under §5c (`--autonomy max` or `merge-approved`).
 
@@ -282,20 +282,22 @@ the command again to resume. Rebase and force-push still need the user; a merge 
 
 `/babysit-pr-oss <owner>/<repo>#<N> --wake` runs the scheduled wake-up now, with its prompt, counters and merge
 authority. With any other flag, or a target that is not one PR, say so and stop: change nothing. Resolve the target
-(§2). Write no state file, the end-of-§2 write included, until step 5:
+(§2). Apart from step 3's `watchError`, write no state file, the end-of-§2 write included, until step 5:
 1. Read only `watchJobId`, with `jq -r .watchJobId <state-file>`. Call `CronList` and find the job with that id.
 2. Write the text `CronList` shows for that job to a scratchpad file with the Write tool, then run
    `../scripts/babysit_wake.py check <state-file> <owner>/<repo>#<N> <listed-file>`. Never put that text on a
    command line. On success it prints the verified prompt. Steps 4 to 6 use that printed text as `watchPrompt`,
    never a copy read from the state file.
-3. On a missing job or a non-zero exit, stop: no push, post, delete or state write, and no fresh run in its place.
-   Name the failed check (for a missing job: the watch belongs to another session or ended with it) and print
+3. On a missing job or a non-zero exit, stop: no push, post or delete, and no fresh run in its place. Only when the
+   file's state is `WAITING` and its `watchSession` equals this session's id, read as in **Schedule**, record the
+   break: with the Write tool and a fresh `updatedAt` (§5b), set `watchError` to the failed check on one line
+   (`no scheduled job` for a missing job) and change nothing else. Name the failed check (for a missing job: the watch belongs to another session or ended with it) and print
    `/babysit-pr-oss <owner>/<repo>#<N> --autonomy off` as the command for a fresh run. Never take the level from the
    state file, which may be what failed the check.
 4. `CronCreate` the printed prompt unchanged, one-shot, 60 minutes ahead, with the minute rules of
    the **Delay** step above. It covers a run that dies before rescheduling. When `CronCreate` fails, stop.
-5. Write the new id as `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`, with the
-   Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell. Only then `CronDelete` the
+5. Write the new id as `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`, and remove
+   `watchError`, with the Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell. Only then `CronDelete` the
    old job, so it cannot fire while this run waits on CI. In this order an interrupted run never leaves the file
    naming a deleted job. When the delete fails, write the old id back as `watchJobId`, then delete the new job, and
    stop. When that write fails, keep the new job, whose id the file still names.
@@ -454,6 +456,7 @@ over `<name>.json`, so a reader never sees half a file and two sessions never sh
 | `watchPrompt` | string, optional | The exact prompt of that job. Only `--wake` runs it, after its check (§3b). |
 | `watchJobId` | string, optional | The `CronCreate` id of that job. |
 | `watchSession` | string, optional | `$CLAUDE_CODE_SESSION_ID` of the session holding that job. Every write during a run carries it, `watchId`, `watchPrompt` and `watchJobId` forward; all four are removed together when a run ends with no scheduled job (§3b), and on `CLOSED`. |
+| `watchError` | string, optional | Why this session's `--wake` refused its watch (§3b). Carried forward until a job is scheduled; removed with the four above. |
 | `review` | object, optional | The `land-pr-oss` §3 secondary-review record: `shas`, every reviewed head and batch SHA, and `findings`, each `{sha, severity, path, line, title, disposition}` with `disposition` `open`, `fixed` or `declined`. Holds only verified findings; a reloaded `open` finding is untrusted and verified against the code again, never by a new review of a recorded SHA. Every write carries it forward; dropped when the file turns `CLOSED`. |
 | `autonomy` | string | This run's `--autonomy` level: `off`, `low`, `medium` or `high`. Write `high` for `max`, never `max`. Write `off` for a report-only or `--maintainer` PR. |
 | `coderabbit` | string | This run's `--coderabbit` mode: `ask` or `auto`. |
@@ -510,7 +513,8 @@ line or comment URL that shows it. Keep the report short; do not restate what `l
       a run with no scheduled job left no `watch*` field of a job (§3b).
 - [ ] `--wake` ran only the prompt `babysit_wake.py check` printed after passing against this session's job, with no
       other flag; first the 60-minute copy was scheduled, its id saved, then the old job deleted. A failed check
-      changed nothing, started no fresh run and suggested one at `--autonomy off` (§3b).
+      wrote at most `watchError`, for this session's watch only, started no fresh run and suggested one at
+      `--autonomy off` (§3b).
 - [ ] No merge unless the level is `max` or the user asks, the PR is yours, and §5a and §5c passed: squash only,
       bound to the gated SHA after the 5-minute wait; no `--admin`, no branch deletion, no forge-setting changes.
 - [ ] CodeRabbit `auto` trigger: a guard skip (§3a) was reported with the guard that fired; no trigger posted under a

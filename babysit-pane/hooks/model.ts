@@ -65,6 +65,7 @@ const entryOf = (o: Record<string, unknown>, state: BabysitState): Entry => ({
   maintainer: o.maintainer === true,
   watchMode: watchModeOf(words(o.watchPrompt)),
   watchSession: optionalWords(o.watchSession),
+  watchError: optionalWords(o.watchError),
   updatedAt: whole(o.updatedAt),
 })
 
@@ -124,7 +125,11 @@ export const WAKE_COMMAND = 'babysit-pr-oss'
 // The new run replaces a live watch, so it takes over the cycles that watch had left.
 const wakeCycles = (e: Entry): number => (e.watch === true ? Math.max(1, e.cycles - e.cycle) : 1)
 
-const hasLiveWatch = (e: Entry): boolean => e.state === 'WAITING' && e.watch !== false && e.watchMode !== undefined
+const hasLiveWatch = (e: Entry): boolean =>
+  e.state === 'WAITING' && e.watch !== false && e.watchMode !== undefined && e.watchError === undefined
+
+const brokenText = (e: Entry): string | undefined =>
+  e.watchError === undefined ? undefined : `watch broken: ${e.watchError}`
 
 /** The run control of an entry: its label, and whether this session may press it. */
 export function runLabelOf(e: Entry, sessionId: string): { text: string; isButton: boolean } {
@@ -135,10 +140,11 @@ export function runLabelOf(e: Entry, sessionId: string): { text: string; isButto
   return { text: e.watchMode === 'merge' ? 'run now (may merge)' : 'run now', isButton: true }
 }
 
-/** The arguments of a run now press. A live watch is woken with `--wake`; otherwise a new run takes the cycles a live watch had left, and a flag the state file lacks falls back to autonomy off, CodeRabbit ask and no watch. */
+/** The arguments of a run now press. A live watch is woken with `--wake`; otherwise a new run takes the cycles a live watch had left, and a flag the state file lacks falls back to autonomy off, CodeRabbit ask and no watch. A broken watch always restarts at autonomy off. */
 export const wakeArgsOf = (e: Entry): string => {
   if (hasLiveWatch(e)) return `${e.repo}#${e.pr} --wake`
-  const flags = `--autonomy ${e.autonomy ?? 'off'} --coderabbit ${e.coderabbit ?? 'ask'}`
+  const autonomy = e.watchError === undefined ? (e.autonomy ?? 'off') : 'off'
+  const flags = `--autonomy ${autonomy} --coderabbit ${e.coderabbit ?? 'ask'}`
   const switches = `${e.maintainer ? ' --maintainer' : ''}${e.watch ? '' : ' --no-watch'}`
   return `${e.repo}#${e.pr} --cycles ${wakeCycles(e)} ${flags}${switches}`
 }
@@ -151,8 +157,9 @@ export function detailOf(e: Entry, now: number): string[] {
   const checks = `checks ${e.pass} pass, ${e.fail} fail, ${e.pending} pending`
   const threads = `${e.openThreads} open thread${e.openThreads === 1 ? '' : 's'}`
   const window = untilText(e.nextReviewAt, now)
-  const rows = [`${checks} · ${threads} · ${ageText(e.updatedAt, now)}`, ...(window === undefined ? [] : [window])]
-  return e.next === undefined ? rows : [...rows, `next: ${e.next}`]
+  const next = e.next === undefined ? undefined : `next: ${e.next}`
+  const rows = [`${checks} · ${threads} · ${ageText(e.updatedAt, now)}`, brokenText(e), window, next]
+  return rows.filter(row => row !== undefined)
 }
 
 /** Rows one entry takes in the pane: the title row, the note row and a blank row. */
@@ -177,10 +184,10 @@ export function summaryOf(e: Entry, now: number, width: number): string {
   return width > 1 ? clip(counts, width) : ''
 }
 
-/** The note row: the review window and the next step, joined; empty when neither exists. */
+/** The note row: a broken watch's reason, else the review window and the next step, joined; empty when none exists. */
 export function noteOf(e: Entry, now: number): string {
   const parts = [untilText(e.nextReviewAt, now), e.next === undefined ? undefined : `next: ${e.next}`]
-  return parts.filter(p => p !== undefined).join(' · ')
+  return brokenText(e) ?? parts.filter(p => p !== undefined).join(' · ')
 }
 
 /** A merged or closed PR: it sits in the closed tab and has nothing left to wake. */

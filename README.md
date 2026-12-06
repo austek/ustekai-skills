@@ -41,7 +41,9 @@ Then enable whichever plugins you want:
   watch saved its prompt, it submits `/babysit-pr-oss <repo>#<N> --wake`, which
   runs the scheduled wake-up early; the button reads "run now (may merge)" when
   that watch may merge, and a watch from another session shows "watched in
-  another session" instead of a button. Otherwise it submits
+  another session" instead of a button. When the owning session's `--wake`
+  refuses its watch, the row shows "watch broken" with the reason, and the
+  button starts a fresh run at `--autonomy off`. Otherwise it submits
   `/babysit-pr-oss <repo>#<N> --cycles <left>` (the cycles a live watch had left, or 1
   without one) with the `--autonomy`, `--coderabbit`,
   `--maintainer` and watch flags of the PR's last run; a flag the state file lacks becomes

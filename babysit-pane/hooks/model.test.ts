@@ -181,6 +181,14 @@ test('the label says when a wake may merge, or the watch is elsewhere', () => {
   expect(label({ watchSession: 'S2' })).toEqual({ text: 'run now', isButton: true })
 })
 
+test('a broken watch is restarted with autonomy off, from any session, and says why', () => {
+  const broken = { ...watched, watchSession: 'S1', autonomy: 'high', coderabbit: 'auto', watchError: 'no scheduled job' }
+  expect(wake(broken)).toBe('austek/dotfiles#97 --cycles 2 --autonomy off --coderabbit auto')
+  expect(runLabelOf(at(broken), 'S2')).toEqual({ text: 'run now', isButton: true })
+  expect(noteOf(at(broken), NOW)).toBe('watch broken: no scheduled job')
+  expect(detailOf(at(broken), NOW)).toContain('watch broken: no scheduled job')
+})
+
 test('only open PRs can be woken', () => {
   expect(isClosed(entry({ state: 'WAITING' }))).toBe(false)
   expect(isClosed(entry({ state: 'CLOSED' }))).toBe(true)

@@ -121,6 +121,22 @@ test('another session’s watch has no button', async ($, on) => {
   await ui.unmount()
 })
 
+test('a broken watch says so and its button starts a fresh run', async ($, on) => {
+  const broken = JSON.stringify({ ...JSON.parse(WATCHED), watchError: 'no scheduled job' })
+  seed(on, { 'austek__dotfiles__97.json': broken })
+  const ran: string[] = []
+  on('command.run', (_, e) => {
+    ran.push(e.args)
+    return { text: '' }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /watch broken: no scheduled job/ })).toBeDefined()
+  await ui.press({ key: 'wake-austek/dotfiles#97' })
+  expect(ran).toEqual(['austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask'])
+  await ui.unmount()
+})
+
 test('run now that fails says why in a toast',async ($, on) => {
   seed(on, { 'austek__dotfiles__97.json': FILE })
   const toasts: string[] = []
