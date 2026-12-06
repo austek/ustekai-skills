@@ -287,12 +287,14 @@ authority. With any other flag, or a target that is not one PR, say so and stop:
    never a copy read from the state file.
 3. On a missing job or a non-zero exit, stop: no push, post, delete or state write, and no fresh run in its place.
    Name the failed check (for a missing job: the watch belongs to another session or ended with it) and print
-   `/babysit-pr-oss <owner>/<repo>#<N>` as the command for a fresh run.
+   `/babysit-pr-oss <owner>/<repo>#<N> --autonomy off` as the command for a fresh run. Never take the level from the
+   state file, which may be what failed the check.
 4. `CronCreate` the printed prompt unchanged, one-shot, 60 minutes ahead, with the minute rules of
    the **Delay** step above. It covers a run that dies before rescheduling. When `CronCreate` fails, stop.
-5. `CronDelete` the old job, so it cannot fire while this run waits on CI. When that fails, delete the new job and
-   stop. Write the new id as `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`, with
-   the Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell.
+5. Write the new id as `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`, with the
+   Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell. Only then `CronDelete` the
+   old job, so it cannot fire while this run waits on CI. In this order an interrupted run never leaves the file
+   naming a deleted job. When the delete fails, delete the new job, write the old id back as `watchJobId`, and stop.
 6. Follow the printed prompt as the wake-up. It counts as one of the 12 and can spend a cycle.
 
 ## 4. Autonomy levels
@@ -502,8 +504,8 @@ line or comment URL that shows it. Keep the report short; do not restate what `l
       state, 12-wake-up cap respected, report-only PRs never rescheduled, a failed `CronList` or `CronCreate` reported
       as `WAITING (watch not scheduled)`, and a run with no scheduled job left no `watch*` field of a job (§3b).
 - [ ] `--wake` ran only the prompt `babysit_wake.py check` printed after passing against this session's job, with no
-      other flag, the 60-minute copy scheduled and the old job deleted first; a failed check changed nothing and
-      started no fresh run (§3b).
+      other flag; first the 60-minute copy was scheduled, its id saved, then the old job deleted. A failed check
+      changed nothing, started no fresh run and suggested one at `--autonomy off` (§3b).
 - [ ] No merge unless the level is `max` or the user asks, the PR is yours, and §5a and §5c passed: squash only,
       bound to the gated SHA after the 5-minute wait; no `--admin`, no branch deletion, no forge-setting changes.
 - [ ] CodeRabbit `auto` trigger: a guard skip (§3a) was reported with the guard that fired; no trigger posted under a
