@@ -297,11 +297,15 @@ authority. With any other flag, or a target that is not one PR, say so and stop:
    state file, which may be what failed the check.
 4. `CronCreate` the printed prompt unchanged, one-shot, 60 minutes ahead, with the minute rules of
    the **Delay** step above. It covers a run that dies before rescheduling. When `CronCreate` fails, stop.
-5. Write the new id as `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`, and remove
-   `watchError`, with the Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell. When this
+5. Re-read the state file. When its `watchId` is not the one the printed prompt carries, another run replaced or
+   ended the watch: delete the new job, write nothing and stop. Otherwise, building on that read, write the new id as
+   `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`, and remove
+   `watchError`, with the Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell. The file
+   has no lock, so a change between the read and the write is still lost. When this
    write fails, delete the new job, keep the old one and stop. Only after it succeeds, `CronDelete` the
    old job, so it cannot fire while this run waits on CI. In this order an interrupted run never leaves the file
-   naming a deleted job. When the delete fails, write the old id back as `watchJobId`, then delete the new job, and
+   naming a deleted job. When the delete fails, re-read the state file: while its `watchId` still matches, write the
+   old id back as `watchJobId`. Then delete the new job, and
    stop. When that write fails, keep the new job, whose id the file still names.
 6. Follow the printed prompt as the wake-up. It counts as one of the 12 and can spend a cycle.
 
@@ -514,7 +518,8 @@ line or comment URL that shows it. Keep the report short; do not restate what `l
       deleted, a failed `CronCreate` reported as `WAITING (watch not scheduled)` and a failed `CronList` reported, and
       a run with no scheduled job left no `watch*` field of a job (§3b).
 - [ ] `--wake` ran only the prompt `babysit_wake.py check` printed after passing against this session's job, with no
-      other flag; first the 60-minute copy was scheduled, its id saved, then the old job deleted. A failed check
+      other flag; first the 60-minute copy was scheduled, its id saved only while `watchId` still matched, then the old
+      job deleted. A failed check
       wrote at most `watchError`, for this session's watch only, started no fresh run and suggested one at
       `--autonomy off` (§3b).
 - [ ] No merge unless the level is `max` or the user asks, the PR is yours, and §5a and §5c passed: squash only,
