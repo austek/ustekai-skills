@@ -297,7 +297,8 @@ authority. With any other flag, or a target that is not one PR, say so and stop:
 5. Write the new id as `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`, with the
    Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell. Only then `CronDelete` the
    old job, so it cannot fire while this run waits on CI. In this order an interrupted run never leaves the file
-   naming a deleted job. When the delete fails, delete the new job, write the old id back as `watchJobId`, and stop.
+   naming a deleted job. When the delete fails, write the old id back as `watchJobId`, then delete the new job, and
+   stop. When that write fails, keep the new job, whose id the file still names.
 6. Follow the printed prompt as the wake-up. It counts as one of the 12 and can spend a cycle.
 
 ## 4. Autonomy levels
