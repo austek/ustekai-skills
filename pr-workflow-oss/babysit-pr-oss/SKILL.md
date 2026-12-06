@@ -284,20 +284,22 @@ the command again to resume. Rebase and force-push still need the user; a merge 
 authority. With any other flag, or a target that is not one PR, say so and stop: change nothing. Resolve the target
 (§2). Apart from step 3's `watchError`, write no state file, the end-of-§2 write included, until step 5:
 1. Read only `watchJobId`, with `jq -r .watchJobId <state-file>`. Call `CronList` and find the job with that id.
+   When `CronList` fails, report it and stop: that says nothing about the job, so write no `watchError`.
 2. Write the text `CronList` shows for that job to a scratchpad file with the Write tool, then run
    `../scripts/babysit_wake.py check <state-file> <owner>/<repo>#<N> <listed-file>`. Never put that text on a
    command line. On success it prints the verified prompt. Steps 4 to 6 use that printed text as `watchPrompt`,
    never a copy read from the state file.
 3. On a missing job or a non-zero exit, stop: no push, post or delete, and no fresh run in its place. Only when the
-   file's state is `WAITING` and its `watchSession` equals this session's id, read as in **Schedule**, record the
-   break: with the Write tool and a fresh `updatedAt` (§5b), set `watchError` to the failed check on one line
+   file's state is `WAITING` and this session owns the watch (its `watchSession` equals this session's id, read as in
+   **Schedule**, or the file has no `watchSession` and `CronList` shows the job), record the break: with the Write tool and a fresh `updatedAt` (§5b), set `watchError` to the failed check on one line
    (`no scheduled job` for a missing job) and change nothing else. Name the failed check (for a missing job: the watch belongs to another session or ended with it) and print
    `/babysit-pr-oss <owner>/<repo>#<N> --autonomy off` as the command for a fresh run. Never take the level from the
    state file, which may be what failed the check.
 4. `CronCreate` the printed prompt unchanged, one-shot, 60 minutes ahead, with the minute rules of
    the **Delay** step above. It covers a run that dies before rescheduling. When `CronCreate` fails, stop.
 5. Write the new id as `watchJobId` and this session's id, read as in **Schedule**, as `watchSession`, and remove
-   `watchError`, with the Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell. Only then `CronDelete` the
+   `watchError`, with the Write tool and a fresh `updatedAt` (§5b), never by editing the file through the shell. When this
+   write fails, delete the new job, keep the old one and stop. Only after it succeeds, `CronDelete` the
    old job, so it cannot fire while this run waits on CI. In this order an interrupted run never leaves the file
    naming a deleted job. When the delete fails, write the old id back as `watchJobId`, then delete the new job, and
    stop. When that write fails, keep the new job, whose id the file still names.

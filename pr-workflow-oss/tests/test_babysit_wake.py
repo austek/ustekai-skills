@@ -61,6 +61,19 @@ def test_a_bad_state_is_rejected(over):
     assert wake.check(_state(**over), TARGET, _listed()) is not None
 
 
+@pytest.mark.parametrize("watch_id", ["deadbeef", "0a1b2c3"])
+def test_a_watch_id_found_outside_its_token_is_rejected(watch_id):
+    target = "someone/deadbeef#97"
+    prompt = _prompt(f"{target}: /babysit-pr-oss {target} --cycles 1 watchId=0a1b2c3d")
+    state = _state(watchId=watch_id, watchPrompt=prompt)
+    assert wake.check(state, target, prompt[:80]) == "watchPrompt does not carry watchId"
+
+
+def test_a_longer_watch_id_token_is_rejected():
+    prompt = _prompt(f"{TARGET}: /babysit-pr-oss {TARGET} --cycles 1 watchId=0a1b2c3d-x")
+    assert wake.check(_state(watchPrompt=prompt), TARGET, prompt[:80]) == "watchPrompt does not carry watchId"
+
+
 def test_another_pr_is_rejected():
     assert wake.check(_state(), "austek/dotfiles#9", _listed()) is not None
 

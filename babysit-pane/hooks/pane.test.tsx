@@ -112,6 +112,22 @@ test('a merge-capable watch says so, wakes, and its note still fits one row', as
   await ui.unmount()
 })
 
+test('at the narrowest width the run control still fits one row', async ($, on) => {
+  seed(on, { 'austek__dotfiles__97.json': WATCHED })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, bodyColumns: 20 } })
+  expect((await ui.find({ type: 'Button', key: 'wake-austek/dotfiles#97' }))?.props.label).toBe('run (may merge)')
+  await ui.unmount()
+})
+
+test('at the narrowest width another session’s notice is cut to the row', async ($, on) => {
+  seed(on, { 'austek__dotfiles__97.json': WATCHED }, NOW, 'S2')
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, bodyColumns: 20 } })
+  expect((await ui.find({ type: 'Text', text: /watched in/ }))?.text).toBe('watched in another …')
+  await ui.unmount()
+})
+
 test('another session’s watch has no button', async ($, on) => {
   seed(on, { 'austek__dotfiles__97.json': WATCHED }, NOW, 'S2')
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })

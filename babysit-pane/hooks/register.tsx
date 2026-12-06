@@ -113,6 +113,12 @@ type RunLabel = ReturnType<typeof runLabelOf>
 
 const cellsOf = (run: RunLabel): number => run.text.length + (run.isButton ? BRACKET_CELLS : 0)
 
+// An over-wide button must be the merge one: its short form keeps the warning, which clipping would cut.
+function fitted(run: RunLabel, columns: number): RunLabel {
+  if (cellsOf(run) <= columns) return run
+  return { ...run, text: run.isButton ? 'run (may merge)' : clip(run.text, columns) }
+}
+
 function runControl($: EngineInterface, { Button, Text }: Ui, entry: Entry, run: RunLabel) {
   if (!run.isButton) return <Text dimColor>{run.text}</Text>
   return <Button key={`wake-${entry.repo}#${entry.pr}`} label={run.text} onPress={() => void wake($, entry)} />
@@ -120,7 +126,7 @@ function runControl($: EngineInterface, { Button, Text }: Ui, entry: Entry, run:
 
 function noteRow($: EngineInterface, ui: Ui, entry: Entry, now: number, columns: number, sessionId: string) {
   const { Box, Text } = ui
-  const run = isClosed(entry) ? undefined : runLabelOf(entry, sessionId)
+  const run = isClosed(entry) ? undefined : fitted(runLabelOf(entry, sessionId), columns)
   const room = run === undefined ? columns : columns - cellsOf(run) - 1
   return (
     <Box justifyContent="space-between">

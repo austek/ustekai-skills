@@ -39,7 +39,7 @@ def _body_problem(body: str, header: str, target: str, watch_id: str) -> str | N
         return "watchPrompt does not match its digest"
     if not body.casefold().startswith(f"{target}:".casefold()):
         return f"watchPrompt is for another PR than {target}"
-    if watch_id not in body:
+    if not re.search(rf"(?<!\S)watchId={re.escape(watch_id)}(?![\w-])", body):
         return "watchPrompt does not carry watchId"
     return None
 

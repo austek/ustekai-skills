@@ -40,7 +40,7 @@ const jsonOrUndefined = (raw: string): unknown => {
   }
 }
 
-const MERGES = /--autonomy max\b|\bmerge-approved\b/
+const MERGES = /--autonomy max\b|(?<![\w/.-])merge-approved(?![\w#/-])/
 
 const watchModeOf = (prompt: string): Entry['watchMode'] => {
   if (prompt === '') return undefined

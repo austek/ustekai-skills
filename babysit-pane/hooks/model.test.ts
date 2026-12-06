@@ -181,6 +181,11 @@ test('the label says when a wake may merge, or the watch is elsewhere', () => {
   expect(label({ watchSession: 'S2' })).toEqual({ text: 'run now', isButton: true })
 })
 
+test('merge-approved inside a repo name does not say a wake may merge', () => {
+  const prompt = 'babysit-watch 0a1b2c3d4e5f6a7b o/merge-approved#97: /babysit-pr-oss o/merge-approved#97 --autonomy low'
+  expect(runLabelOf(at({ ...watched, watchPrompt: prompt }), 'S1').text).toBe('run now')
+})
+
 test('a broken watch is restarted with autonomy off, from any session, and says why', () => {
   const broken = { ...watched, watchSession: 'S1', autonomy: 'high', coderabbit: 'auto', watchError: 'no scheduled job' }
   expect(wake(broken)).toBe('austek/dotfiles#97 --cycles 2 --autonomy off --coderabbit auto')

@@ -39,8 +39,8 @@ Then enable whichever plugins you want:
   through repos with one button and keeps closed and merged PRs on a "closed"
   tab. Each open PR on screen has a "run now" button. On a `WAITING` PR whose
   watch saved its prompt, it submits `/babysit-pr-oss <repo>#<N> --wake`, which
-  runs the scheduled wake-up early; the button reads "run now (may merge)" when
-  that watch may merge, and a watch from another session shows "watched in
+  runs the scheduled wake-up early; the button reads "run now (may merge)"
+  ("run (may merge)" in a narrow pane) when that watch may merge, and a watch from another session shows "watched in
   another session" instead of a button. When the owning session's `--wake`
   refuses its watch, the row shows "watch broken" with the reason, and the
   button starts a fresh run at `--autonomy off`. Otherwise it submits
