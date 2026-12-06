@@ -111,7 +111,7 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 
 | Name | Type | Use when | Trade-off |
 |---|---|---|---|
-| `audit` / `/audit` | skill, command | Budgeted, sharded repo audit that reports, files issues, fixes in worktrees or opens PRs | Report mode is safe; `--act fix` and `--act pr` change the repo |
+| `audit` / `/audit` | skill | Budgeted, sharded repo audit that reports, files issues, fixes in worktrees or opens PRs | Report mode is safe; `--act fix` and `--act pr` change the repo |
 | `/full-audit` | command | `/audit` with every lane enabled | Broadest and most expensive |
 | `/coderabbit-audit` | command | Run CodeRabbit on uncommitted changes, a path, PR or branch and summarize | Needs the CodeRabbit CLI and auth |
 | `verifying-code-claims` | skill | Before approving a "mechanical" refactor, rename, version bump or suppression | Slower than skimming the diff |

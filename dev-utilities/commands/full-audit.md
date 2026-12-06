@@ -4,6 +4,6 @@ argument-hint: "[path] [--act report|issues|fix|pr] [--budget 2M|30%|$5] [--lane
 allowed-tools: Bash, Read, Glob, Grep, Skill, Agent
 ---
 
-Invoke the `audit` skill with these arguments: `--lanes all --act report $ARGUMENTS`
+Invoke the `dev-utilities:audit` skill with these arguments: `--lanes all --act report $ARGUMENTS`
 
 Arguments later in the list override the defaults placed before them.

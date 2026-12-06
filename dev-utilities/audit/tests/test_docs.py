@@ -23,10 +23,8 @@ def test_skill_documents_every_cli_subcommand():
     assert [sub for sub in SUBCOMMANDS if f"AUDIT {sub}" not in text] == []
 
 
-def test_command_has_hint_and_forwards_arguments():
-    path = ROOT / "commands" / "audit.md"
-    assert frontmatter(path)["argument-hint"]
-    assert "$ARGUMENTS" in path.read_text()
+def test_no_command_shadows_the_skill():
+    assert not (ROOT / "commands" / "audit.md").exists()
 
 
 def test_full_audit_is_a_thin_alias():
