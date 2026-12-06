@@ -10,6 +10,7 @@ import {
   noteOf,
   pageSizeOf,
   parseEntry,
+  runLabelOf,
   select,
   statusOf,
   summaryOf,
@@ -157,6 +158,40 @@ test('a flag that is missing or unknown falls back to the one that asks first', 
   const safest = 'austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask --no-watch'
   expect(wake({})).toBe(safest)
   expect(wake({ autonomy: 'max', coderabbit: 'auto --maintainer', watch: 'yes' })).toBe(safest)
+})
+
+const watched = { watch: true, watchPrompt: 'babysit-watch 0123456789abcdef austek/dotfiles#97: x --autonomy low' }
+const at = (over: Record<string, unknown>): Entry => parseEntry(raw(over)) as Entry
+
+test('a live watch is woken, not restarted', () => {
+  expect(wake(watched)).toBe('austek/dotfiles#97 --wake')
+  expect(wake({ ...watched, state: 'BLOCKED' })).not.toContain('--wake')
+  expect(wake({ watch: true })).not.toContain('--wake')
+  expect(wake({ ...watched, watch: false })).not.toContain('--wake')
+})
+
+test('the label says when a wake may merge, or the watch is elsewhere', () => {
+  const label = (over: Record<string, unknown>) => runLabelOf(at(over), 'S1')
+  expect(label(watched)).toEqual({ text: 'run now', isButton: true })
+  for (const flag of ['--autonomy max', 'merge-approved']) {
+    expect(label({ ...watched, watchPrompt: `${watched.watchPrompt} ${flag}` }).text).toBe('run now (may merge)')
+  }
+  expect(label({ ...watched, watchSession: 'S2' })).toEqual({ text: 'watched in another session', isButton: false })
+  expect(label({ ...watched, watchSession: 'S1' }).isButton).toBe(true)
+  expect(label({ watchSession: 'S2' })).toEqual({ text: 'run now', isButton: true })
+})
+
+test('merge-approved inside a repo name does not say a wake may merge', () => {
+  const prompt = 'babysit-watch 0a1b2c3d4e5f6a7b o/merge-approved#97: /babysit-pr-oss o/merge-approved#97 --autonomy low'
+  expect(runLabelOf(at({ ...watched, watchPrompt: prompt }), 'S1').text).toBe('run now')
+})
+
+test('a broken watch is restarted with autonomy off, from any session, and says why', () => {
+  const broken = { ...watched, watchSession: 'S1', autonomy: 'high', coderabbit: 'auto', watchError: 'no scheduled job' }
+  expect(wake(broken)).toBe('austek/dotfiles#97 --cycles 2 --autonomy off --coderabbit auto')
+  expect(runLabelOf(at(broken), 'S2')).toEqual({ text: 'run now', isButton: true })
+  expect(noteOf(at(broken), NOW)).toBe('watch broken: no scheduled job')
+  expect(detailOf(at(broken), NOW)).toContain('watch broken: no scheduled job')
 })
 
 test('only open PRs can be woken', () => {

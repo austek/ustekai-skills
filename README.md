@@ -27,7 +27,8 @@ Then enable whichever plugins you want:
   and reports them as environmental). `--autonomy off|low|medium|high|max` sets
   which pushes need no approval; `high` also pushes medium changes asked for by
   human reviewers' threads (bot threads still ask), and `max` adds a squash-merge
-  at `READY`. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head
+  at `READY`. `/babysit-pr-oss <repo>#<N> --wake` runs a PR's scheduled wake-up
+  now, with its flags and counters. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head
   and `--uncommitted` on each fix batch before its push, and works its verified findings; an
   open critical or major one blocks `READY`. A session-start hook marks the
   state file of a merged or closed PR `CLOSED`, so the pane drops it, and
@@ -36,13 +37,20 @@ Then enable whichever plugins you want:
   `/babysit-panel` shows or hides the pane) for the PRs `/babysit-pr-oss`
   watches. The pane shows two rows per PR, pages to fit its height, cycles
   through repos with one button and keeps closed and merged PRs on a "closed"
-  tab. Each open PR on screen has a "run now" button that submits
+  tab. Each open PR on screen has a "run now" button. On a `WAITING` PR whose
+  watch saved its prompt, it submits `/babysit-pr-oss <repo>#<N> --wake`, which
+  runs the scheduled wake-up early; the button reads "run now (may merge)"
+  ("run (may merge)" in a narrow pane) when that watch may merge, and a watch from another session shows "watched in
+  another session" instead of a button. When the owning session's `--wake`
+  refuses its watch, the row shows "watch broken" with the reason, and the
+  button starts a fresh run at `--autonomy off`. Otherwise it submits
   `/babysit-pr-oss <repo>#<N> --cycles <left>` (the cycles a live watch had left, or 1
   without one) with the `--autonomy`, `--coderabbit`,
   `--maintainer` and watch flags of the PR's last run; a flag the state file lacks becomes
   `off`, `ask` or `--no-watch`. It needs `pr-workflow-oss` 1.10.0 or later,
-  which writes the state files (1.17.0 or later to keep the flags), and shows
-  only in the terminal; web and mobile get the printed text.
+  which writes the state files (1.17.0 or later to keep the flags, 1.19.0 or
+  later to wake a watch), and shows only in the terminal; web and mobile get the
+  printed text.
 - `architecture` — deep-module design, domain modeling, architecture
   improvement, spikes, design docs, and scaffolding a repo from a reference.
   `improve-codebase-architecture` uses `productivity`'s `grilling` when

@@ -52,6 +52,11 @@ def test_parse_state_accepts_a_version_1_entry_and_rejects_the_rest():
     assert [sweep_mod.parse_state(text) for text in bad] == [None] * len(bad)
 
 
+def test_closed_entry_drops_the_watch_copy():
+    entry = _entry(watchPrompt="p", watchJobId="j", watchSession="s")
+    assert not {"watchPrompt", "watchJobId", "watchSession"} & sweep_mod.closed_entry(entry, NOW).keys()
+
+
 def test_closed_entry_keeps_the_counts_and_drops_the_wake_up_fields():
     closed = sweep_mod.closed_entry(_entry(), NOW)
     assert (closed["state"], closed["updatedAt"]) == ("CLOSED", NOW)

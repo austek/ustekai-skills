@@ -20,6 +20,9 @@ export type Entry = {
   coderabbit?: CodeRabbitMode
   watch?: boolean
   maintainer?: boolean
+  watchMode?: 'plain' | 'merge'
+  watchSession?: string
+  watchError?: string
   updatedAt: number
 }
 

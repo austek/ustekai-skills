@@ -37,7 +37,8 @@ const COMPOSER = { origin: { kind: 'composer' }, presentation: { isFullscreen: f
 
 const printState = { command: 'babysit-pane', args: '', ...COMPOSER }
 
-function seed(on: Parameters<TestBody>[1], files: Record<string, string>, mtimeMs = NOW): void {
+function seed(on: Parameters<TestBody>[1], files: Record<string, string>, mtimeMs = NOW, sessionId = 'S1'): void {
+  on('session.id', () => ({ value: sessionId }))
   on('env.get', () => ({ value: '/home/t' }))
   on('fs.exists', () => ({ value: true }))
   on('fs.list', () => ({
@@ -86,7 +87,73 @@ test('run now submits the babysit prompt for that PR, and a CLOSED PR has no but
   await ui.unmount()
 })
 
-test('run now that fails says why in a toast', async ($, on) => {
+const WATCHED = JSON.stringify({
+  ...JSON.parse(FILE),
+  state: 'WAITING',
+  watch: true,
+  watchSession: 'S1',
+  watchPrompt: 'babysit-watch 0123456789abcdef austek/dotfiles#97: x merge-approved',
+})
+
+test('a merge-capable watch says so, wakes, and its note still fits one row', async ($, on) => {
+  seed(on, { 'austek__dotfiles__97.json': WATCHED })
+  const ran: string[] = []
+  on('command.run', (_, e) => {
+    ran.push(e.args)
+    return { text: '' }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, bodyColumns: 40 } })
+  expect((await ui.find({ type: 'Button', key: 'wake-austek/dotfiles#97' }))?.props.label).toBe('run now (may merge)')
+  const note = await ui.find({ type: 'Text', text: /next: appr/ })
+  expect(note?.text.length).toBeLessThanOrEqual(40 - 'run now (may merge)'.length - 5)
+  await ui.press({ key: 'wake-austek/dotfiles#97' })
+  expect(ran).toEqual(['austek/dotfiles#97 --wake'])
+  await ui.unmount()
+})
+
+test('at the narrowest width the run control still fits one row', async ($, on) => {
+  seed(on, { 'austek__dotfiles__97.json': WATCHED })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, bodyColumns: 20 } })
+  expect((await ui.find({ type: 'Button', key: 'wake-austek/dotfiles#97' }))?.props.label).toBe('run (may merge)')
+  await ui.unmount()
+})
+
+test('at the narrowest width another session’s notice is cut to the row', async ($, on) => {
+  seed(on, { 'austek__dotfiles__97.json': WATCHED }, NOW, 'S2')
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, bodyColumns: 20 } })
+  expect((await ui.find({ type: 'Text', text: /watched in/ }))?.text).toBe('watched in another …')
+  await ui.unmount()
+})
+
+test('another session’s watch has no button', async ($, on) => {
+  seed(on, { 'austek__dotfiles__97.json': WATCHED }, NOW, 'S2')
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Button', key: 'wake-austek/dotfiles#97' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /watched in another session/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a broken watch says so and its button starts a fresh run', async ($, on) => {
+  const broken = JSON.stringify({ ...JSON.parse(WATCHED), watchError: 'no scheduled job' })
+  seed(on, { 'austek__dotfiles__97.json': broken })
+  const ran: string[] = []
+  on('command.run', (_, e) => {
+    ran.push(e.args)
+    return { text: '' }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /watch broken: no scheduled job/ })).toBeDefined()
+  await ui.press({ key: 'wake-austek/dotfiles#97' })
+  expect(ran).toEqual(['austek/dotfiles#97 --cycles 1 --autonomy off --coderabbit ask'])
+  await ui.unmount()
+})
+
+test('run now that fails says why in a toast',async ($, on) => {
   seed(on, { 'austek__dotfiles__97.json': FILE })
   const toasts: string[] = []
   on('ui.toast', (_, e) => {
