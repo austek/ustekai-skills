@@ -184,7 +184,7 @@ export function summaryOf(e: Entry, now: number, width: number): string {
   return width > 1 ? clip(counts, width) : ''
 }
 
-/** The note row: a broken watch's reason, else the review window and the next step, joined; empty when none exists. */
+/** The note row: that the watch is broken and why, else the review window and the next step, joined; empty when none exists. */
 export function noteOf(e: Entry, now: number): string {
   const parts = [untilText(e.nextReviewAt, now), e.next === undefined ? undefined : `next: ${e.next}`]
   return brokenText(e) ?? parts.filter(p => p !== undefined).join(' · ')
