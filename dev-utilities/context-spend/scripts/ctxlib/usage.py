@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import json
+import os
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
+
+TAIL_CHUNK = 64 * 1024
 
 COUNTER_KEYS = (
     "input_tokens",
@@ -102,5 +107,25 @@ def context_of(turns: list[Turn]) -> int:
     return turns[-1].context if turns else 0
 
 
+def _lines_from_end(path: Path) -> Iterator[str]:
+    with path.open("rb") as handle:
+        position = handle.seek(0, os.SEEK_END)
+        pending: list[bytes] = []
+        while position > 0:
+            size = min(TAIL_CHUNK, position)
+            position = handle.seek(position - size)
+            # Split before decoding: a chunk edge can cut a UTF-8 sequence, but never at a newline byte.
+            head, *lines = handle.read(size).split(b"\n")
+            if lines:
+                lines[-1] += b"".join(reversed(pending))
+                pending = []
+                yield from (line.decode("utf-8", errors="replace") for line in reversed(lines))
+            pending.append(head)
+        yield b"".join(reversed(pending)).decode("utf-8", errors="replace")
+
+
 def latest_context(path: Path) -> int:
-    return context_of(load_turns(path))
+    """Return the context size of the newest parent turn, or 0, reading ``path`` from its end."""
+    entries = (e for e in map(_parse_line, _lines_from_end(path)) if e is not None)
+    turns = (t for t in (_to_turn(e, False) for e in entries) if t is not None)
+    return context_of(list(islice(turns, 1)))

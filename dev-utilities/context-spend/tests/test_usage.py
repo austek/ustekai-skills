@@ -4,6 +4,7 @@ import json
 
 import pytest
 from conftest import usage_entry
+from ctxlib import usage
 from ctxlib.usage import Turn, latest_context, load_subagent_turns, load_turns
 
 COUNTERS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
@@ -180,6 +181,30 @@ def test_last_entry_per_id_wins_in_first_seen_order(transcript):
         ]
     )
     assert load_turns(path) == [Turn("m", 3, 0, 0, 9), Turn("m", 2, 0, 0, 1)]
+
+
+def test_latest_context_parses_only_the_tail(transcript, monkeypatch):
+    path = transcript([usage_entry("m", n, 0, 0, 1) for n in range(1, 1001)])
+    parsed = []
+    real = usage._parse_line
+    monkeypatch.setattr(usage, "_parse_line", lambda line: parsed.append(line) or real(line))
+    assert latest_context(path) == 1000
+    assert len(parsed) == 1
+
+
+@pytest.mark.parametrize("chunk", [1, 2, 7, 64])
+def test_latest_context_joins_lines_split_across_chunks(transcript, monkeypatch, chunk):
+    monkeypatch.setattr(usage, "TAIL_CHUNK", chunk)
+    wanted = usage_entry("m", 5, 0, 0, 1)
+    wanted["message"]["content"] = "é€𝄞" * 20
+    path = transcript([usage_entry("m", 1, 0, 0, 1), json.dumps(wanted, ensure_ascii=False), '{"type": "assis', ""])
+    assert latest_context(path) == 5
+
+
+def test_latest_context_reads_a_first_line_with_no_newline_before_it(transcript, monkeypatch):
+    monkeypatch.setattr(usage, "TAIL_CHUNK", 8)
+    path = transcript([usage_entry("m", 4, 0, 0, 1), {"type": "user"}])
+    assert latest_context(path) == 4
 
 
 def test_deeply_nested_line_is_skipped(transcript):
