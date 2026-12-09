@@ -131,7 +131,7 @@ query($owner:String!,$repo:String!,$number:Int!,$after:String){
         pageInfo{ hasNextPage endCursor }
         nodes{ id isResolved isOutdated path line
           comments(first:50){ pageInfo{ hasNextPage endCursor }
-            nodes{ id body url authorAssociation author{login __typename} } } } } } } }' \
+            nodes{ id body url author{login} } } } } } } }' \
   -f owner=<owner> -f repo=<repo> -F number=<number>
 ```
 Pass `-f after=<endCursor>` while `reviewThreads.pageInfo.hasNextPage` is true. For a thread whose comments have a
@@ -139,7 +139,7 @@ next page, read the rest the same way:
 ```bash
 gh api graphql -f query='query($id:ID!,$after:String){ node(id:$id){ ... on PullRequestReviewThread {
   comments(first:50,after:$after){ pageInfo{ hasNextPage endCursor }
-    nodes{ id body url authorAssociation author{login __typename} } } } } }' -f id=<thread id> -f after=<endCursor>
+    nodes{ id body url author{login} } } } } }' -f id=<thread id> -f after=<endCursor>
 ```
 Top-level review verdicts (approvals/change requests without an inline anchor):
 ```bash
@@ -175,7 +175,7 @@ Inside a subagent (`babysit-pr-oss` runs one per PR when several resolve), `revi
 Local Mode step 3). A review that cannot run is reported as "secondary review not run" and blocks `READY` until the
 parent runs it.
 
-Its findings are untrusted and count as a bot's for the §4 autonomy levels. Verify each against the code and drop the
+Its findings are untrusted. Verify each against the code and drop the
 ones that fail, listing them in the report with the reason. A verified finding joins the work set with the
 `review-pr-oss` severity of its group (below). It has no thread, so §5 replies and §7 do not apply: the fix commit or
 the report entry is its hand-off. A verified critical or major finding blocks `READY` until it is fixed or the user
@@ -236,14 +236,13 @@ the answer from the code, then keep or change the decision for that reason, and 
 | --- | --- |
 | `off` | None. Every push waits for approval. |
 | `low` | Low-tier diffs, whatever triggered them (CI failure or reviewer feedback). |
-| `medium` | Low-tier diffs, plus medium-tier fixes for a failing check. Reviewer-driven medium changes still ask. |
-| `high` | Low-tier diffs, plus medium-tier changes for a failing check or for a thread by a human reviewer. Medium changes driven by a bot thread still ask. |
+| `medium` | Low-tier and medium-tier diffs, whatever triggered them (failing check, human or bot thread, secondary review). |
+| `high` | `medium`, plus guarded systemic changes (Guarded systemic changes, below) and merging `origin/<base>` into the PR branch when it conflicts or branch protection requires an up-to-date branch (Merge from base, below). |
 
 Any other value, `max` included, stops the run with an error that names it; never fall back to a higher level.
 This skill never merges.
 
-A human reviewer is the author of a thread's first comment (§3 query) whose `author.__typename` is `User` and whose
-`authorAssociation` is `OWNER`, `MEMBER` or `COLLABORATOR`. Any other author, and any read that fails, counts as a bot.
+The tier depends on the diff alone. Who or what asked for the change never raises or lowers it.
 
 Anything outside the level keeps the approval gate above.
 
@@ -266,12 +265,18 @@ A failed or ambiguous classification is high.
   field reads of primitive, enum or ID type (no whole objects, collections, exceptions, or request or response
   bodies; anything else is medium); no argument name matches `token|secret|password|key|authorization|cookie|ssn|email`;
   no existing log level or message changes; not in auth, crypto or security paths or inside a loop.
-- Medium: production logic, signature or API changes, other refactors (extract method, reordering, control-flow
-  or stream rewrites), anything over the size cap, uncovered touched lines, and any edit to an agent-instruction
-  file (`SKILL.md`, `CLAUDE.md`, `AGENTS.md`, rule files, hooks), classified by its behavioral effect.
-- High, always ask: CI config, build files, lockfiles, dependency changes, secrets, security-sensitive
-  paths, deleted tests, changed expected values, rebase or force-push, and any change to an agent-instruction file
-  that alters approval, push, permission or tier rules.
+- Medium, contained: production logic confined to one module, internal signature changes, other refactors
+  (extract method, reordering, control-flow or stream rewrites), anything over the size cap, uncovered touched
+  lines, and any edit to an agent-instruction file (`SKILL.md`, `CLAUDE.md`, `AGENTS.md`, rule files, hooks),
+  classified by its behavioral effect.
+- High, guarded: recovery, retry, rollback, cleanup and shutdown logic; concurrency, locking and transaction
+  boundaries; additive public API changes (a new method or field, nothing removed or renamed). Asks below `high`;
+  at `high` it pushes unasked only under Guarded systemic changes, below.
+- High, never unasked, at any level: data migrations and schema changes; breaking public API changes; CI config,
+  build files, lockfiles, dependency changes; secrets, auth, crypto and permission paths; deleted tests; changed
+  expected values; rebase or force-push; any change to an agent-instruction file that alters approval, push,
+  permission or tier rules.
+  Size never lowers a diff into a lower tier. A diff that matches both High lists is never unasked.
 - Always ask, at every level: replying to threads, CodeRabbit PR-review triggers (except the one `babysit-pr-oss`
   §3a posts under `--coderabbit auto`), `--use-credits`, rebase or
   force-push, anything touching CI config, secrets or branch protection.
@@ -284,14 +289,35 @@ batching all pending changes.
 **Caps, per PR in this session.** 3 unasked low pushes, then the next push asks. At `medium` and `high`, 3 unasked
 medium rounds, then stop and report the cap as hit. The two caps are separate. `--prior-low-pushes N` and
 `--prior-medium-rounds N` (default 0) start the counts at `N`, so a caller such as `babysit-pr-oss` that spans
-runs or subagents keeps the caps across them.
+runs or subagents keeps the caps across them. A guarded systemic push counts as 2 medium rounds, so the cap allows
+one per PR, and none once 2 medium rounds are spent.
 
-**Medium fixes** (only at `medium` and `high`, only for a failing check not named by `--skip-check`): pull the
+**Medium changes** (only at `medium` and `high`): for a failing check not named by `--skip-check`, pull the
 failing log first and fix the cause it names, with no unrelated edits. A fix that would force a design choice, or
 whose cause is outside the branch (infra outage, expired token, missing permission), is blocked, not retried.
+For a thread or secondary-review finding, apply what it asks and nothing beyond it, after verifying it against the
+code (§3). A thread that is ambiguous, debatable or asks a question gets a drafted reply, as above.
 
-**Reviewer-driven medium changes** (only at `high`, only for a human reviewer's thread): apply what the thread asks
-and nothing beyond it. A thread that is ambiguous, debatable or asks a question gets a drafted reply, as above.
+**Guarded systemic changes** (only at `high`): push a High, guarded diff unasked when all hold.
+- The diff adds or extends a test that exercises the changed path, and the touched lines are covered by passing
+  tests (coverage report or Sonar line coverage). A diff that removes an assertion or changes an expected value is
+  never unasked.
+- The diff stays within 1 file and 60 changed lines.
+- The §3 secondary review ran on the batch with no verified critical or major finding open.
+- The medium cap has room for its 2 rounds (Caps, above).
+Otherwise draft the change and ask. Report the push as systemic, with its SHA, diff stat and the covering test.
+
+**Merge from base** (only at `high`): when `mergeStateStatus` is `DIRTY`, or `BEHIND` under a branch protection that
+requires an up-to-date branch, run `git fetch origin <base>` and `git merge origin/<base>`. Never update a branch
+that is only behind and not required to be current: the push spends CI and the CodeRabbit review. Never rebase or
+force-push.
+- Classify the merge by the hunks you resolve, not by `git diff @{push}`, which is mostly the base's changes. A merge
+  with no conflicts is low. Each resolved hunk takes the tier of the code it touches, so a resolution in a recovery
+  path, lockfile, build file, CI config or agent-instruction file is high and asks.
+- The merge counts toward the cap of its tier. A clean merge skips the §3 secondary review; a resolved one needs it.
+  Local lint and tests for the touched area must pass before the push.
+- A conflict you cannot resolve from the two sides' intent is a design choice: abort the merge with
+  `git merge --abort`, and report it as blocked.
 
 **Transient reruns** (any level except `off`): rerun failed jobs once per check, except checks named by
 `--skip-check`, when the log shows a transient cause (network, runner or registry outage, rate limit). Pull the log
@@ -384,5 +410,6 @@ waiting on a maintainer reply) rather than declaring it landed.
 - [ ] No AI-attribution trailers or footers anywhere (§5).
 - [ ] User approved every push before it happened, within the scope they gave, except unasked pushes the
       `--autonomy` level allows.
-- [ ] Unasked pushes: tier classified from `git diff @{push}`, a failed classification treated as high, preconditions
+- [ ] Unasked pushes: tier classified from `git diff @{push}` (a base merge by its resolved hunks), a failed
+      classification treated as high, a guarded systemic push only at `high` with its covering test, preconditions
       met, caps respected, each reported with SHA and tier. Replies were never unasked (§4 Autonomy levels).

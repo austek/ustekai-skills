@@ -25,9 +25,12 @@ Then enable whichever plugins you want:
   which leaves checks that also fail on the base branch or at the same step on
   two other open PRs alone
   and reports them as environmental). `--autonomy off|low|medium|high|max` sets
-  which pushes need no approval; `high` also pushes medium changes asked for by
-  human reviewers' threads (bot threads still ask), and `max` adds a squash-merge
-  at `READY`. `/babysit-pr-oss <repo>#<N> --wake` runs a PR's scheduled wake-up
+  which pushes need no approval, by the diff's impact and never by who asked:
+  `low` takes low-impact diffs, `medium` adds contained behavior changes, `high`
+  adds one small, test-covered systemic fix (recovery, retry, concurrency,
+  additive API) and merging the base branch on conflict, and `max` adds a
+  squash-merge at `READY`. Migrations, breaking API, CI, dependencies, secrets
+  and auth always ask. `/babysit-pr-oss <repo>#<N> --wake` runs a PR's scheduled wake-up
   now, with its flags and counters. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head
   and `--uncommitted` on each fix batch before its push, and works its verified findings; an
   open critical or major one blocks `READY`. A session-start hook marks the
