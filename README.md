@@ -28,7 +28,8 @@ Then enable whichever plugins you want:
   which pushes need no approval, by the diff's impact and never by who asked:
   `low` takes low-impact diffs, `medium` adds contained behavior changes, `high`
   adds one small, test-covered systemic fix (recovery, retry, concurrency,
-  additive API) and merging the base branch on conflict, and `max` adds a
+  additive API) and merging the base branch when it conflicts or must be
+  current, and `max` adds a
   squash-merge at `READY`. Migrations, breaking API, CI, dependencies, secrets
   and auth always ask. `/babysit-pr-oss <repo>#<N> --wake` runs a PR's scheduled wake-up
   now, with its flags and counters. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head

@@ -26,7 +26,7 @@ what this skill may do.
 | `--author LOGIN\|all` (short: `-A`) | your `gh` login | Whose PRs a repo or owner target lists. `all` lists every author. A PR not authored by you is report-only unless `--maintainer` applies (§2). |
 | `--maintainer` (short: `-m`) | off | Lets the skill act, with approval for every push, on other authors' PRs in repos where you have write access (§4). It never merges them. |
 | `--cycles N` (short: `-n`) | 3 | Watch cycles per PR (§3). A bare number in the invocation text, such as "watch 5 times", sets it too. |
-| `--autonomy off\|low\|medium\|high\|max` (short: `-a`) | `low` | Which pushes on your own PRs need no approval (§4): `off` none, `low` low-impact diffs (docs, formatting, tests, mechanical refactors), `medium` also contained behavior changes from a failing check or any feedback, `high` also one small, test-covered change to recovery, retry, concurrency or additive API code, and merging the base branch into the PR when it conflicts or must be current, `max` is `high` plus a squash-merge at `READY` (§5c). Migrations, breaking API, CI, dependencies, secrets and auth always ask. The tier depends on the diff, never on who asked. Never inferred: `max` must be typed. |
+| `--autonomy off\|low\|medium\|high\|max` (short: `-a`) | `low` | Which pushes on your own PRs need no approval (§4): `off` none, `low` low-impact diffs (docs, formatting, tests, log calls, renames and dead-code removal), `medium` also contained behavior changes from a failing check or any feedback, `high` also one small, test-covered change to recovery, retry, concurrency or additive API code, and merging the base branch into the PR when it conflicts or must be current, `max` is `high` plus a squash-merge at `READY` (§5c). Migrations, breaking API, CI, dependencies, secrets and auth always ask. The tier depends on the diff, never on who asked. Never inferred: `max` must be typed. |
 | `--coderabbit ask\|auto` (short: `-c`) | `auto` | What happens when a PR's CodeRabbit window reopens with the head commit unreviewed (§3a). `auto` posts the trigger unless a guard skips it; `ask` drafts it for approval. |
 | `--no-watch` (short: `-W`) | off | Turn off the default watch (§3b). Otherwise a PR that ends in `WAITING` schedules its own next run until it reaches a terminal state or 12 wake-ups. Report-only PRs (§2) are never rescheduled. |
 | `--wake` | off | Run this PR's scheduled wake-up now (§3b "Early wake-up"). One PR target, no other flags. |
@@ -42,7 +42,7 @@ Examples (print these for `help`):
 /babysit-pr-oss 456 --autonomy off               one PR, every push needs approval
 /babysit-pr-oss 456 --coderabbit ask             one PR, draft the CodeRabbit trigger for approval
 /babysit-pr-oss 456 --autonomy max               one PR, auto-push, squash-merge at READY
-/babysit-pr-oss 456 -a high -n 5 -W              same as --autonomy high --cycles 5 --no-watch; also allows one guarded systemic fix and base-branch merges on conflict
+/babysit-pr-oss 456 -a high -n 5 -W              same as --autonomy high --cycles 5 --no-watch; also allows one guarded systemic fix and base-branch merges when conflicting or required
 /babysit-pr-oss austek/dotfiles                  all your open PRs in one repo
 /babysit-pr-oss austek --autonomy medium         all your open PRs under a user or org, auto-push contained fixes
 /babysit-pr-oss austek/dotfiles --author all     everyone's PRs; others' are report-only
@@ -130,9 +130,9 @@ One cycle:
 
 Consume a cycle only when CI ran to completion and the cycle fixed or investigated a failing check. A review round
 (drafting fixes or replies for reviewer threads, review bodies or bot findings, and the push that follows) does not
-count toward `--cycles`. Review-driven pushes that §4 lets through unasked are low-tier and capped at 3 per PR;
-at `medium` and above, medium-tier ones also count toward the medium cap (§4). The rest wait
-for approval, which bounds the rounds. If CI then fails on that push, the next cycle that works the failure counts. A PR with green checks that is
+count toward `--cycles`. Review-driven pushes that §4 lets through unasked are capped by `land-pr-oss` §4: 3 low
+pushes and 3 medium rounds per PR, where a guarded systemic push counts as 2 rounds. Carry the counts `land-pr-oss`
+reports, never recount them. The rest wait for approval, which bounds the rounds. If CI then fails on that push, the next cycle that works the failure counts. A PR with green checks that is
 waiting on a reviewer is `WAITING`, not a reason to spend remaining cycles; report it and move on. For continuous coverage, the user pairs this with
 `/loop`, for example `/loop 20m /babysit-pr-oss owner --cycles 1`.
 

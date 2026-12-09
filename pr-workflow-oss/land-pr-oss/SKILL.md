@@ -30,9 +30,11 @@ A PR behind its base runs CI against stale code, so rebase before polling:
 ```bash
 gh pr view <number> --repo <owner>/<repo> --json mergeStateStatus,baseRefName -q '.mergeStateStatus+" "+.baseRefName'
 ```
-On `BEHIND` (or `DIRTY`): `git fetch <base-remote> && git rebase <base-remote>/<base>`, rebuild and test locally, then show the
+On `BEHIND` (or `DIRTY`) below `high`, or at `high` on a stacked PR or under required linear history:
+`git fetch <base-remote> && git rebase <base-remote>/<base>`, rebuild and test locally, then show the
 user the result. Push with `--force-with-lease=<branch>:<old-sha>` only after approval (§4 rule). Stop and report on
-conflicts; never resolve them silently. Re-check at the start of every §8 loop.
+conflicts; never resolve them silently. At `high`, "Merge from base" (§4) replaces this rebase otherwise.
+Re-check at the start of every §8 loop.
 
 Right after a push, `mergeStateStatus` reads `DIRTY` for a few seconds while GitHub recomputes it. Poll up to 10 times
 at 15-second intervals; a value still `DIRTY` after that is a real conflict, so handle it as above.
@@ -236,11 +238,12 @@ the answer from the code, then keep or change the decision for that reason, and 
 | --- | --- |
 | `off` | None. Every push waits for approval. |
 | `low` | Low-tier diffs, whatever triggered them (CI failure or reviewer feedback). |
-| `medium` | Low-tier and medium-tier diffs, whatever triggered them (failing check, human or bot thread, secondary review). |
+| `medium` | Low-tier and medium-tier diffs, whatever triggered them (failing check, any thread, secondary review). |
 | `high` | `medium`, plus guarded systemic changes (Guarded systemic changes, below) and merging `origin/<base>` into the PR branch when it conflicts or branch protection requires an up-to-date branch (Merge from base, below). |
 
 Any other value, `max` included, stops the run with an error that names it; never fall back to a higher level.
-This skill never merges.
+This skill never merges the PR. Merging the base branch into the PR branch (Merge from base, below) is a different
+operation.
 
 The tier depends on the diff alone. Who or what asked for the change never raises or lowers it.
 
@@ -250,7 +253,8 @@ Anything outside the level keeps the approval gate above.
 lines. That covers earlier unpushed commits as well as staged and unstaged edits; never classify the staged part alone.
 Never classify from a reviewer's or this skill's description of the change. High items always win. A diff where every hunk passes the checks of an
 enumerated low item is low, even when it also matches a broad medium item. Otherwise the highest matching tier wins.
-A failed or ambiguous classification is high.
+A failed, ambiguous or unmatched classification is high and never unasked. So are logic changes spanning more than
+one module and public API changes that are not purely additive.
 - Low, within 3 files and 40 changed lines:
   - only docs, comments or markdown that does not define agent behavior (agent-instruction files are medium or
     high, below);
@@ -302,7 +306,8 @@ code (§3). A thread that is ambiguous, debatable or asks a question gets a draf
 - The diff adds or extends a test that exercises the changed path, and the touched lines are covered by passing
   tests (coverage report or Sonar line coverage). A diff that removes an assertion or changes an expected value is
   never unasked.
-- The diff stays within 1 file and 60 changed lines.
+- The diff changes 1 production file and at most 60 production lines. Its test files do not count toward either
+  limit.
 - The §3 secondary review ran on the batch with no verified critical or major finding open.
 - The medium cap has room for its 2 rounds (Caps, above).
 Otherwise draft the change and ask. Report the push as systemic, with its SHA, diff stat and the covering test.
@@ -311,9 +316,13 @@ Otherwise draft the change and ask. Report the push as systemic, with its SHA, d
 requires an up-to-date branch, run `git fetch origin <base>` and `git merge origin/<base>`. Never update a branch
 that is only behind and not required to be current: the push spends CI and the CodeRabbit review. Never rebase or
 force-push.
+- Ask instead, and use the §1a rebase, for a stacked PR or when branch protection requires linear history. Treat
+  `DIRTY` as a conflict only after the §1a settling poll.
 - Classify the merge by the hunks you resolve, not by `git diff @{push}`, which is mostly the base's changes. A merge
   with no conflicts is low. Each resolved hunk takes the tier of the code it touches, so a resolution in a recovery
   path, lockfile, build file, CI config or agent-instruction file is high and asks.
+- The push also carries every pending commit of yours. Classify those as usual, before the merge, and give the push
+  the highest of that tier and the merge's tier, with the cap of that tier.
 - The merge counts toward the cap of its tier. A clean merge skips the §3 secondary review; a resolved one needs it.
   Local lint and tests for the touched area must pass before the push.
 - A conflict you cannot resolve from the two sides' intent is a design choice: abort the merge with
@@ -389,7 +398,8 @@ verified finding fixed or reported. Report anything still open and why (debatabl
 waiting on a maintainer reply) rather than declaring it landed.
 
 ## 9. Pre-Completion Checklist
-- [ ] Branch rebased on the latest base when `BEHIND`; force push approved by the user (§1a).
+- [ ] Branch updated from the latest base when `BEHIND`: rebased with the force push approved by the user, or at
+      `high` merged per "Merge from base" (§1a, §4).
 - [ ] Sonar issues on the PR listed and fixed or justified, not just the gate status (§2 Sonar).
 - [ ] Every failing check root-caused (log pulled), not just retried blind.
 - [ ] Docs check re-run against the full PR diff; flagged to the user if source changed with no
