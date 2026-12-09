@@ -21,7 +21,7 @@ Handle one item per turn. Never batch items.
 3. Offer 2 to 4 options. For each option, write one line of pros and one line of cons.
 4. Mark your recommended option and say why in one sentence. Recommend the clean, testable, sound option, even when it costs more work. Offer a cheaper option only as a labeled trade-off.
 5. Ask the user to pick one option. Use `AskUserQuestion` with one question. Put the recommended option first and label it `(Recommended)`. Put the pros and cons in each option description.
-6. Wait for the answer. Then go to the next item.
+6. Wait for the answer. Drop each queued item that the answer makes moot, and mark it not applicable. Then go to the next item.
 
 ## Writing rules (Simplified Technical English)
 
@@ -34,5 +34,5 @@ Handle one item per turn. Never batch items.
 
 ## After the last item
 
-1. List each decision in one line: the item, the choice, and the reason in a few words.
+1. List each decision in one line: the item, the choice, and the reason in a few words. List each dropped item as not applicable, with the answer that made it moot.
 2. Stop. Do not change files or start work in this command. The user tells the session when to continue.
