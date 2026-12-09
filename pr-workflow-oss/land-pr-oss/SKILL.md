@@ -251,8 +251,9 @@ Anything outside the level keeps the approval gate above.
 
 **Classify from the diff** of everything the push would send: `git diff @{push} --name-only`, `--stat` and the added
 lines. That covers earlier unpushed commits as well as staged and unstaged edits; never classify the staged part alone.
-Also read each pending commit on its own (`git log -p @{push}..`): the push publishes all of them, so a credential
-added in one commit and removed in a later one is high, whatever the net diff shows.
+Also read each pending commit on its own (`git log -p @{push}.. --not <base-remote>/<base>`): the push publishes all
+of them, so a credential added in one commit and removed in a later one is high, whatever the net diff shows. Commits
+brought in by a merge from base are excluded; classify the merge by its resolved hunks (Merge from base, below).
 Never classify from a reviewer's or this skill's description of the change. High items always win. A diff where every hunk passes the checks of an
 enumerated low item is low, even when it also matches a broad medium item. Otherwise the highest matching tier wins.
 A failed, ambiguous or unmatched classification is high and never unasked. So are logic changes spanning more than
