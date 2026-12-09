@@ -63,7 +63,7 @@
     {
       "name": "productivity",
       "description": "Plan-sharpening interviews, agent handoffs, and decision questionnaires.",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
