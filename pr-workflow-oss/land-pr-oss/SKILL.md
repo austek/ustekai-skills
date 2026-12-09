@@ -314,7 +314,8 @@ code (§3). A thread that is ambiguous, debatable or asks a question gets a draf
 Otherwise draft the change and ask. Report the push as systemic, with its SHA, diff stat and the covering test.
 
 **Merge from base** (only at `high`): when `mergeStateStatus` is `DIRTY`, or `BEHIND` under a branch protection that
-requires an up-to-date branch, run `git fetch <base-remote> <base>` and `git merge <base-remote>/<base>`. Never update a branch
+requires an up-to-date branch, check out the PR head (`gh pr checkout`) and confirm `headRefOid` is an ancestor of `HEAD`
+(`git merge-base --is-ancestor`), stopping otherwise, then run `git fetch <base-remote> <base>` and `git merge <base-remote>/<base>`. Never update a branch
 that is only behind and not required to be current: the push spends CI and the CodeRabbit review. Never rebase or
 force-push.
 - Ask instead, and use the §1a rebase, for a stacked PR or when branch protection requires linear history. Treat
@@ -418,7 +419,8 @@ waiting on a maintainer reply) rather than declaring it landed.
       declined them (§3).
 - [ ] Fixes validated with the CodeRabbit CLI where available and pushed as one batch, not one push per fix.
 - [ ] Stacked PR rebased with `--onto` and checked against its backup ref (§1a).
-- [ ] Squash-merge repos: branch is one Conventional Commit with merged breaking-change footers (§1a).
+- [ ] Squash-merge repos: branch is one Conventional Commit with merged breaking-change footers, plus any
+      merge-from-base commits at `high`, which are never squashed (§1a, §4).
 - [ ] Sonar project key read from the repo; issues re-listed after the last push (§2).
 - [ ] CodeRabbit CLI output saved and read before the push, not chained to it (§4).
 - [ ] No AI-attribution trailers or footers anywhere (§5).
