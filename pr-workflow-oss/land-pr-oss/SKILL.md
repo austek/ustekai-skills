@@ -404,7 +404,8 @@ waiting on a maintainer reply) rather than declaring it landed.
 ## 9. Pre-Completion Checklist
 - [ ] Branch updated from the latest base: below `high`, rebased on `BEHIND` or `DIRTY` with an approved force push;
       at `high`, merged per "Merge from base" only on `DIRTY` or protection that requires it, and a `BEHIND` branch
-      that need not be current stays as is (§1a, §4).
+      that need not be current stays as is; a stacked PR or a linear-history repo uses the §1a rebase with approval
+      (§1a, §4).
 - [ ] Sonar issues on the PR listed and fixed or justified, not just the gate status (§2 Sonar).
 - [ ] Every failing check root-caused (log pulled), not just retried blind.
 - [ ] Docs check re-run against the full PR diff; flagged to the user if source changed with no
