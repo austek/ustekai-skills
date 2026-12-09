@@ -8,7 +8,7 @@ Walk the user through each open question and decision, one at a time.
 ## Collect
 
 1. List every question you still need answered and every decision you need the user to make. Include items from earlier in this session. Limit the list to `$ARGUMENTS` when it is not empty.
-2. Drop an item only when the code or the request already answers it. Keep every decision the user asked to make. Use a default only for a choice the user delegated, and state it in the final list.
+2. Drop an item when the code or the request already answers it. Keep every decision the user asked to make, unless a later answer makes it moot (see step 6 of "Present each item"). Use a default only for a choice the user delegated, and state it in the final list.
 3. Order the items so that an answer that changes later items comes first.
 4. Tell the user how many items remain. Do not show the whole list.
 
@@ -34,5 +34,5 @@ Handle one item per turn. Never batch items.
 
 ## After the last item
 
-1. List each decision in one line: the item, the choice, and the reason in a few words. List each dropped item as not applicable, with the answer that made it moot.
+1. List each decision in one line: the item, the choice, and the reason in a few words. List each dropped item as not applicable. For an item that an answer made moot, name that answer.
 2. Stop. Do not change files or start work in this command. The user tells the session when to continue.
