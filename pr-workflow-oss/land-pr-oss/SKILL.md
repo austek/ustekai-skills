@@ -239,7 +239,7 @@ the answer from the code, then keep or change the decision for that reason, and 
 | `off` | None. Every push waits for approval. |
 | `low` | Low-tier diffs, whatever triggered them (CI failure or reviewer feedback). |
 | `medium` | Low-tier and medium-tier diffs, whatever triggered them (failing check, any thread, secondary review). |
-| `high` | `medium`, plus guarded systemic changes (Guarded systemic changes, below) and merging `origin/<base>` into the PR branch when it conflicts or branch protection requires an up-to-date branch (Merge from base, below). |
+| `high` | `medium`, plus guarded systemic changes (Guarded systemic changes, below) and merging `<base-remote>/<base>` into the PR branch when it conflicts or branch protection requires an up-to-date branch (Merge from base, below). |
 
 Any other value, `max` included, stops the run with an error that names it; never fall back to a higher level.
 This skill never merges the PR. Merging the base branch into the PR branch (Merge from base, below) is a different
@@ -277,7 +277,8 @@ one module and public API changes that are not purely additive.
   boundaries; additive public API changes (a new method or field, nothing removed or renamed). Asks below `high`;
   at `high` it pushes unasked only under Guarded systemic changes, below.
 - High, never unasked, at any level: data migrations and schema changes; breaking public API changes; CI config,
-  build files, lockfiles, dependency changes; secrets, auth, crypto and permission paths; deleted tests; changed
+  build files, lockfiles, dependency changes; secrets, auth, crypto, permission and other security-sensitive paths
+  (input validation, sanitization, access control); deleted tests; changed
   expected values; rebase or force-push; any change to an agent-instruction file that alters approval, push,
   permission or tier rules.
   Size never lowers a diff into a lower tier. A diff that matches both High lists is never unasked.
@@ -313,11 +314,13 @@ code (§3). A thread that is ambiguous, debatable or asks a question gets a draf
 Otherwise draft the change and ask. Report the push as systemic, with its SHA, diff stat and the covering test.
 
 **Merge from base** (only at `high`): when `mergeStateStatus` is `DIRTY`, or `BEHIND` under a branch protection that
-requires an up-to-date branch, run `git fetch origin <base>` and `git merge origin/<base>`. Never update a branch
+requires an up-to-date branch, run `git fetch <base-remote> <base>` and `git merge <base-remote>/<base>`. Never update a branch
 that is only behind and not required to be current: the push spends CI and the CodeRabbit review. Never rebase or
 force-push.
 - Ask instead, and use the §1a rebase, for a stacked PR or when branch protection requires linear history. Treat
   `DIRTY` as a conflict only after the §1a settling poll.
+- Where the repo squash-merges and enforces Conventional Commits (§1a Squash), a merge commit is exempt from the
+  one-commit requirement: the squash-merge collapses it. Never squash it onto the new base, which needs a force push.
 - Classify the merge by the hunks you resolve, not by `git diff @{push}`, which is mostly the base's changes. A merge
   with no conflicts is low. Each resolved hunk takes the tier of the code it touches, so a resolution in a recovery
   path, lockfile, build file, CI config or agent-instruction file is high and asks.
@@ -398,8 +401,9 @@ verified finding fixed or reported. Report anything still open and why (debatabl
 waiting on a maintainer reply) rather than declaring it landed.
 
 ## 9. Pre-Completion Checklist
-- [ ] Branch updated from the latest base when `BEHIND`: rebased with the force push approved by the user, or at
-      `high` merged per "Merge from base" (§1a, §4).
+- [ ] Branch updated from the latest base: below `high`, rebased on `BEHIND` or `DIRTY` with an approved force push;
+      at `high`, merged per "Merge from base" only on `DIRTY` or protection that requires it, and a `BEHIND` branch
+      that need not be current stays as is (§1a, §4).
 - [ ] Sonar issues on the PR listed and fixed or justified, not just the gate status (§2 Sonar).
 - [ ] Every failing check root-caused (log pulled), not just retried blind.
 - [ ] Docs check re-run against the full PR diff; flagged to the user if source changed with no
