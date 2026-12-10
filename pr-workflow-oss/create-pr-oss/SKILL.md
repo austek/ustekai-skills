@@ -58,6 +58,15 @@ opening. Never block on this alone; a bug fix or internal refactor often genuine
 Run before the first push, and again before any re-push that follows a fix pass. Skip when `coderabbit` is not
 installed or the repo has no `.coderabbit.yaml`. Review only committed changes: without `--committed` the CLI also
 sends staged and tracked unstaged edits, which may hold secrets.
+
+A fork can keep a local-only config: an untracked `.coderabbit.yaml` in the main checkout, listed in
+`.git/info/exclude`. A linked worktree starts without it, so copy it in when the worktree has none. Copy only when
+Git ignores the file in the worktree, so it can never be committed or pushed upstream.
+```bash
+main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+test -f .coderabbit.yaml || { test -f "$main/.coderabbit.yaml" \
+  && git check-ignore -q .coderabbit.yaml && cp "$main/.coderabbit.yaml" .coderabbit.yaml; }
+```
 ```bash
 command -v coderabbit >/dev/null && test -f .coderabbit.yaml \
   && coderabbit auth status && coderabbit auth org --agent \
