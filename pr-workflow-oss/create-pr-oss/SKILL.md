@@ -61,11 +61,15 @@ sends staged and tracked unstaged edits, which may hold secrets.
 
 A fork can keep a local-only config: an untracked `.coderabbit.yaml` in the main checkout, listed in
 `.git/info/exclude`. A linked worktree starts without it, so copy it in when the worktree has none. Copy only when
-Git ignores the file in the worktree, so it can never be committed or pushed upstream.
+Git ignores the file in the worktree, so `git add` leaves it out; only `git add -f` would stage it. The parent of the
+common Git directory is the main checkout unless that checkout uses `--separate-git-dir`, and then the copy is skipped.
 ```bash
+root="$(git rev-parse --show-toplevel)"
 main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-test -f .coderabbit.yaml || { test -f "$main/.coderabbit.yaml" \
-  && git check-ignore -q .coderabbit.yaml && cp "$main/.coderabbit.yaml" .coderabbit.yaml; }
+if [ ! -f "$root/.coderabbit.yaml" ] && [ -f "$main/.coderabbit.yaml" ] \
+  && git -C "$root" check-ignore -q .coderabbit.yaml; then
+  cp "$main/.coderabbit.yaml" "$root/.coderabbit.yaml"
+fi
 ```
 ```bash
 command -v coderabbit >/dev/null && test -f .coderabbit.yaml \
