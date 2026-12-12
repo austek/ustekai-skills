@@ -104,19 +104,22 @@ The defaults are a PR at 80 changed files or more, and never above 100.
 A single fix over 100 files gets its own branch and PR: move it as below, then ask before pushing it and opening
 that PR. On no, leave it unpushed and report it.
 
-Otherwise count with `git diff --name-only <base>...HEAD`.
+**Prepare** before any push that opens or updates a PR: run `pr-workflow-oss:create-pr-oss` sections 2 to 3b on the
+whole `<base>...HEAD` diff, and commit their fixes. Earlier batch pushes open no PR and need no preparation.
+
+Count with `git diff --name-only <base>...HEAD`, and count again after preparing, because its commits add files.
 
 | Count | Action |
 |---|---|
-| Below 80 | Push the batch branch. Open no PR. |
-| 80 to 100 | Push. No PR yet: open it, ready for review, with `pr-workflow-oss:create-pr-oss`. |
-| Above 100 | Do not push this commit. Move it to a new batch branch, as below. |
+| Below 80, no open PR | Push the batch branch. Open no PR. |
+| 80 to 100, or an open PR at 100 or below | Prepare, count again, push. No PR yet: open it, ready for review, with `pr-workflow-oss:create-pr-oss`. |
+| Above 100 | Do not push this issue's commits. Move them to a new batch branch, as below. |
 
-To move a commit:
+To move an issue's commits, preparation fixes included:
 
-1. Cherry-pick it to a new batch branch from `<base>` and rerun the gates there.
-2. Remove it from the old branch.
-3. Count the new branch and apply the table to it.
+1. Cherry-pick them to a new batch branch from `<base>` and rerun the gates there.
+2. Remove them from the old branch.
+3. Count the new branch and apply the table to it. A single fix over 100 files follows its own rule above.
 
 Gates that fail because the fix needs earlier batch commits mean it cannot move yet. Leave it unpushed and ask.
 
@@ -124,7 +127,7 @@ A move leaves two batch worktrees. Report both, and ask which takes the next com
 
 - The batch PR body has one `Closes <owner>/<repo>#<n>` per issue in the batch.
 - A batch with an open PR takes more commits while it stays at or under 100. Open no second PR for it.
-- Also open the PR when no workable issue fits under 100.
+- Also open the PR when no workable issue fits under 100, after preparing it.
 - Ask before any rebase of a pushed branch.
 
 ## 6. Record and report
