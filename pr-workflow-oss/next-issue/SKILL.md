@@ -71,7 +71,15 @@ Count with `git diff --name-only <base>...HEAD`.
 |---|---|
 | Below 80 | Push the batch branch. Open no PR. |
 | 80 to 100 | Push. No PR yet: open it, ready for review, with `pr-workflow-oss:create-pr-oss`. |
-| Above 100 | Do not push this commit. Cherry-pick it to a new batch branch from `<base>` and remove it from the old one. |
+| Above 100 | Do not push this commit. Move it to a new batch branch, as below. |
+
+To move a commit:
+
+1. Cherry-pick it to a new batch branch from `<base>` and rerun the gates there.
+2. Remove it from the old branch.
+3. Count the new branch and apply the table to it.
+
+Gates that fail because the fix needs earlier batch commits mean it cannot move yet. Leave it unpushed and ask.
 
 - A batch with an open PR takes more commits while it stays at or under 100. Open no second PR for it.
 - A single fix over 100 files gets its own PR.
