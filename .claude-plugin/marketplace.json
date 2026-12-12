@@ -27,15 +27,15 @@
     },
     {
       "name": "pr-workflow-oss",
-      "description": "Open, review, land, and babysit pull requests on personal or open-source repos.",
-      "version": "1.20.0",
+      "description": "Pick the next issue, then open, review, land, and babysit pull requests on personal or open-source repos.",
+      "version": "1.21.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
       "license": "MIT",
       "category": "productivity",
       "source": "./pr-workflow-oss",
-      "skills": ["./create-pr-oss", "./review-pr-oss", "./review-comprehension", "./land-pr-oss", "./babysit-pr-oss"]
+      "skills": ["./create-pr-oss", "./review-pr-oss", "./review-comprehension", "./land-pr-oss", "./babysit-pr-oss", "./next-issue"]
     },
     {
       "name": "babysit-pane",

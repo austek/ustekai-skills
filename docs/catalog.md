@@ -78,6 +78,7 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 
 | Name | Type | Use when | Trade-off |
 |---|---|---|---|
+| `next-issue` | skill | Triage open issues and take the next workable one to a pushed commit | Commits, pushes, labels and comments without asking; never merges |
 | `create-pr-oss` | skill | Open a PR on a personal or open-source repo | Detects forks and conventions; asks before pushing |
 | `review-pr-oss` | skill | Review any PR, or your own branch with `--branch` or `--uncommitted` | Thorough but spawns several review agents |
 | `land-pr-oss` | skill | Drive one PR to green: read CI logs and feedback, draft fixes, push after confirmation, reply to threads | Asks before pushing and replying, so it needs you present |
