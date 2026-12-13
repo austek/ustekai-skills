@@ -237,17 +237,11 @@ set_claude_cmd() {
 }
 
 add_mode() {
-  local loop
-  # The server has no single conversation to resume, so it runs without the loop.
   if (( server )); then
     cmd+=("${claude_cmd[@]}" remote-control --name "$name")
     [[ -z "$spawn" ]] || cmd+=(--spawn "$spawn")
     return 0
   fi
-  # The loop keeps the pane after claude exits so Cozempic's typed resume line restarts it; env stays outside
-  # it so the resumed claude keeps the account.
-  loop="$(find_helper claude-pane-loop)"
-  [[ -z "$loop" ]] || cmd+=("$loop")
   cmd+=("${claude_cmd[@]}" --remote-control "$name")
 }
 
