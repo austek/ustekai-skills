@@ -20,7 +20,9 @@ def skill_names(plugin: dict) -> set[str]:
 
 
 def command_names(plugin: dict) -> set[str]:
-    return {p.stem for p in (ROOT / plugin["source"] / "commands").glob("*.md")}
+    listed = plugin.get("commands")
+    paths = map(Path, listed) if listed else (ROOT / plugin["source"] / "commands").glob("*.md")
+    return {p.stem for p in paths}
 
 
 def pane_command_names(register_source: str) -> set[str]:

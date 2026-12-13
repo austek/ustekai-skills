@@ -10,7 +10,8 @@ Every plugin directory has a `version` in `.claude-plugin/marketplace.json`. Bum
 
 - Minor: new behavior, new flags or skills, changed defaults.
 - Patch: bug fixes, docs, tests, internal refactors.
-- Plugins: `language-personas`, `pr-workflow-oss`, `babysit-pane`, `architecture`, `productivity`, `dev-utilities`.
+- Plugins: `language-personas`, `language-personas-extra`, `pr-workflow-oss`, `babysit-pane`, `architecture`, `productivity`, `dev-utilities`.
+- `language-personas` and `language-personas-extra` share the `language-personas/` directory and list their own skills and commands. A change to a skill bumps the plugin that lists it.
 - `babysit-pane` also declares the version in `babysit-pane/.claude-plugin/plugin.json`; keep both equal.
 - Bump once per PR, from the version on `origin/main`. A follow-up commit on the same PR does not bump again.
 - A PR touching several plugins bumps each of them.
