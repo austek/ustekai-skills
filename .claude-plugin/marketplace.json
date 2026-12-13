@@ -6,8 +6,26 @@
   "plugins": [
     {
       "name": "language-personas",
-      "description": "Java/Kotlin/Python/Rust/Scala coding-standards, testing, and tooling personas, shared JVM base skills, Spring and Ktor standards, plus a JVM systems mentor and a polyglot tutor.",
-      "version": "1.3.0",
+      "description": "Kotlin, Python and Rust coding-standards and testing personas, Rust tooling, and the shared JVM base skills.",
+      "version": "1.4.0",
+      "author": { "name": "austek" },
+      "homepage": "https://github.com/austek/ustekai-skills",
+      "repository": "https://github.com/austek/ustekai-skills",
+      "license": "MIT",
+      "category": "productivity",
+      "source": "./language-personas",
+      "skills": [
+        "./python-coding-standards", "./python-testing",
+        "./rust-coding-standards", "./rust-testing", "./rust-tooling",
+        "./kotlin-coding-standards", "./kotlin-testing",
+        "./jvm-coding-standards", "./jvm-testing", "./jvm-tooling"
+      ],
+      "commands": ["./persona-commands/c.md", "./persona-commands/jvm.md", "./persona-commands/kotlin.md", "./persona-commands/python.md", "./persona-commands/rust.md"]
+    },
+    {
+      "name": "language-personas-extra",
+      "description": "Java and Scala personas, Spring and Ktor standards, Kotlin and Python tooling, a JVM systems mentor and a polyglot tutor.",
+      "version": "1.0.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
@@ -16,19 +34,17 @@
       "source": "./language-personas",
       "skills": [
         "./java-coding-standards", "./java-testing", "./java-tooling",
-        "./python-coding-standards", "./python-testing", "./python-tooling",
-        "./rust-coding-standards", "./rust-testing", "./rust-tooling",
         "./scala-coding-standards", "./scala-testing", "./scala-tooling",
-        "./kotlin-coding-standards", "./kotlin-testing", "./kotlin-tooling",
-        "./jvm-coding-standards", "./jvm-testing", "./jvm-tooling",
+        "./kotlin-tooling", "./python-tooling",
         "./spring-standards", "./ktor-standards",
         "./jvm-systems-mentor", "./polyglot-tutor"
-      ]
+      ],
+      "commands": ["./persona-commands/scala.md"]
     },
     {
       "name": "pr-workflow-oss",
       "description": "Pick the next issue, then open, review, land, and babysit pull requests on personal or open-source repos.",
-      "version": "1.21.0",
+      "version": "1.22.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",

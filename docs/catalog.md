@@ -22,10 +22,12 @@ flowchart TD
     B -->|Cleaning up| U{What?}
     B -->|Session housekeeping| H{What?}
 
-    C -->|Java / Kotlin / Scala| L1["language-personas: java-*, kotlin-*, scala-*, jvm-*, spring-standards, ktor-standards, /jvm, /kotlin, /scala"]
+    C -->|Kotlin| L1["language-personas: kotlin-*, jvm-*, /kotlin, /jvm"]
+    C -->|Java / Scala| L5["language-personas-extra: java-*, scala-*, /scala"]
+    C -->|Spring / Ktor| L6["language-personas-extra: spring-standards, ktor-standards"]
     C -->|Python| L2["language-personas: python-*, /python"]
     C -->|Rust| L3["language-personas: rust-*, /rust"]
-    C -->|Learning it| L4["polyglot-tutor, jvm-systems-mentor"]
+    C -->|Learning it| L4["language-personas-extra: polyglot-tutor, jvm-systems-mentor"]
 
     R -->|My branch or a PR| R1["review-pr-oss"]
     R -->|Is this refactor really safe?| R2["verifying-code-claims"]
@@ -49,7 +51,8 @@ flowchart TD
 
 | Plugin | Use it when | Pros | Cons |
 |---|---|---|---|
-| `language-personas` | You write or review Java, Kotlin, Scala, Python or Rust and want the agent to follow a rulebook | Rule-per-file standards, separate coding, testing and tooling skills, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
+| `language-personas` | You write or review Kotlin, Python or Rust and want the agent to follow a rulebook | Rule-per-file standards, separate coding and testing skills, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
+| `language-personas-extra` | You also work in Java, Scala, Spring or Ktor, set up Kotlin or Python tooling, or want a tutor | Enabled only when needed, so other sessions carry fewer skill descriptions | Needs `language-personas` for the shared `jvm-*` skills |
 | `pr-workflow-oss` | You open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; replies to threads it addressed but never resolves them, since closing a thread is the reviewer's call; bounded watch loops | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit`, which must be installed |
 | `babysit-pane` | You run `babysit-pr-oss` and want a live view | Terminal pane plus printed fallback for web and mobile | Needs `pr-workflow-oss` 1.10.0 or later; pane shows in the terminal only |
 | `architecture` | You design modules, record decisions or start a repo | Shared vocabulary (deep modules, seams), ADR and C4 output, HTML architecture report | Heavier than a quick sketch; some skills interview you before producing anything |

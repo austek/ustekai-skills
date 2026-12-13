@@ -15,11 +15,14 @@ maps what you are doing to the right skill, plus pros and cons per plugin.
 
 Then enable whichever plugins you want:
 
-- `language-personas` — Java/Kotlin/Python/Rust/Scala coding-standards, testing,
-  and tooling personas. The `jvm-*` skills hold rules shared by Java, Kotlin and
-  Scala; `spring-standards` and `ktor-standards` hold framework rules. Also a JVM
-  systems mentor, a polyglot tutor, and persona commands (`/c`, `/jvm`,
-  `/kotlin`, `/python`, `/rust`, `/scala`).
+- `language-personas` — Kotlin, Python and Rust coding-standards and testing
+  personas, Rust tooling, the `jvm-*` skills that hold rules shared by Java,
+  Kotlin and Scala, and persona commands (`/c`, `/jvm`, `/kotlin`, `/python`,
+  `/rust`).
+- `language-personas-extra` — Java and Scala personas, `spring-standards` and
+  `ktor-standards`, Kotlin and Python tooling, a JVM systems mentor, a polyglot
+  tutor and `/scala`. Its skills refer to the `jvm-*` skills, so enable it with
+  `language-personas`.
 - `pr-workflow-oss` — `next-issue` takes the next workable issue to a pushed
   commit, following the repo's own delivery rules. It keeps triage state in GitHub
   labels where you can write, and in `.claude/issue-triage.md` where you can only

@@ -39,6 +39,15 @@ def test_expected_names_cover_plugins_skills_and_pane_commands(tmp_path, monkeyp
     assert check_catalog.expected_names(plugins, {"pane-cmd"}) == {"plug", "skill-one", "go", "pane-cmd"}
 
 
+def test_listed_commands_replace_the_default_commands_folder(tmp_path, monkeypatch):
+    commands = tmp_path / "plug" / "commands"
+    commands.mkdir(parents=True)
+    (commands / "unlisted.md").write_text("")
+    monkeypatch.setattr(check_catalog, "ROOT", tmp_path)
+    plugin = {"name": "plug", "source": "./plug", "commands": ["./elsewhere/listed.md"]}
+    assert check_catalog.command_names(plugin) == {"listed"}
+
+
 def test_mod_commands_come_from_the_modules_hooks_json_lists(tmp_path, monkeypatch):
     hooks = tmp_path / "mod" / "hooks"
     hooks.mkdir(parents=True)
