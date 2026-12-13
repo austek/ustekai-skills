@@ -22,10 +22,11 @@ flowchart TD
     B -->|Cleaning up| U{What?}
     B -->|Session housekeeping| H{What?}
 
-    C -->|Kotlin| L1["language-personas: kotlin-*, jvm-*, /kotlin, /jvm"]
+    C -->|Kotlin| L1["language-personas: kotlin-coding-standards, kotlin-testing, jvm-*, /kotlin, /jvm"]
+    C -->|Kotlin / Python tooling| L7["language-personas-extra: kotlin-tooling, python-tooling"]
     C -->|Java / Scala| L5["language-personas-extra: java-*, scala-*, /scala"]
     C -->|Spring / Ktor| L6["language-personas-extra: spring-standards, ktor-standards"]
-    C -->|Python| L2["language-personas: python-*, /python"]
+    C -->|Python| L2["language-personas: python-coding-standards, python-testing, /python"]
     C -->|Rust| L3["language-personas: rust-*, /rust"]
     C -->|Learning it| L4["language-personas-extra: polyglot-tutor, jvm-systems-mentor"]
 
