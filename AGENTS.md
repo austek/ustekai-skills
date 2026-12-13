@@ -2,7 +2,7 @@
 
 ## Layout
 
-Each plugin is a top-level directory. `.claude-plugin/marketplace.json` is the registry. Do not commit `.serena/` or `.superpowers/`.
+Each plugin is a top-level directory. `.claude-plugin/marketplace.json` is the registry. Do not commit `.superpowers/`.
 
 ## Plugin versions
 
