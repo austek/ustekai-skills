@@ -32,6 +32,6 @@ Outcomes:
 
 The command is idempotent: an existing `claude-<name>-<path-hash>` tmux session (the hash is the first 6 hex of the SHA-1 of the resolved path plus the config dir when set, so same-named repos and different accounts get separate sessions) is reused, not duplicated.
 Boot failures: `journalctl --user -u claude-remote-<name>-<path-hash>`.
-Stop a session with `tmux kill-session -t <session>` (name printed by the script; `tmux ls` lists them).
+Stop a session with `tmux kill-session -t <session>` (name printed by the script; `tmux ls` lists them). Ask the user before stopping a session they did not ask you to stop. Sessions always go to the default tmux server, even when the caller runs inside another one (the script unsets `TMUX` and `TMUX_PANE`); from inside that other server, run `env -u TMUX tmux ...` to reach them.
 Never start the session inside the current terminal; the tmux session must stay detached.
 Requires `tmux`; `--install-boot` also requires systemd.

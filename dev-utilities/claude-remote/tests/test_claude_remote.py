@@ -245,6 +245,18 @@ def test_trust_that_never_sees_a_prompt_exits_70_naming_the_session(tmp_path):
     assert caught.value.returncode == 70 and "tmux attach -t claude-repo-" in caught.value.stderr
 
 
+def test_a_caller_inside_another_tmux_server_still_uses_the_default_one(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    _executable(fake_bin / "tmux", '#!/bin/sh\necho "$1 ${TMUX-unset} ${TMUX_PANE-unset}" >> "$TMUX_LOG"\n[ "$1" != has-session ]\n')
+    (tmp_path / "repo").mkdir()
+    env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "TMUX_LOG": str(tmp_path / "tmux.log"),
+           "CLAUDE_REMOTE_SETTINGS": "", "TMUX": "/run/user/1000/private,1,0", "TMUX_PANE": "%0"}
+    subprocess.run([str(SCRIPT), str(tmp_path / "repo")], env=env, capture_output=True, text=True, check=True)
+    calls = (tmp_path / "tmux.log").read_text().splitlines()
+    assert calls == ["has-session unset unset", "new-session unset unset"]
+
+
 def test_a_missing_settings_file_exits_66_before_starting_anything(tmp_path):
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()

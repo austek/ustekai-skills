@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Usage: claude-remote [--root DIR] [--name NAME] [--config-dir DIR | --account NAME | --burst] [--with NAMES] [--server [--spawn MODE]] [--trust] [--install-boot | --uninstall-boot] <repo-name | /full/path>
 set -euo pipefail
+use_default_tmux_server() { unset TMUX TMUX_PANE; }
+use_default_tmux_server
 
 readonly USAGE="usage: claude-remote [--root DIR] [--name NAME] [--config-dir DIR | --account NAME | --burst] [--with NAMES] [--server [--spawn MODE]] [--trust] [--install-boot | --uninstall-boot] <repo-name | /full/path>"
 readonly TRUST_TRIES=20
