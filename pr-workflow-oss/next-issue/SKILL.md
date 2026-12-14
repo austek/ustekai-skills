@@ -75,8 +75,9 @@ verdicts and pick rules.
 
 For each local branch except the default one, look for its merged PR with
 `gh pr list -R <owner>/<repo> --state merged --head <branch> --json number,headRefOid`. When the branch tip equals
-`headRefOid` and its worktree, if any, is clean, offer to remove the worktree and the branch. A squash merge needs
-`git branch -D`, so name the commit SHA in the offer.
+`headRefOid` and its worktree, if any, is clean, offer to remove the worktree and the branch. The main checkout is not
+removable: when it holds the branch and is clean, offer to switch it to the default branch and delete the branch. A
+squash merge needs `git branch -D`, so name the commit SHA in the offer.
 
 ## 2. Build the queue
 

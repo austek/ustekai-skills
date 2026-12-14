@@ -238,7 +238,7 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", help="owner/repo, or owner/repo#issue for a sub-issue tree")
     parser.add_argument("--limit", type=_positive, help="entries per list, except claimed")
-    parser.add_argument("--invited-first", action="store_true", help="order good first issues and help wanted first")
+    parser.add_argument("--invited-first", action="store_true", help="break ties toward good first issue and help wanted")
     return parser.parse_args(argv)
 
 

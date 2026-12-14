@@ -487,6 +487,9 @@ PR  | cycles | state | open items | next step
 For each pushed fix, give the root cause and the commit SHA. For each blocker, give the check or thread and the log
 line or comment URL that shows it. Keep the report short; do not restate what `land-pr-oss` already printed.
 
+End with one line that starts with `Next:` and names the next step for the user: merge a `READY` PR, answer a
+blocker, ask a named reviewer, or run `/clear` before the next issue.
+
 ## 7. Checklist
 - [ ] Every PR that was fixed, pushed to or replied to is authored by the current `gh` login, or was
       covered by `--maintainer` with write access verified and every push approved. Other PRs were only read.
