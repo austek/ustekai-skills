@@ -185,3 +185,65 @@ def test_main_prints_the_queue_as_json(capsys):
 def test_main_reports_an_error_and_fails(capsys):
     assert queue.main(["nope"], lambda query, variables: {}) == 1
     assert "owner/repo" in capsys.readouterr().err
+
+
+def _repo_of(*nodes):
+    return lambda query, variables: {"repository": {"issues": _conn(list(nodes))}}
+
+
+@pytest.mark.parametrize("field", ["labels", "assignees", "blockedBy", "closedByPullRequestsReferences"])
+def test_one_oversized_issue_waits_and_the_rest_of_the_queue_is_built(field):
+    graphql = _repo_of(_issue(1, **{field: _conn([], more=True)}), _issue(2, "triage/auto"))
+    result = queue.build_queue(queue.fetch("o/r", graphql))
+    assert _names(result, "ready") == ["o/r#2"]
+    assert [entry["reason"] for entry in result["waiting"]] == [f"#1: more {field} than one page holds"]
+
+
+def test_an_oversized_parent_still_has_its_sub_issues_read():
+    epic = _issue(3, labels=_conn([], more=True), subIssuesSummary={"total": 1, "completed": 0})
+    trees = {42: [epic], 3: [_issue(4)]}
+
+    def graphql(query, variables):
+        return {"repository": {"issue": {"subIssues": _conn(trees[variables["number"]])}}}
+
+    assert [issue.number for issue in queue.fetch("o/r#42", graphql)] == [3, 4]
+
+
+def test_an_oversized_issue_keeps_the_fields_that_fit():
+    node = _issue(1, "priority/p1", milestone={"title": "M2"}, blockedBy=_conn([], more=True))
+    result = queue.build_queue(queue.fetch("o/r", _repo_of(node)))
+    assert [(entry["priority"], entry["milestone"]) for entry in result["waiting"]] == [("p1", "M2")]
+
+
+@pytest.mark.parametrize("label", ["good first issue", "Help Wanted", "good-first-issue"])
+def test_invited_first_puts_an_invited_issue_ahead_of_one_of_equal_rank(label):
+    issues = [queue.parse_issue(node) for node in (_issue(1), _issue(2, label))]
+    assert _names(queue.build_queue(issues, invited_first=True), "untriaged") == ["o/r#2", "o/r#1"]
+    assert _names(queue.build_queue(issues), "untriaged") == ["o/r#1", "o/r#2"]
+
+
+def test_priority_outranks_an_invitation():
+    nodes = (_issue(1, "help wanted", "priority/p2"), _issue(2, "priority/p1"))
+    result = queue.build_queue([queue.parse_issue(node) for node in nodes], invited_first=True)
+    assert _names(result, "untriaged") == ["o/r#2", "o/r#1"]
+
+
+def test_a_limit_cuts_each_list_but_claimed_and_counts_what_it_left_out(capsys):
+    held = [_issue(n, assignees=_conn([{"login": "sam"}])) for n in (4, 5, 6)]
+    graphql = _repo_of(_issue(1), _issue(2), _issue(3), *held)
+    assert queue.main(["o/r", "--limit", "2"], graphql) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert _names(result, "untriaged") == ["o/r#1", "o/r#2"]
+    assert _names(result, "claimed") == ["o/r#4", "o/r#5", "o/r#6"]
+    assert result["omitted"] == {"untriaged": 1}
+
+
+def test_main_passes_invited_first_on(capsys):
+    assert queue.main(["o/r", "--invited-first"], _repo_of(_issue(1), _issue(2, "help wanted"))) == 0
+    assert _names(json.loads(capsys.readouterr().out), "untriaged") == ["o/r#2", "o/r#1"]
+
+
+@pytest.mark.parametrize("limit", ["0", "-1", "many"])
+def test_a_limit_below_one_is_refused(limit):
+    with pytest.raises(SystemExit):
+        queue.main(["o/r", "--limit", limit], _repo_of())

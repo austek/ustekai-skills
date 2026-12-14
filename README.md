@@ -25,8 +25,10 @@ Then enable whichever plugins you want:
   `language-personas`.
 - `pr-workflow-oss` — `next-issue` takes the next workable issue to a pushed
   commit, following the repo's own delivery rules. It keeps triage state in GitHub
-  labels where you can write, and in `.claude/issue-triage.md` where you can only
-  read. It also covers open/review/land for a PR on a personal or open-source repo
+  labels where you can triage, and in `.claude/issue-triage.md` elsewhere. Where
+  you cannot push, it works from your fork with one PR per issue, and asks before
+  it creates the fork or opens the PR, and before it comments where you cannot triage. Each run ends with the next
+  step. It also covers open/review/land for a PR on a personal or open-source repo
   (`review-pr-oss` loads the persona skills available from `language-personas`
   and `language-personas-extra`),
   and babysit your open PRs across a repo, user, or org (`/babysit-pr-oss`,

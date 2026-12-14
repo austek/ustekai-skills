@@ -220,7 +220,8 @@ For each item in the work set, draft the code change. Then, before touching git:
 
 When the drafted diff adds or changes comments (same grep as `create-pr-oss` §2), run
 `pr-review-toolkit:comment-analyzer` (Agent tool, `model: haiku`) on it before showing the summary, and fix its
-findings first. This applies to pushes that `--autonomy` allows without asking too.
+findings first. This applies to pushes that `--autonomy` allows without asking too. When the `pr-review-toolkit`
+plugin is not installed, check the changed comments yourself and tell the user.
 
 An ambiguous or debatable comment (reviewer disagrees on approach, asks a question with no clear
 single fix) is not something to silently code around — draft a reply instead and leave the thread open
@@ -403,6 +404,10 @@ review is pending or has findings missing from the work set, and the secondary r
 every pushed fix batch with no verified critical or major finding open unless the user declined it, and every other
 verified finding fixed or reported. Report anything still open and why (debatable comment, flaky/still-failing check,
 waiting on a maintainer reply) rather than declaring it landed.
+
+End the report with `Next:`. When the report names open work, `Next:` is that work, or who to ask for it. When
+every stop condition above holds, `Next:` is the merge when the user can merge, otherwise who to ask for a review;
+after the merge, `/clear`, then `/next-issue`.
 
 ## 9. Pre-Completion Checklist
 - [ ] Branch updated from the latest base: below `high`, rebased on `BEHIND` or `DIRTY` with an approved force push;

@@ -44,7 +44,7 @@
     {
       "name": "pr-workflow-oss",
       "description": "Pick the next issue, then open, review, land, and babysit pull requests on personal or open-source repos.",
-      "version": "1.22.0",
+      "version": "1.23.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
