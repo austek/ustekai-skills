@@ -59,7 +59,8 @@ is the PR flow. A PR number, URL or `--team`/`--my-teams` alongside a local flag
 4. Print the findings in chat, grouped by severity in the §6 Findings Format, each as `path:line — **label**: text`
    (`**label**: text` alone for a cross-cutting finding with no line). Post nothing and call no GitHub write API.
 5. Report counts by severity, which diff was reviewed (flags, base, number of untracked files), the findings cut by
-   `--no-nits` and `--max-findings`, and any file left unreviewed.
+   `--no-nits` and `--max-findings`, and any file left unreviewed. End with `Next:` — judge each finding yourself,
+   then `/create-pr-oss`, or `/land-pr-oss <pr>` when the branch already has a PR.
 
 ## 1. Resolve PR & Materialize Diff
 1. Identify PR via arg (`/review-pr-oss 456`, URL, branch) or current branch
@@ -157,6 +158,9 @@ Combine, in order of specificity:
   take the requirements from the PR description instead and say so in §8.
 
 ## 4. Delegate Review
+When the `pr-review-toolkit` plugin is not installed, run the hunt below inline against the §3 guidance, in every
+mode, and report that the delegated review did not run.
+
 Execute `pr-review-toolkit:review-pr` inside the worktree directory against the `<huntBase>...<head>`
 diff, restricted to in-scope files when team scope is on (full `<base>...<head>` on a first pass, or the narrower incremental range on a re-review — see
 Step 1), passing the combined guidance from §3 as additional criteria. Verify every finding against the code before drafting
@@ -303,4 +307,5 @@ or team scope with in-scope vs. excluded files and the reason), review mode (ful
 own earlier threads judged `addressed` and resolved (note any whose reply or resolve failed), plus each `not-addressed` one with its original comment and reasoning. State which issues the PR was checked against and whether each requirement is met, partly met or missing.
 List every coverage gap: a gate or check log that could not be read, a delegated review that returned nothing or
 failed, a changed file not reviewed (for example one too large to read), an unverifiable bot finding. Report the findings cut by
-`--no-nits` and `--max-findings`. Say "no coverage gaps" only when none occurred.
+`--no-nits` and `--max-findings`. Say "no coverage gaps" only when none occurred. On your own PR, end with `Next:`
+— `/land-pr-oss <pr>`.

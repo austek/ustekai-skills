@@ -35,7 +35,8 @@ If it does, invoke the `prune-comments` skill with `--added-since <remote>/<base
 commit its edits before the push, with the approval for that push. Then run
 `pr-review-toolkit:comment-analyzer` (Agent tool, `model: haiku`) on the diff and fix every comment it flags as
 inaccurate or load-bearing-but-missing before the first push. Self-review (§3b) and CodeRabbit fixes can add or
-change comments, so run the analyzer again on the final diff before any re-push that follows a fix pass.
+change comments, so run the analyzer again on the final diff before any re-push that follows a fix pass. When the
+`pr-review-toolkit` plugin is not installed, check the changed comments yourself and tell the user.
 
 ## 3. Docs Check
 Docs drift silently — a repo can go a long time with public API changes and zero corresponding
@@ -94,7 +95,7 @@ Most OSS contributions need a fork — you rarely have direct push access:
 gh repo view <owner>/<repo> --json viewerPermission -q .viewerPermission
 ```
 - `WRITE`/`ADMIN`/`MAINTAIN`: push a branch directly, same as an internal repo.
-- `READ`/`NONE`: fork first (`gh repo fork <owner>/<repo> --clone=false`), push to
+- `TRIAGE`/`READ`/`NONE`: fork first (`gh repo fork <owner>/<repo> --clone=false`), push to
   `<you>/<repo>`, then `gh pr create --repo <owner>/<repo> --head <you>:<branch>`.
 - Check for an existing fork before creating a new one: `gh repo view <you>/<repo>` (404 = no fork yet).
 
@@ -166,6 +167,9 @@ EOF
 ```
 `TIMEOUT` means the result is unknown, never green: run the loop again or report the pending checks.
 OSS CI often includes a CLA/DCO check bucket — treat it like any other required check, don't skip it.
+
+Once the PR is open, end with `Next:` — read the diff on GitHub, then `/review-pr-oss <pr> --pending`, then
+`/land-pr-oss <pr>` (or `/babysit-pr-oss <pr>` to watch it).
 
 ## 8. Pre-Completion Checklist
 - [ ] Comment pass run if the diff touched comments (§2).
