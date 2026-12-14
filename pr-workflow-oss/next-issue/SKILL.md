@@ -141,7 +141,8 @@ a follow-up that gives the issue back, again only if the user approves.
 
 - Work where the settings say. A batch branch is one that is ahead of `<base>`, has no merged or closed PR and
   holds a commit that names an issue an earlier run fixed. Reuse it, ask when there is more than one, and otherwise create a branch
-  from `<base>`. Without push access, give each issue its own branch from `<base>`.
+  from `<base>`. Without push access, give each issue its own branch from `<base>`, unless the settings ask for a
+  batch: then use the batch branch rule above.
 - An issue in another repo: work in that repo's checkout, under that repo's instructions and its own delivery.
 - Reproduce or write the failing test first. Run every gate the repo names. Never edit a test to make it pass.
 - Run `pr-workflow-oss:review-pr-oss --uncommitted`, plus any review the user's or repo's instructions require.

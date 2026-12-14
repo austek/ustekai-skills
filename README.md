@@ -27,7 +27,7 @@ Then enable whichever plugins you want:
   commit, following the repo's own delivery rules. It keeps triage state in GitHub
   labels where you can triage, and in `.claude/issue-triage.md` elsewhere. Where
   you cannot push, it works from your fork with one PR per issue, and asks before
-  it creates the fork, opens the PR or comments. Each run ends with the next
+  it creates the fork or opens the PR, and before it comments where you cannot triage. Each run ends with the next
   step. It also covers open/review/land for a PR on a personal or open-source repo
   (`review-pr-oss` loads the persona skills available from `language-personas`
   and `language-personas-extra`),

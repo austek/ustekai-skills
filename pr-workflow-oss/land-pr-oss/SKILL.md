@@ -405,8 +405,9 @@ every pushed fix batch with no verified critical or major finding open unless th
 verified finding fixed or reported. Report anything still open and why (debatable comment, flaky/still-failing check,
 waiting on a maintainer reply) rather than declaring it landed.
 
-End the report with `Next:` — the merge when the user can merge, otherwise who to ask for a review; after the
-merge, `/clear`, then `/next-issue`.
+End the report with `Next:`. When the report names open work, `Next:` is that work, or who to ask for it. When
+every stop condition above holds, `Next:` is the merge when the user can merge, otherwise who to ask for a review;
+after the merge, `/clear`, then `/next-issue`.
 
 ## 9. Pre-Completion Checklist
 - [ ] Branch updated from the latest base: below `high`, rebased on `BEHIND` or `DIRTY` with an approved force push;
