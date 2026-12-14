@@ -166,6 +166,10 @@ One PR per issue, unless the settings ask for a batch.
 3. Show the PR title and body, and open the PR with `pr-workflow-oss:create-pr-oss` once the user approves. On no,
    leave the pushed branch and report it.
 
+With a batch setting, step 3 follows the count table under "With push access": push the batch branch to the fork,
+open no PR until the table says so, and let an open batch PR take more commits. Opening the PR still needs the user's
+approval.
+
 ### With push access
 
 The defaults are a PR at 80 changed files or more, and never above 100. Earlier batch pushes open no PR and need
