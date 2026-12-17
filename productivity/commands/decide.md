@@ -16,8 +16,8 @@ Walk the user through each open question and decision in tabbed rounds of up to 
 
 Ask one round per `AskUserQuestion` call. The tool shows one tab per question and a final Submit tab, so the user answers the round in one pass.
 
-1. Write one short paragraph before the call with the context the user needs for the round. Define each technical term the first time you use it.
-2. Put each item in one entry of `questions`. Set `question` to one or two sentences that end with a question mark. Set `header` to a label of 12 characters or fewer, such as `Busy behavior`.
+1. Put the context the user needs in each `question` text, so the dialog stands on its own. Define each technical term the first time you use it. A short paragraph before the call may repeat it.
+2. Put each item in one entry of `questions`. Set `question` to one or two sentences that end with a question mark. Set `header` to a label of 12 characters or fewer, such as `Busy mode`.
 3. Offer 2 to 4 options per question. Give each option a short `label`. Put one line of pros and one line of cons in its `description`. Do not add an "Other" option; the tool adds a free-text entry.
 4. Mark your recommended option: put it first, end its label with `(Recommended)`, and state the reason in its description. Recommend the clean, testable, sound option, even when it costs more work. Offer a cheaper option only as a labeled trade-off.
 5. Set `multiSelect` to `true` only when the options do not exclude each other.
