@@ -178,7 +178,7 @@ Once the PR is open, end with `Next:` — read the diff on GitHub, then `/review
 - [ ] Comment pass run if the diff touched comments (§2).
 - [ ] Docs check run; flagged to the user if source changed with no doc file touched (§3).
 - [ ] CodeRabbit local review run before the first push when available (findings verified), or skipped with the reason (§3a).
-- [ ] Self-review run on a committed tree before the first push and before each re-push after a fix pass; valid findings you approved are fixed, and each valid one you declined or skipped is noted with a reason (§3b).
+- [ ] Self-review run on a committed tree before the first push and before each re-push after a fix pass; valid findings you approved are fixed, and each finding you skipped, valid or not, is noted with a reason (§3b).
 - [ ] PR targets the correct upstream repo/branch, not your fork's default branch.
 - [ ] Sign-off applied if `CONTRIBUTING.md` requires it.
 - [ ] Description follows the repo's own template, not a Collibra default.
