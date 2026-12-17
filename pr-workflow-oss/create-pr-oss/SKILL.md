@@ -84,8 +84,10 @@ command -v coderabbit >/dev/null && test -f .coderabbit.yaml \
 ## 3b. Self-Review (local)
 Run after §3a and before the first push, and again before any re-push that follows a fix pass. Invoke
 `review-pr-oss --self` (no PR exists yet; the skill reviews locally, posts nothing and fixes only the findings you
-approve). Commit pending work first: `--self` diffs the working tree, so an uncommitted edit can hide a defect in
-`HEAD`, and the push publishes `HEAD`. Name the PR's target branch as the base, since a stacked PR otherwise includes its parent's changes. Verify
+approve). Commit pending work before §2: §2, §3 and §3a read `HEAD` only, and `--self` diffs the working tree, so an
+uncommitted edit escapes them and can hide a defect in `HEAD`. Commit with `git commit -s` when §5 requires sign-off.
+When pending work is committed only now, rerun §2, §3 and §3a on the new diff. Name the PR's target branch as the
+base, since a stacked PR otherwise includes its parent's changes. Verify
 each finding against the code, choose the valid ones to fix, and note each skipped one with a reason. Commit the
 fixes before the push, with the approval for that push, because the push publishes `HEAD`, not the working tree.
 This step never pushes.
