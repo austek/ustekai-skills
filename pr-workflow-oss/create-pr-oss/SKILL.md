@@ -84,7 +84,8 @@ command -v coderabbit >/dev/null && test -f .coderabbit.yaml \
 ## 3b. Self-Review (local)
 Run after §3a and before the first push, and again before any re-push that follows a fix pass. Invoke
 `review-pr-oss --self` (no PR exists yet; the skill reviews locally, posts nothing and fixes only the findings you
-approve). Name the PR's target branch as the base, since a stacked PR otherwise includes its parent's changes. Verify
+approve). Commit pending work first: `--self` diffs the working tree, so an uncommitted edit can hide a defect in
+`HEAD`, and the push publishes `HEAD`. Name the PR's target branch as the base, since a stacked PR otherwise includes its parent's changes. Verify
 each finding against the code, choose the valid ones to fix, and note each skipped one with a reason. Commit the
 fixes before the push, with the approval for that push, because the push publishes `HEAD`, not the working tree.
 This step never pushes.
@@ -175,7 +176,7 @@ Once the PR is open, end with `Next:` — read the diff on GitHub, then `/review
 - [ ] Comment pass run if the diff touched comments (§2).
 - [ ] Docs check run; flagged to the user if source changed with no doc file touched (§3).
 - [ ] CodeRabbit local review run before the first push when available (findings verified), or skipped with the reason (§3a).
-- [ ] Self-review run before the first push and before each re-push after a fix pass, valid findings fixed, skipped ones noted with a reason (§3b).
+- [ ] Self-review run on a committed tree before the first push and before each re-push after a fix pass; valid findings you approved are fixed, and each valid one you declined or skipped is noted with a reason (§3b).
 - [ ] PR targets the correct upstream repo/branch, not your fork's default branch.
 - [ ] Sign-off applied if `CONTRIBUTING.md` requires it.
 - [ ] Description follows the repo's own template, not a Collibra default.
