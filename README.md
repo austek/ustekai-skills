@@ -72,7 +72,7 @@ Then enable whichever plugins you want:
 - `productivity` — plan-sharpening interviews, agent handoffs, questionnaire
   generation, `wait-what` to re-pitch an unclear reply in simpler words, and
   the `/decide` command to walk through open questions in tabbed rounds of up
-  to 4.
+  to 4 and run the action each picked option names.
   `grill-with-docs` needs the `architecture` plugin for its glossary and ADR
   writing.
 - `dev-utilities` — misc skills: IDE MCP tool selection, comment
