@@ -83,11 +83,11 @@ command -v coderabbit >/dev/null && test -f .coderabbit.yaml \
 
 ## 3b. Self-Review (local)
 Run after §3a and before the first push, and again before any re-push that follows a fix pass. Invoke
-`review-pr-oss --branch`, then `review-pr-oss --uncommitted` when the working tree is dirty, so the committed snapshot
-is reviewed on its own (no PR exists yet; the skill reviews locally and posts nothing). Name the PR's target branch as
-the base, since a stacked PR otherwise includes its parent's changes. Verify each finding against the code, fix the
-valid ones, and note each skipped one with a reason. Commit the fixes before the push, with the approval for that
-push, because the push publishes `HEAD`, not the working tree. This step never pushes.
+`review-pr-oss --self` (no PR exists yet; the skill reviews locally, posts nothing and fixes only the findings you
+approve). Name the PR's target branch as the base, since a stacked PR otherwise includes its parent's changes. Verify
+each finding against the code, choose the valid ones to fix, and note each skipped one with a reason. Commit the
+fixes before the push, with the approval for that push, because the push publishes `HEAD`, not the working tree.
+This step never pushes.
 
 ## 4. Fork/Upstream Detection
 Most OSS contributions need a fork — you rarely have direct push access:

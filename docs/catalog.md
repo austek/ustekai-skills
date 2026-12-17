@@ -84,7 +84,7 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 |---|---|---|---|
 | `next-issue` | skill | Triage open issues and take the next workable one to a pushed commit | Commits and pushes without asking, and labels and comments where you can triage; asks before it forks, opens a PR where you cannot push, or comments elsewhere; never merges |
 | `create-pr-oss` | skill | Open a PR on a personal or open-source repo | Detects forks and conventions; asks before pushing |
-| `review-pr-oss` | skill | Review any PR, or your own branch with `--branch` or `--uncommitted` | Thorough but spawns several review agents |
+| `review-pr-oss` | skill | Review any PR, or your own branch with `--branch` or `--uncommitted`; `--self` does both, then fixes the findings you pick locally | Thorough but spawns several review agents |
 | `land-pr-oss` | skill | Drive one PR to green: read CI logs and feedback, draft fixes, push after confirmation, reply to threads | Asks before pushing and replying, so it needs you present |
 | `babysit-pr-oss` | skill | Run `land-pr-oss` for a bounded number of CI cycles across a PR, repo, user or org | Costs tokens while CI runs; merges only at `--autonomy max` or when you ask |
 | `review-comprehension` | skill | Not user-invoked. A host review skill that supplies its Context Contract adds a predict-and-quiz layer through it; `review-pr-oss` does not | None |

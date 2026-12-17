@@ -5,8 +5,9 @@ description: >-
   owned by a team (`--team`) or by your own teams (`--my-teams`) in CODEOWNERS. Detects languages, applies
   the repo's own CONTRIBUTING.md/CLAUDE.md/.claude/rules rules + language persona skills, checks DCO/CLA
   sign-off, and delegates to pr-review-toolkit:review-pr. With `--branch` and/or `--uncommitted` it reviews your
-  own local work with no PR and posts nothing. Use for "review this PR", "review PR #N", or "review my branch/changes".
-argument-hint: "[PR number|URL|branch] [--team @org/team] [--my-teams] [--external] [--pending] [--ci] [--no-nits] [--max-findings <n>] [--branch] [--uncommitted] (all optional; defaults to the current branch's PR, full diff; --branch/--uncommitted review local work instead)"
+  own local work with no PR and posts nothing. `--self` does both, then offers to fix the findings locally.
+  Use for "review this PR", "review PR #N", "review my branch/changes", or "review and fix my own work".
+argument-hint: "[PR number|URL|branch] [--team @org/team] [--my-teams] [--external] [--pending] [--ci] [--no-nits] [--max-findings <n>] [--branch] [--uncommitted] [--self] (all optional; defaults to the current branch's PR, full diff; --branch/--uncommitted review local work instead; --self = both, then fix)"
 ---
 
 # Reviewing a PR
@@ -26,11 +27,14 @@ someone else wrote the PR.
   `--my-teams` flag was passed, the draft is printed, and §7 posts and resolves without waiting. Head revalidation,
   the line-in-diff check and the no-AI-authorship rule of §6 still apply. `--ci` cannot combine with `--pending`
   (there is no one to inspect it): stop with an error that names both flags.
-- Local Mode posts nothing, so it ignores `--ci` and `--pending`.
+- `--self`: Local Mode with `--branch` and `--uncommitted` together, then the fix step (Local Mode step 6). It
+  conflicts with `--ci` and `--pending`: stop with an error that names both flags.
+- Local Mode without `--self` posts nothing, so it ignores `--ci` and `--pending`.
 
-## Local Mode (`--branch` / `--uncommitted`)
-Passing either flag reviews your own work in the current checkout. With neither flag, skip this section: §1 onward
-is the PR flow. A PR number, URL or `--team`/`--my-teams` alongside a local flag is a conflict: ask which one is meant.
+## Local Mode (`--branch` / `--uncommitted` / `--self`)
+Passing any of these flags reviews your own work in the current checkout. `--self` means `--branch --uncommitted`.
+With none of them, skip this section: §1 onward is the PR flow. A PR number, URL or `--team`/`--my-teams`
+alongside a local flag is a conflict: ask which one is meant.
 
 | Flags | Diff |
 |---|---|
@@ -59,8 +63,14 @@ is the PR flow. A PR number, URL or `--team`/`--my-teams` alongside a local flag
 4. Print the findings in chat, grouped by severity in the §6 Findings Format, each as `path:line — **label**: text`
    (`**label**: text` alone for a cross-cutting finding with no line). Post nothing and call no GitHub write API.
 5. Report counts by severity, which diff was reviewed (flags, base, number of untracked files), the findings cut by
-   `--no-nits` and `--max-findings`, and any file left unreviewed. End with `Next:` — judge each finding yourself,
-   then `/create-pr-oss`, or `/land-pr-oss <pr>` when the branch already has a PR.
+   `--no-nits` and `--max-findings`, and any file left unreviewed. Without `--self`, end with `Next:` — judge each
+   finding yourself, then `/create-pr-oss`, or `/land-pr-oss <pr>` when the branch already has a PR.
+6. With `--self` only: ask which findings to fix (AskUserQuestion, default none). Re-read each chosen finding's code
+   in the checkout, apply the fix with `Edit`, and run the targeted tests for the touched files. Fix one round, then
+   stop: a second review needs a new request. Never commit, push or call a GitHub write API; leave the fixes in the
+   working tree. Report each fix, each finding left unfixed with its reason, and the test result. When the diff
+   exceeds 200 changed lines or touches CI, auth, rollback or sudo code, say that an independent recheck is still
+   due. End with `Next:` — commit the fixes, then `/create-pr-oss`, or `/land-pr-oss <pr>` when the branch already has a PR.
 
 ## 1. Resolve PR & Materialize Diff
 1. Identify PR via arg (`/review-pr-oss 456`, URL, branch) or current branch
