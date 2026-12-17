@@ -30,7 +30,8 @@ Then enable whichever plugins you want:
   it creates the fork or opens the PR, and before it comments where you cannot triage. Each run ends with the next
   step. It also covers open/review/land for a PR on a personal or open-source repo
   (`review-pr-oss` loads the persona skills available from `language-personas`
-  and `language-personas-extra`),
+  and `language-personas-extra`; `/review-pr-oss --self` reviews your branch and working tree, then fixes the
+  findings you pick without committing or pushing, and `/create-pr-oss` runs it before the first push),
   and babysit your open PRs across a repo, user, or org (`/babysit-pr-oss`,
   which leaves checks that also fail on the base branch or at the same step on
   two other open PRs alone

@@ -83,11 +83,14 @@ command -v coderabbit >/dev/null && test -f .coderabbit.yaml \
 
 ## 3b. Self-Review (local)
 Run after §3a and before the first push, and again before any re-push that follows a fix pass. Invoke
-`review-pr-oss --branch`, then `review-pr-oss --uncommitted` when the working tree is dirty, so the committed snapshot
-is reviewed on its own (no PR exists yet; the skill reviews locally and posts nothing). Name the PR's target branch as
-the base, since a stacked PR otherwise includes its parent's changes. Verify each finding against the code, fix the
-valid ones, and note each skipped one with a reason. Commit the fixes before the push, with the approval for that
-push, because the push publishes `HEAD`, not the working tree. This step never pushes.
+`review-pr-oss --self` (no PR exists yet; the skill reviews locally, posts nothing and fixes only the findings you
+approve). Commit pending work before §2: §2, §3 and §3a read `HEAD` only, and `--self` diffs the working tree, so an
+uncommitted edit escapes them and can hide a defect in `HEAD`. Commit with `git commit -s` when §5 requires sign-off.
+When pending work is committed only now, rerun §2, §3 and §3a on the new diff. Name the PR's target branch as the
+base, since a stacked PR otherwise includes its parent's changes. Verify
+each finding against the code, choose the valid ones to fix, and note each skipped one with a reason. Commit the
+fixes before the push, with the approval for that push, because the push publishes `HEAD`, not the working tree.
+This step never pushes.
 
 ## 4. Fork/Upstream Detection
 Most OSS contributions need a fork — you rarely have direct push access:
@@ -175,7 +178,7 @@ Once the PR is open, end with `Next:` — read the diff on GitHub, then `/review
 - [ ] Comment pass run if the diff touched comments (§2).
 - [ ] Docs check run; flagged to the user if source changed with no doc file touched (§3).
 - [ ] CodeRabbit local review run before the first push when available (findings verified), or skipped with the reason (§3a).
-- [ ] Self-review run before the first push and before each re-push after a fix pass, valid findings fixed, skipped ones noted with a reason (§3b).
+- [ ] Self-review run on a committed tree before the first push and before each re-push after a fix pass; valid findings you approved are fixed, and each finding you skipped, valid or not, is noted with a reason (§3b).
 - [ ] PR targets the correct upstream repo/branch, not your fork's default branch.
 - [ ] Sign-off applied if `CONTRIBUTING.md` requires it.
 - [ ] Description follows the repo's own template, not a Collibra default.
