@@ -1,27 +1,27 @@
 ---
-description: Walk through every open question or decision one at a time, in Simplified Technical English, with pros and cons per option
+description: Walk through every open question or decision in tabbed question rounds, in Simplified Technical English, with pros and cons per option. Offer it, without running it, when 3 or more independent questions are open; run it only when the user asks
 argument-hint: [optional: topic to limit the questions to]
 ---
 
-Walk the user through each open question and decision, one at a time.
+Walk the user through each open question and decision in tabbed rounds of up to 4.
 
 ## Collect
 
 1. List every question you still need answered and every decision you need the user to make. Include items from earlier in this session. Limit the list to `$ARGUMENTS` when it is not empty.
-2. Drop an item when the code or the request already answers it. Keep every decision the user asked to make, unless a later answer makes it moot (see step 6 of "Present each item"). Use a default only for a choice the user delegated, and state it in the final list.
-3. Order the items so that an answer that changes later items comes first.
+2. Drop an item when the code or the request already answers it. Keep every decision the user asked to make, unless a later answer makes it moot (see step 6 of "Present each round"). Use a default only for a choice the user delegated, and state it in the final list.
+3. Split the items into rounds of at most 4. Put items that do not depend on each other in the same round. Put an item whose options depend on another answer in a later round.
 4. Tell the user how many items remain. Do not show the whole list.
 
-## Present each item
+## Present each round
 
-Handle one item per turn. Never batch items.
+Ask one round per `AskUserQuestion` call. The tool shows one tab per question and a final Submit tab, so the user answers the round in one pass.
 
-1. State the question in one or two sentences.
-2. Give the context the user needs to answer. Define each technical term the first time you use it.
-3. Offer 2 to 4 options. For each option, write one line of pros and one line of cons.
-4. Mark your recommended option and say why in one sentence. Recommend the clean, testable, sound option, even when it costs more work. Offer a cheaper option only as a labeled trade-off.
-5. Ask the user to pick one option. Use `AskUserQuestion` with one question. Put the recommended option first and label it `(Recommended)`. Put the pros and cons in each option description.
-6. Wait for the answer. Drop each queued item that the answer makes moot, and mark it not applicable. Then go to the next item.
+1. Write one short paragraph before the call with the context the user needs for the round. Define each technical term the first time you use it.
+2. Put each item in one entry of `questions`. Set `question` to one or two sentences that end with a question mark. Set `header` to a label of 12 characters or fewer, such as `Busy behavior`.
+3. Offer 2 to 4 options per question. Give each option a short `label`. Put one line of pros and one line of cons in its `description`. Do not add an "Other" option; the tool adds a free-text entry.
+4. Mark your recommended option: put it first, end its label with `(Recommended)`, and state the reason in its description. Recommend the clean, testable, sound option, even when it costs more work. Offer a cheaper option only as a labeled trade-off.
+5. Set `multiSelect` to `true` only when the options do not exclude each other.
+6. Wait for the answers. Drop each queued item that an answer makes moot, and mark it not applicable. Then go to the next round.
 
 ## Writing rules (Simplified Technical English)
 
