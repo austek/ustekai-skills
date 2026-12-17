@@ -71,7 +71,8 @@ Then enable whichever plugins you want:
   installed.
 - `productivity` — plan-sharpening interviews, agent handoffs, questionnaire
   generation, `wait-what` to re-pitch an unclear reply in simpler words, and
-  the `/decide` command to walk through open questions one at a time.
+  the `/decide` command to walk through open questions in tabbed rounds of up
+  to 4.
   `grill-with-docs` needs the `architecture` plugin for its glossary and ADR
   writing.
 - `dev-utilities` — misc skills: IDE MCP tool selection, comment
