@@ -36,7 +36,7 @@ Ask one round per `AskUserQuestion` call. The tool shows one tab per question an
 ## After the last item
 
 1. List each decision in one line: the item, the pick, and the reason in a few words. List each dropped item as not applicable. For an item that an answer made moot, name that answer.
-2. Carry out each decision whose picked option names an action. Examples: edit a file, run a test, file an issue. The pick approves that action and nothing more.
+2. Carry out each decision whose picked option or free-text answer names an action. Examples: edit a file, run a test, file an issue. The answer approves that action and nothing more.
 3. A default approves no action. A free-text answer approves only an action that the text states. Ask before any step that the option did not name. This includes each commit, push, post, merge and delete.
 4. Do not run an action that a later answer contradicts. List it as not applicable.
 5. If an action fails, stop, report the error, and ask before you continue.
