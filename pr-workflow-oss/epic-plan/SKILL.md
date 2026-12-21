@@ -73,6 +73,7 @@ file, not file contents.
 
 ## 4. Independent review
 
+Write the draft to the plan file first, at the location and under the replace rule of §5, with `status: draft`.
 Start one reviewer subagent with a fresh context, on the model the user's routing rules give for a review. Give it
 the brief, the plan file path and the repo list. It answers these, each with evidence:
 
@@ -89,7 +90,8 @@ subagents, review the plan yourself against the same six questions and say that 
 ## 5. Save and ask
 
 Write the plan where the user's instructions put plans. Otherwise write `.claude/epics/<slug>.md` in the home
-repo's clone and leave it untracked. An existing file of that name: ask before replacing it.
+repo's clone and leave it untracked. When the home repo has no clone, ask the user where to write it; do not clone
+for this. An existing file of that name: ask before replacing it.
 
 ```markdown
 ---
