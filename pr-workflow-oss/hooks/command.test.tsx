@@ -121,10 +121,10 @@ test('with panel set to off nothing opens or polls and the state still prints', 
   expect(pane.opens).toBe(0)
   expect(world.timers).toBe(0)
   expect(world.registered).toEqual(['babysit-pane'])
+  expect((await $.command.run(run('babysit-pane'))).text).toContain('dotfiles#97 BLOCKED 2/3')
   const ui = await band($)
   expect(await ui.find({ type: 'Text', text: /babysit dotfiles#97/ })).toBeUndefined()
   await ui.unmount()
-  expect((await $.command.run(run('babysit-pane'))).text).toContain('dotfiles#97 BLOCKED 2/3')
 })
 
 test('babysit-pane only prints the state and leaves the pane alone', async ($, on) => {

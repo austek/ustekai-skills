@@ -91,7 +91,9 @@ subagents, review the plan yourself against the same six questions and say that 
 
 Write the plan where the user's instructions put plans. Otherwise write `.claude/epics/<slug>.md` in the home
 repo's clone and leave it untracked. When the home repo has no clone, ask the user where to write it; do not clone
-for this. An existing file of that name: ask before replacing it.
+for this. An existing file of that name: ask before replacing it. An initiative gets one plan file per epic, and
+each file names the initiative issue in `initiative_url`; leave it empty when the initiative issue does not exist
+yet, and `epic-file` creates it.
 
 ```markdown
 ---
@@ -100,6 +102,7 @@ owner: acme
 home: acme/engine
 status: draft
 epic_url:
+initiative_url:
 ---
 # Turkish language pack
 

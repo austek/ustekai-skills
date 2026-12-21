@@ -36,15 +36,18 @@ Further arguments limit the run to those issues. `--plan-only` stops after step 
 
 ## 1. Read the epic
 
-1. Run `python3 ../scripts/next_issue_queue.py '<owner>/<repo>#<epic>'` (path relative to this skill's directory).
-   If it fails, report the error and stop. An epic with no sub-issues goes to `pr-workflow-oss:epic-plan`.
-2. Sub-issues and "blocked by" links are the only state. Do not read or tick checklists in the epic body, and do
+1. Read `gh issue view <epic> -R <owner>/<repo> --json subIssuesSummary`. A `total` of 0 means the epic has no
+   sub-issues: send the user to `pr-workflow-oss:epic-plan` and stop. `completed` equal to `total` means the epic
+   is done: report that and stop.
+2. Run `python3 ../scripts/next_issue_queue.py '<owner>/<repo>#<epic>'` (path relative to this skill's directory).
+   If it fails, report the error and stop.
+3. Sub-issues and "blocked by" links are the only state. Do not read or tick checklists in the epic body, and do
    not keep a local status file.
-3. Look for issues that mention the epic but are not linked to it:
+4. Look for issues that mention the epic but are not linked to it:
    `gh search issues --owner <owner> --state open --json number,title,url,repository -- '"<owner>/<repo>#<epic>"'`.
    A mention is not proof. List them and ask before linking any.
-4. Offer to clean up merged work in the repos of the epic, by the rule of `pr-workflow-oss:next-issue` step 1.
-5. Check free disk space by the user's rules before any worktree is created.
+5. Offer to clean up merged work in the repos of the epic, by the rule of `pr-workflow-oss:next-issue` step 1.
+6. Check free disk space by the user's rules before any worktree is created.
 
 ## 2. Plan the wave
 

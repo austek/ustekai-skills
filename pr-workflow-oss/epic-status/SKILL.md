@@ -29,8 +29,8 @@ query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$n
   subIssues(first:100){nodes{number title closedAt repository{nameWithOwner}}}}}}'
 ```
 
-3. For each `waiting` entry whose reason is `open PR <ref>`, read
-   `gh pr view <ref> --json number,title,state,isDraft,mergeable,reviewDecision,statusCheckRollup,url`.
+3. For each `waiting` entry whose reason is `open PR <owner>/<repo>#<number>`, read
+   `gh pr view <number> -R <owner>/<repo> --json number,title,state,isDraft,mergeable,reviewDecision,statusCheckRollup,url`.
 
 ## 2. Report
 

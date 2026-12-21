@@ -45,7 +45,7 @@ For each item without `existing`, search open and recently closed issues of the 
 `gh search issues --owner <owner> --json number,title,state,url,repository --limit 10 -- "<3 to 5 key words>"`
 
 Show each candidate beside its plan item. The user picks: reuse the candidate, or create a new issue. A reused
-issue goes in `existing`. Do the same for the epic issue.
+issue goes in `existing`. Do the same for the epic issue; a reused epic's URL goes in `epic_url`.
 
 ## 4. Approval
 
@@ -58,7 +58,7 @@ ask.
 Create in this order, and write each result into the plan file before the next call, so that an interrupted run
 creates nothing twice.
 
-1. **Epic.** Skip when `epic_url` is set. Write the body to a file in the scratch directory.
+1. **Epic.** Skip when `epic_url` is set; a reused epic from §3 has its URL written to `epic_url` there. Write the body to a file in the scratch directory.
    `gh issue create -R <home> --title "<title>" --body-file <file>` prints the URL. Write it to `epic_url`.
 2. **Issues.** For each item with no `url` and no `existing`: write the body file, create the issue in its repo,
    and write the URL to `url`. Use a new body file per issue. Create one at a time.
@@ -66,12 +66,15 @@ creates nothing twice.
 
 ## 6. Link
 
-Sub-issues and blockers accept URLs, so they work across repos.
+Sub-issues and blockers accept URLs, so they work across repos. Below, `<url>` is an item's `url`, or its
+`existing` URL for a reused issue.
 
 - **Parent:** `gh issue edit <epic_url> --add-sub-issue <url>` for each issue with no parent. For an approved
   move, `gh issue edit <url> --parent <epic_url>`.
 - **Order:** `gh issue edit <url> --add-blocked-by <blocker url>` for each `depends_on` entry.
-- **Initiative:** add each epic to the initiative issue the same way.
+- **Initiative:** when the plan belongs to an initiative, `gh issue edit <initiative_url> --add-sub-issue
+  <epic_url>`. With `initiative_url` empty, ask whether to create the initiative issue in `<home>`, then write
+  its URL to `initiative_url` in every plan file of the initiative.
 - **Limits:** GitHub allows 100 sub-issues per parent and 8 levels. A plan above that needs a second epic.
 - **Project board:** add the issues to a project only when the user's or the repo's instructions name one, with
   `gh project item-add <number> --owner <owner> --url <url>`.

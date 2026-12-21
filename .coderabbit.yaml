@@ -22,15 +22,15 @@ reviews:
     - path: ".claude-plugin/marketplace.json"
       instructions: |
         Valid JSON. A changed plugin's version is bumped exactly once relative to origin/main (minor for new
-        behavior or defaults, patch for fixes). The babysit-pane version equals the one in
-        babysit-pane/.claude-plugin/plugin.json.
-    - path: "{pr-workflow-oss,dev-utilities,language-personas,architecture,productivity,babysit-pane}/**"
+        behavior or defaults, patch for fixes). The pr-workflow-oss version equals the one in
+        pr-workflow-oss/.claude-plugin/plugin.json.
+    - path: "{pr-workflow-oss,dev-utilities,language-personas,architecture,productivity}/**"
       instructions: |
         When this PR changes files here, .claude-plugin/marketplace.json must bump this plugin's version in the
         same PR (minor for new behavior or defaults, patch for fixes). Flag the PR when it does not.
-    - path: "babysit-pane/.claude-plugin/plugin.json"
+    - path: "pr-workflow-oss/.claude-plugin/plugin.json"
       instructions: |
-        The version must equal the babysit-pane version in .claude-plugin/marketplace.json.
+        The version must equal the pr-workflow-oss version in .claude-plugin/marketplace.json.
     - path: "language-personas/**/rules/*.md"
       instructions: |
         Each rule follows the neighbouring _template.md and belongs to a section listed in _sections.md.
