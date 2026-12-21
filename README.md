@@ -23,7 +23,14 @@ Then enable whichever plugins you want:
   `ktor-standards`, Kotlin and Python tooling, a JVM systems mentor, a polyglot
   tutor and `/scala`. Its skills refer to the `jvm-*` skills, so enable it with
   `language-personas`.
-- `pr-workflow-oss` — `next-issue` takes the next workable issue to a pushed
+- `pr-workflow-oss` — four skills take an epic across several repos of one owner:
+  `epic-plan` audits the repos and writes one reviewed plan file, `epic-file` turns
+  an approved plan into an epic issue with sub-issues and "blocked by" links in each
+  repo, `epic-run` takes one wave of unblocked issues to reviewed commits with one
+  agent and one worktree per issue, and `epic-status` reports progress, blockers and
+  merge order. State lives in GitHub, each repo's own instruction files hold the
+  project rules, and nothing is filed, pushed or merged without your approval.
+  `next-issue` takes the next workable issue to a pushed
   commit, following the repo's own delivery rules. It keeps triage state in GitHub
   labels where you can triage, and in `.claude/issue-triage.md` elsewhere. Where
   you cannot push, it works from your fork with one PR per issue, and asks before
