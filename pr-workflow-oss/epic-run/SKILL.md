@@ -32,7 +32,7 @@ nothing, and they set the limits below.
 
 Requirements: `git`, `python3`, an authenticated `gh`, and a local clone of each repo in the wave.
 
-Further arguments limit the run to those issues. `--plan-only` stops after step 2.
+Further arguments limit the run to those issues. `--plan-only` stops after §2.
 
 ## 1. Read the epic
 
