@@ -77,6 +77,9 @@ For each approved issue:
    `git -C <repo> worktree add <repo>/.claude/worktrees/issue-<n> -b <branch> <base>`. Name the branch by the repo's
    convention.
 
+When step 2 or 3 fails, remove the claim with `gh issue edit <url> --remove-assignee @me`, drop the issue from the
+wave and report the error.
+
 Start all implementers of the wave in one message, in the background. Record each agent's id. Do not poll; each
 one notifies you when it ends.
 

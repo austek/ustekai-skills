@@ -85,10 +85,12 @@ A link that already exists is not an error. Any other failed link is reported an
 
 1. Run `python3 ../scripts/next_issue_queue.py '<home>#<epic number>'` (path relative to this skill's directory).
    The script lists open issues only. The count of entries equals the count of open plan issues, and every open
-   issue with a `depends_on` entry that is still open is in `waiting` with a `blocked by` reason. Check that each
-   plan issue, open or closed, is a sub-issue of the epic with
+   issue with a `depends_on` entry that is still open is in `waiting`. Check each `depends_on` link directly with
+   `gh issue view <url> --json blockedBy`, because a `blocked` label hides the link in the queue's reason. Check
+   that each plan issue, open or closed, is a sub-issue of the epic with
    `gh issue view <epic> -R <home> --json subIssues`. Report each difference.
-2. Set `status: filed` in the plan.
+2. When step 1 finds no differences, set `status: filed` in the plan. Otherwise keep the status and list the
+   differences for the user.
 3. Report in five lines at most: the epic URL, issues created and reused per repo, links that failed, and items
    that wait on a person.
 

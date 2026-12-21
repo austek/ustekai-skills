@@ -32,7 +32,8 @@ Requirements: `git` and an authenticated `gh`.
 
 1. Read everything the brief names: files, links, earlier conversation. Never ask what they answer.
 2. List the repos: those the user named, otherwise
-   `gh repo list <owner> --no-archived --json name,description,pushedAt --limit 200`.
+   `gh repo list <owner> --no-archived --json name,description,pushedAt --limit 200`. When it returns 200 repos,
+   tell the user the list may be cut and ask which repos to include.
 3. Find each local clone with the user's workspace rules. Confirm it with `git -C <dir> remote get-url origin`. A
    repo with no clone is read through `gh api`; do not clone for an audit.
 4. State the outcome in one sentence and the things out of scope. Ask one question only when the brief leaves the

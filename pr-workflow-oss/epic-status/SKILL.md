@@ -26,11 +26,15 @@ Requirements: `python3` and an authenticated `gh`.
 gh api graphql -F owner=<owner> -F name=<repo> -F number=<epic> -f query='
 query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){
   title state subIssuesSummary{total completed percentCompleted}
-  subIssues(first:100){nodes{number title closedAt repository{nameWithOwner}}}}}}'
+  subIssues(first:100){nodes{number title closedAt repository{nameWithOwner} subIssuesSummary{total}}}}}}'
 ```
 
-3. For each `waiting` entry whose reason is `open PR <owner>/<repo>#<number>`, read
-   `gh pr view <number> -R <owner>/<repo> --json number,title,state,isDraft,mergeable,reviewDecision,statusCheckRollup,url`.
+   Run the same query for each child whose `subIssuesSummary.total` is above 0, so closed work in nested epics is
+   read too.
+3. For each open entry, read its linked PRs with `gh issue view <url> --json closedByPullRequestsReferences`,
+   because a blocker hides the PR in the queue's reason. For each PR, read
+   `gh pr view <number> -R <owner>/<repo> --json number,title,state,isDraft,mergeable,reviewDecision,statusCheckRollup,url`
+   and keep it when `state` is `OPEN`.
 
 ## 2. Report
 
