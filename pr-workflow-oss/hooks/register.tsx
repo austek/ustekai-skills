@@ -30,9 +30,13 @@ const POLL_MS = 10_000
 // A terminal draws a Button's label inside `[ ]`.
 const BRACKET_CELLS = 4
 // Change the tag when an Entry's fields change: it declines what an earlier version stored.
-const entries = atom({ plugin: 'babysit-pane', key: 'entries' } as const, [], { shape: 'entries-4' })
-const isPaneShown = atom({ plugin: 'babysit-pane', key: 'isPaneShown' } as const, false)
-const view = atom({ plugin: 'babysit-pane', key: 'view' } as const, { tab: 'open', page: 0 }, { shape: 'view-4' })
+const entries = atom({ plugin: 'pr-workflow-oss', key: 'entries' } as const, [], { shape: 'entries-4' })
+const isPaneShown = atom({ plugin: 'pr-workflow-oss', key: 'isPaneShown' } as const, false)
+const view = atom({ plugin: 'pr-workflow-oss', key: 'view' } as const, { tab: 'open', page: 0 }, { shape: 'view-4' })
+
+type Panel = 'auto' | 'command' | 'off'
+
+const panelOf = (value: unknown): Panel => (value === 'command' || value === 'off' ? value : 'auto')
 
 const COLOR: Readonly<Record<BabysitState, string>> = {
   BLOCKED: 'error',
@@ -155,27 +159,44 @@ async function stateText($: EngineInterface): Promise<string> {
   return (rows.length > 0 ? rows : ['No PR is being watched.']).join('\n')
 }
 
-export const register: Register = on => {
+async function toggleText($: EngineInterface, arg: string | undefined): Promise<string> {
+  await syncPane($)
+  const closing = arg === 'close' || (arg !== 'open' && (await read($, isPaneShown)))
+  await setPane($, !closing)
+
+  return `${closing ? 'Babysit pane hidden' : 'Babysit pane shown'}\n${await stateText($)}`
+}
+
+const failureText = (command: string) => (error: unknown): string => `Could not run /${command}: ${errorText(error)}`
+
+async function startPane($: EngineInterface, panel: Panel): Promise<void> {
+  $.clock.every(POLL_MS, () => void refresh($).catch(() => undefined))
+  if ((await refresh($)) > 0 && panel === 'auto') await setPane($, true)
+}
+
+export const register: Register = (on, options) => {
+  const panel = panelOf(options.panel)
+
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: STATUS_COMMAND, description: 'Print the state of the PRs babysit-pr-oss watches' })
-    await $.command.register({ name: TOGGLE_COMMAND, description: 'Show or hide the babysit pane' })
+    await $.command.register({ name: 'babysit-pane', description: 'Print the state of the PRs babysit-pr-oss watches' })
     $.ui.status(undefined)
-    $.clock.every(POLL_MS, () => void refresh($).catch(() => undefined))
-    if ((await refresh($)) > 0) await setPane($, true)
+    if (panel !== 'off') {
+      await $.command.register({ name: 'babysit-panel', description: 'Show or hide the babysit pane' })
+      await startPane($, panel)
+    }
 
     return next(e)
   })
 
-  on('command.run', { command: STATUS_COMMAND }, async $ => ({ text: await stateText($) }))
+  on('command.run', { command: 'babysit-pane' }, async $ => ({
+    text: await stateText($).catch(failureText(STATUS_COMMAND)),
+  }))
 
-  on('command.run', { command: TOGGLE_COMMAND }, async ($, e) => {
-    const arg = e.args?.trim()
-    await syncPane($)
-    const closing = arg === 'close' || (arg !== 'open' && (await read($, isPaneShown)))
-    await setPane($, !closing)
+  if (panel === 'off') return
 
-    return { text: `${closing ? 'Babysit pane hidden' : 'Babysit pane shown'}\n${await stateText($)}` }
-  })
+  on('command.run', { command: 'babysit-panel' }, async ($, e) => ({
+    text: await toggleText($, e.args?.trim()).catch(failureText(TOGGLE_COMMAND)),
+  }))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const line = statusOf((await freshEntries($)).filter(entry => !isClosed(entry)))

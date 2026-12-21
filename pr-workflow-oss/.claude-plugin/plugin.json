@@ -1,0 +1,16 @@
+{
+  "name": "pr-workflow-oss",
+  "version": "1.25.0",
+  "author": { "name": "austek" },
+  "description": "Plan, file and run epics across repos, pick the next issue, then open, review, land, and babysit pull requests on personal or open-source repos, with a pane that shows the PRs being babysat.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "panel": {
+      "type": "string",
+      "title": "Babysit pane",
+      "description": "auto opens the pane when a session starts and babysit-pr-oss watches a PR; command opens it only from its button or /babysit-panel; off draws no pane or band and leaves /babysit-pane to print the state.",
+      "default": "auto",
+      "options": ["auto", "command", "off"]
+    }
+  }
+}

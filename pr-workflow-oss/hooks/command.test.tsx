@@ -28,7 +28,7 @@ const run = (command: string) => ({ command, args: '', ...COMPOSER })
 
 type Pane = { opens: number; closes: number; isPlaced: boolean }
 
-type World = { now: number; listing: Error | undefined }
+type World = { now: number; listing: Error | undefined; clock?: Error; registered?: string[]; timers?: number }
 
 function stubFiles(on: On, files: Record<string, string>, world: World): void {
   on('env.get', () => ({ value: '/home/t' }))
@@ -61,9 +61,18 @@ function stubPane(on: On, placeable: boolean): Pane {
 
 function seed(on: On, files: Record<string, string>, placeable = true, world: World = { now: NOW, listing: undefined }): Pane {
   stubFiles(on, files, world)
-  on('clock.now', () => ({ value: world.now }))
-  on('clock.every', () => ({ value: undefined }))
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('clock.now', () => {
+    if (world.clock !== undefined) throw world.clock
+    return { value: world.now }
+  })
+  on('clock.every', () => {
+    world.timers = (world.timers ?? 0) + 1
+    return { value: undefined }
+  })
+  on('command.register', (_, e) => {
+    world.registered?.push(e.name)
+    return { value: { command: e.name } }
+  })
   on('ui.status', () => ({ value: undefined }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   return stubPane(on, placeable)
@@ -71,7 +80,7 @@ function seed(on: On, files: Record<string, string>, placeable = true, world: Wo
 
 async function band($: Harness) {
   return $.ui.mount({
-    plugin: 'babysit-pane',
+    plugin: 'pr-workflow-oss',
     component: 'AbovePrompt',
     surface: 'terminal',
     props: { hasSurvey: false },
@@ -89,6 +98,33 @@ test('a session with a watched PR opens the pane', async ($, on) => {
   const pane = seed(on, { 'austek__dotfiles__97.json': FILE })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   expect(pane.opens).toBe(1)
+})
+
+test('with panel set to command a watched PR leaves the pane closed and the band offers it', { options: { panel: 'command' } }, async ($, on) => {
+  const pane = seed(on, { 'austek__dotfiles__97.json': FILE })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(pane.opens).toBe(0)
+
+  const ui = await band($)
+  expect(await ui.find({ type: 'Button', text: /show pane/ })).toBeDefined()
+  await ui.unmount()
+
+  expect((await $.command.run(run('babysit-panel'))).text).toContain('Babysit pane shown')
+  expect(pane.opens).toBe(1)
+})
+
+test('with panel set to off nothing opens or polls and the state still prints', { options: { panel: 'off' } }, async ($, on) => {
+  const world: World = { now: NOW, listing: undefined, registered: [], timers: 0 }
+  const pane = seed(on, { 'austek__dotfiles__97.json': FILE }, true, world)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect(pane.opens).toBe(0)
+  expect(world.timers).toBe(0)
+  expect(world.registered).toEqual(['babysit-pane'])
+  const ui = await band($)
+  expect(await ui.find({ type: 'Text', text: /babysit dotfiles#97/ })).toBeUndefined()
+  await ui.unmount()
+  expect((await $.command.run(run('babysit-pane'))).text).toContain('dotfiles#97 BLOCKED 2/3')
 })
 
 test('babysit-pane only prints the state and leaves the pane alone', async ($, on) => {
@@ -174,6 +210,16 @@ test('the state command prints the last read state when the state folder cannot 
 
   world.listing = new Error('EACCES')
   expect((await $.command.run(run('babysit-pane'))).text).toContain('dotfiles#97 BLOCKED 2/3')
+})
+
+test('both commands report an engine failure instead of throwing', async ($, on) => {
+  const world: World = { now: NOW, listing: undefined }
+  seed(on, { 'austek__dotfiles__97.json': FILE }, true, world)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  world.clock = new Error('clock gone')
+  expect((await $.command.run(run('babysit-pane'))).text).toMatch(/^Could not run \/babysit-pane: .*clock\.now/)
+  expect((await $.command.run(run('babysit-panel'))).text).toMatch(/^Could not run \/babysit-panel: .*clock\.now/)
 })
 
 test('an entry that goes stale while the state folder cannot be read leaves the band', async ($, on) => {

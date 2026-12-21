@@ -423,7 +423,7 @@ Below `max` and without a request from the user, never merge.
 
 ### 5b. State file and notification
 
-Status surfaces (the `babysit-pane` plugin's pane and commands, a tmux `status-right`, a status line) read one JSON
+Status surfaces (this plugin's babysit pane and its `/babysit-pane` and `/babysit-panel` commands, a tmux `status-right`, a status line) read one JSON
 file per watched PR, so none of them call `gh`. Write it at the end of §2 once targets resolve, after each §3 step 0, 1, 2 and 3, and on
 every §5 state change, report-only PRs included. Write `CLOSED` when the PR merges or closes. On a repo or owner
 target, also run `gh pr view` for each state file in that scope whose PR the open list omitted, and write `CLOSED`
