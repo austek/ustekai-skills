@@ -24,8 +24,6 @@ import {
 } from './model'
 
 const PANE = 'babysit-pane'
-const STATUS_COMMAND = 'babysit-pane'
-const TOGGLE_COMMAND = 'babysit-panel'
 const POLL_MS = 10_000
 // A terminal draws a Button's label inside `[ ]`.
 const BRACKET_CELLS = 4
@@ -159,15 +157,15 @@ async function stateText($: EngineInterface): Promise<string> {
   return (rows.length > 0 ? rows : ['No PR is being watched.']).join('\n')
 }
 
-async function toggleText($: EngineInterface, arg: string | undefined): Promise<string> {
+const failureText = (command: string) => (error: unknown): string => `Could not run /${command}: ${errorText(error)}`
+
+async function toggleText($: EngineInterface, arg: string | undefined, command: string): Promise<string> {
   await syncPane($)
   const closing = arg === 'close' || (arg !== 'open' && (await read($, isPaneShown)))
   await setPane($, !closing)
 
-  return `${closing ? 'Babysit pane hidden' : 'Babysit pane shown'}\n${await stateText($)}`
+  return `${closing ? 'Babysit pane hidden' : 'Babysit pane shown'}\n${await stateText($).catch(failureText(command))}`
 }
-
-const failureText = (command: string) => (error: unknown): string => `Could not run /${command}: ${errorText(error)}`
 
 async function startPane($: EngineInterface, panel: Panel): Promise<void> {
   $.clock.every(POLL_MS, () => void refresh($).catch(() => undefined))
@@ -188,14 +186,14 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('command.run', { command: 'babysit-pane' }, async $ => ({
-    text: await stateText($).catch(failureText(STATUS_COMMAND)),
+  on('command.run', { command: 'babysit-pane' }, async ($, e) => ({
+    text: await stateText($).catch(failureText(e.command)),
   }))
 
   if (panel === 'off') return
 
   on('command.run', { command: 'babysit-panel' }, async ($, e) => ({
-    text: await toggleText($, e.args?.trim()).catch(failureText(TOGGLE_COMMAND)),
+    text: await toggleText($, e.args?.trim(), e.command).catch(failureText(e.command)),
   }))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
