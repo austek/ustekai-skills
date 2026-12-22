@@ -172,8 +172,7 @@ EOF
 OSS CI often includes a CLA/DCO check bucket — treat it like any other required check, don't skip it.
 
 Once the PR is open, end with `Next:` — read the diff on GitHub, then `/land-pr-oss <pr>` (or
-`/babysit-pr-oss <pr>` to watch it). Only when §3b was skipped, put this before `/land-pr-oss`: on the PR's branch, run
-`/review-pr-oss --self` (no PR number), then commit and push any fixes.
+`/babysit-pr-oss <pr>` to watch it).
 
 ## 8. Pre-Completion Checklist
 - [ ] Comment pass run if the diff touched comments (§2).

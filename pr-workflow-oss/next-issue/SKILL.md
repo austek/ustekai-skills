@@ -214,7 +214,7 @@ fixed or skipped, and what waits on whom. Then add one line that starts with `Ne
 
 | State | Next step |
 |---|---|
-| PR open | read the diff, then `/land-pr-oss <pr>`; if no self-review ran, first run `/review-pr-oss --self` on the PR's branch, then commit and push any fixes |
+| PR open | read the diff, then `/land-pr-oss <pr>` |
 | Pushed to a batch, no PR | `/clear`, then `/next-issue` |
 | Pushed to the fork, PR declined | read the diff, then `/create-pr-oss` when ready |
 | Committed, not pushed | the one thing that blocks the push |
