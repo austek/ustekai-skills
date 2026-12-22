@@ -77,7 +77,8 @@ For each approved issue (a `resume` issue skips step 1, and skips step 3 when it
 2. Fetch the repo. `<base>` is `upstream/<default branch>` in a fork clone and `origin/<default branch>` otherwise.
 3. Create the worktree by the user's worktree rules, otherwise
    `git -C <repo> worktree add <repo>/.claude/worktrees/issue-<n> -b <branch> <base>`. Name the branch by the repo's
-   convention.
+   convention. When the branch already exists, reuse it: drop `-b` and `<base>` for a local branch, and use
+   `<remote>/<branch>` as the base for a branch that exists only on a remote.
 
 When step 2 or 3 fails, remove a claim that step 1 of this run made with
 `gh issue edit <url> --remove-assignee @me`; a `resume` issue keeps its claim. Drop the issue from the
