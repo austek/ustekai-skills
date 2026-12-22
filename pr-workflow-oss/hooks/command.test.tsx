@@ -190,6 +190,13 @@ test('the band stays visible when the surface does not place the pane', async ($
   await ui.unmount()
 })
 
+test('the toggle does not report a pane that no surface placed as shown', async ($, on) => {
+  seed(on, { 'austek__dotfiles__97.json': FILE }, false)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect((await $.command.run(run('babysit-panel'))).text).toMatch(/^Babysit pane not shown\n/)
+})
+
 test('a pane placed later is picked up, so the toggle hides it', async ($, on) => {
   const pane = seed(on, { 'austek__dotfiles__97.json': FILE }, false)
   on('ui.render', { component: 'AbovePrompt' }, ($, e) => {

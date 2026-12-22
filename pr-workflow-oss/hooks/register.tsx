@@ -162,12 +162,18 @@ async function stateText($: EngineInterface): Promise<string> {
 
 const failureText = (command: string) => (error: unknown): string => `Could not run /${command}: ${errorText(error)}`
 
+function toggleHeader(closing: boolean, placed: boolean): string {
+  if (closing) return 'Babysit pane hidden'
+  return placed ? 'Babysit pane shown' : 'Babysit pane not shown'
+}
+
 async function toggleText($: EngineInterface, arg: string | undefined): Promise<string> {
   await syncPane($)
   const closing = arg === 'close' || (arg !== 'open' && (await read($, isPaneShown)))
   await setPane($, !closing)
+  const header = toggleHeader(closing, await read($, isPaneShown))
 
-  return `${closing ? 'Babysit pane hidden' : 'Babysit pane shown'}\n${await stateText($).catch(failureText(TOGGLE_COMMAND))}`
+  return `${header}\n${await stateText($).catch(failureText(TOGGLE_COMMAND))}`
 }
 
 async function startPane($: EngineInterface, panel: Panel): Promise<void> {
