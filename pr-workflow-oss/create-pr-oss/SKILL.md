@@ -171,8 +171,9 @@ EOF
 `TIMEOUT` means the result is unknown, never green: run the loop again or report the pending checks.
 OSS CI often includes a CLA/DCO check bucket — treat it like any other required check, don't skip it.
 
-Once the PR is open, end with `Next:` — read the diff on GitHub, then `/review-pr-oss <pr> --pending`, then
-`/land-pr-oss <pr>` (or `/babysit-pr-oss <pr>` to watch it).
+Once the PR is open, end with `Next:` — read the diff on GitHub, then `/land-pr-oss <pr>` (or
+`/babysit-pr-oss <pr>` to watch it). Only when §3b was skipped, put this before `/land-pr-oss`: on the PR's branch, run
+`/review-pr-oss --self` (no PR number) and commit any fixes.
 
 ## 8. Pre-Completion Checklist
 - [ ] Comment pass run if the diff touched comments (§2).
