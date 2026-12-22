@@ -10,9 +10,9 @@ Every plugin directory has a `version` in `.claude-plugin/marketplace.json`. Bum
 
 - Minor: new behavior, new flags or skills, changed defaults.
 - Patch: bug fixes, docs, tests, internal refactors.
-- Plugins: `language-personas`, `language-personas-extra`, `pr-workflow-oss`, `babysit-pane`, `architecture`, `productivity`, `dev-utilities`.
+- Plugins: `language-personas`, `language-personas-extra`, `pr-workflow-oss`, `architecture`, `productivity`, `dev-utilities`.
 - `language-personas` and `language-personas-extra` share the `language-personas/` directory and list their own skills and commands. A change to a skill bumps the plugin that lists it.
-- `babysit-pane` also declares the version in `babysit-pane/.claude-plugin/plugin.json`; keep both equal.
+- `pr-workflow-oss` also declares the version in `pr-workflow-oss/.claude-plugin/plugin.json`; keep both equal.
 - Bump once per PR, from the version on `origin/main`. A follow-up commit on the same PR does not bump again.
 - A PR touching several plugins bumps each of them.
 - CodeRabbit flags a PR that changes a plugin without a bump.
@@ -38,7 +38,7 @@ Every plugin directory has a `version` in `.claude-plugin/marketplace.json`. Bum
 - `nuke-comments`: `python3 -m pytest dev-utilities/nuke-comments/tests -q`.
 - `explain-diff-html`: `python3 -m pytest dev-utilities/explain-diff-html/tests -q`.
 - `pr-workflow-oss`: `python3 -m pytest pr-workflow-oss/tests -q` covers `scripts/babysit_sweep.py` and its `hooks/hooks.json` entry.
-- `babysit-pane`: `claude plugin test babysit-pane` runs the TypeScript hook tests.
+- `pr-workflow-oss` pane: `claude plugin test pr-workflow-oss` runs the TypeScript hook tests in `pr-workflow-oss/hooks/`.
 - `scripts/check_catalog.py`: `python3 -m pytest scripts/tests -q`.
 - Catalog: `python3 scripts/check_catalog.py` (CI runs it) fails when `docs/catalog.md` misses a plugin, skill or command in the marketplace, or names one that no longer exists.
 - Shell scripts pass `shellcheck`; Python passes `ruff check .` under the repo `ruff.toml`.

@@ -4,7 +4,7 @@ import type { TestBody } from 'claude-code/testing'
 const NOW = 1_800_000_000_000
 
 const PANE = {
-  plugin: 'babysit-pane',
+  plugin: 'pr-workflow-oss',
   component: 'Pane',
   requestId: 'babysit-pane',
   props: {

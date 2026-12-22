@@ -23,7 +23,14 @@ Then enable whichever plugins you want:
   `ktor-standards`, Kotlin and Python tooling, a JVM systems mentor, a polyglot
   tutor and `/scala`. Its skills refer to the `jvm-*` skills, so enable it with
   `language-personas`.
-- `pr-workflow-oss` — `next-issue` takes the next workable issue to a pushed
+- `pr-workflow-oss` — four skills take an epic across several repos of one owner:
+  `epic-plan` audits the repos and writes one reviewed plan file, `epic-file` turns
+  an approved plan into an epic issue with sub-issues and "blocked by" links in each
+  repo, `epic-run` takes one wave of unblocked issues to reviewed commits with one
+  agent and one worktree per issue, and `epic-status` reports progress, blockers and
+  merge order. State lives in GitHub, each repo's own instruction files hold the
+  project rules, and nothing is filed, pushed or merged without your approval.
+  `next-issue` takes the next workable issue to a pushed
   commit, following the repo's own delivery rules. It keeps triage state in GitHub
   labels where you can triage, and in `.claude/issue-triage.md` elsewhere. Where
   you cannot push, it works from your fork with one PR per issue, and asks before
@@ -48,9 +55,13 @@ Then enable whichever plugins you want:
   open critical or major one blocks `READY`. A session-start hook marks the
   state file of a merged or closed PR `CLOSED`, so the pane drops it, and
   deletes `CLOSED` files after `BABYSIT_PURGE_HOURS` hours (default 24).
-- `babysit-pane` — a pane and commands (`/babysit-pane` prints the state,
-  `/babysit-panel` shows or hides the pane) for the PRs `/babysit-pr-oss`
-  watches. The pane shows two rows per PR, pages to fit its height, cycles
+
+  The plugin also draws a pane and adds commands (`/babysit-pane` prints the
+  state, `/babysit-panel` shows or hides the pane) for the PRs `/babysit-pr-oss`
+  watches. The `panel` option sets when the pane opens: `auto` (default) opens
+  it when a session starts and a PR is watched, `command` opens it only from
+  the band's button or `/babysit-panel`, and `off` draws no pane or band and
+  runs no poll, leaving `/babysit-pane`. The pane shows two rows per PR, pages to fit its height, cycles
   through repos with one button and keeps closed and merged PRs on a "closed"
   tab. Each open PR on screen has a "run now" button. On a `WAITING` PR whose
   watch saved its prompt, it submits `/babysit-pr-oss <repo>#<N> --wake`, which
@@ -62,10 +73,10 @@ Then enable whichever plugins you want:
   `/babysit-pr-oss <repo>#<N> --cycles <left>` (the cycles a live watch had left, or 1
   without one) with the `--autonomy`, `--coderabbit`,
   `--maintainer` and watch flags of the PR's last run; a flag the state file lacks becomes
-  `off`, `ask` or `--no-watch`. It needs `pr-workflow-oss` 1.10.0 or later,
-  which writes the state files (1.17.0 or later to keep the flags, 1.19.0 or
-  later to wake a watch), and shows only in the terminal; web and mobile get the
-  printed text.
+  `off`, `ask` or `--no-watch`. The pane shows only in the terminal; web and
+  mobile get the printed text. The pane was a separate `babysit-pane` plugin
+  before `pr-workflow-oss` 1.25.0: if you installed it, run
+  `/plugin uninstall babysit-pane`.
 - `architecture` — deep-module design, domain modeling, architecture
   improvement, spikes, design docs, and scaffolding a repo from a reference.
   `improve-codebase-architecture` uses `productivity`'s `grilling` when

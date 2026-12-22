@@ -18,6 +18,7 @@ flowchart TD
     B -->|Starting a new repo| S4["scaffold-from-reference"]
     B -->|Writing code| C{Language?}
     B -->|Reviewing| R{What?}
+    B -->|Work spans several repos| E{Where in the epic?}
     B -->|Shipping a PR| P{Where in the PR?}
     B -->|Cleaning up| U{What?}
     B -->|Session housekeeping| H{What?}
@@ -36,9 +37,13 @@ flowchart TD
     R -->|Whole repo health| R4["audit / full-audit"]
     R -->|Architecture smells| R5["improve-codebase-architecture"]
 
+    E -->|No issues yet| E1["epic-plan, then epic-file"]
+    E -->|Issues exist| E2["epic-run"]
+    E -->|Where does it stand?| E3["epic-status"]
+
     P -->|Open it| P1["create-pr-oss"]
     P -->|Get it green, answer reviewers| P2["land-pr-oss"]
-    P -->|Keep watching CI| P3["babysit-pr-oss + babysit-pane"]
+    P -->|Keep watching CI| P3["babysit-pr-oss + /babysit-panel"]
 
     U -->|Strip comments fast| U1["nuke-comments"]
     U -->|Strip and refactor so code explains itself| U2["prune-comments"]
@@ -54,8 +59,7 @@ flowchart TD
 |---|---|---|---|
 | `language-personas` | You write or review Kotlin, Python or Rust and want the agent to follow a rulebook | Rule-per-file standards, separate coding and testing skills, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
 | `language-personas-extra` | You also work in Java, Scala, Spring or Ktor, set up Kotlin or Python tooling, or want a tutor | Enabled only when needed, so other sessions carry fewer skill descriptions | Needs `language-personas` for the shared `jvm-*` skills |
-| `pr-workflow-oss` | You open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; replies to threads it addressed but never resolves them, since closing a thread is the reviewer's call; bounded watch loops | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit`, which must be installed |
-| `babysit-pane` | You run `babysit-pr-oss` and want a live view | Terminal pane plus printed fallback for web and mobile | Needs `pr-workflow-oss` 1.10.0 or later; pane shows in the terminal only |
+| `pr-workflow-oss` | You plan and run epics across repos, or open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; replies to threads it addressed but never resolves them, since closing a thread is the reviewer's call; bounded watch loops; a terminal pane for watched PRs, set by the `panel` option | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit`, which must be installed |
 | `architecture` | You design modules, record decisions or start a repo | Shared vocabulary (deep modules, seams), ADR and C4 output, HTML architecture report | Heavier than a quick sketch; some skills interview you before producing anything |
 | `productivity` | A plan, decision or handoff needs sharpening | Short skills with one job each; `grilling`, `grill-me` and `wait-what` only talk; the `/decide` command talks, then runs the action each picked option names; `grill-with-docs` writes `CONTEXT.md` and ADRs, `handoff` and `to-questionnaire` write a Markdown file | Interview skills are deliberately relentless; `grill-me`, `grilling` and `grill-with-docs` overlap |
 | `dev-utilities` | Misc tooling: audits, comment cleanup, claim verification, remote sessions | Budget-capped audits, mechanical and structural comment removal, HTML diff explainer | Grab-bag; `claude-remote` needs tmux; `claude-settings-split` and `idea-mcp-tools` assume specific personal setups |
@@ -82,13 +86,17 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 
 | Name | Type | Use when | Trade-off |
 |---|---|---|---|
+| `epic-plan` | skill | Turn a brief that spans several repos into one reviewed plan file: epic, issues, repo of each, order | Reads every repo in scope and starts one reviewer agent; files nothing |
+| `epic-file` | skill | File an approved plan: epic issue, sub-issues in their repos, "blocked by" links | One approval covers the whole list; needs triage rights to link; needs `gh` 2.108 or later |
+| `epic-run` | skill | Take one wave of an epic's unblocked issues to reviewed commits, one agent and worktree per issue, then deliver per repo | Spawns up to 3 implementers plus reviewers; asks before each wave and each push; never merges |
+| `epic-status` | skill | Progress, next, blocked, in progress, merge order or a standup for an epic across repos | Read-only; lists are incomplete above 100 sub-issues per parent |
 | `next-issue` | skill | Triage open issues and take the next workable one to a pushed commit | Commits and pushes without asking, and labels and comments where you can triage; asks before it forks, opens a PR where you cannot push, or comments elsewhere; never merges |
 | `create-pr-oss` | skill | Open a PR on a personal or open-source repo | Detects forks and conventions; asks before pushing |
 | `review-pr-oss` | skill | Review any PR, or your own branch with `--branch` or `--uncommitted`; `--self` does both, then fixes the findings you pick locally | Thorough but spawns several review agents |
 | `land-pr-oss` | skill | Drive one PR to green: read CI logs and feedback, draft fixes, push after confirmation, reply to threads | Asks before pushing and replying, so it needs you present |
 | `babysit-pr-oss` | skill | Run `land-pr-oss` for a bounded number of CI cycles across a PR, repo, user or org | Costs tokens while CI runs; merges only at `--autonomy max` or when you ask |
 | `review-comprehension` | skill | Not user-invoked. A host review skill that supplies its Context Contract adds a predict-and-quiz layer through it; `review-pr-oss` does not | None |
-| `/babysit-pane`, `/babysit-panel` | command | Print watch state; show or hide the pane | Requires `babysit-pane` |
+| `/babysit-pane`, `/babysit-panel` | command | Print watch state; show or hide the pane | The pane shows in the terminal only; `panel: off` drops `/babysit-panel` |
 
 ## Architecture
 

@@ -33,6 +33,6 @@ export type View = { tab: Tab; repo?: string; page: number }
 
 declare module 'claude-code' {
   interface PluginState {
-    'babysit-pane': { entries: Shaped<Entry[]>; isPaneShown: boolean; view: Shaped<View> }
+    'pr-workflow-oss': { entries: Shaped<Entry[]>; isPaneShown: boolean; view: Shaped<View> }
   }
 }
