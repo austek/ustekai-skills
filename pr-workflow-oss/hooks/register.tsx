@@ -24,6 +24,9 @@ import {
 } from './model'
 
 const PANE = 'babysit-pane'
+// `scripts/check_catalog.py` reads the `*_COMMAND` constants. Registration spells each literal for the plugin validator.
+const STATUS_COMMAND = 'babysit-pane'
+const TOGGLE_COMMAND = 'babysit-panel'
 const POLL_MS = 10_000
 // A terminal draws a Button's label inside `[ ]`.
 const BRACKET_CELLS = 4
@@ -159,12 +162,12 @@ async function stateText($: EngineInterface): Promise<string> {
 
 const failureText = (command: string) => (error: unknown): string => `Could not run /${command}: ${errorText(error)}`
 
-async function toggleText($: EngineInterface, arg: string | undefined, command: string): Promise<string> {
+async function toggleText($: EngineInterface, arg: string | undefined): Promise<string> {
   await syncPane($)
   const closing = arg === 'close' || (arg !== 'open' && (await read($, isPaneShown)))
   await setPane($, !closing)
 
-  return `${closing ? 'Babysit pane hidden' : 'Babysit pane shown'}\n${await stateText($).catch(failureText(command))}`
+  return `${closing ? 'Babysit pane hidden' : 'Babysit pane shown'}\n${await stateText($).catch(failureText(TOGGLE_COMMAND))}`
 }
 
 async function startPane($: EngineInterface, panel: Panel): Promise<void> {
@@ -186,14 +189,14 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('command.run', { command: 'babysit-pane' }, async ($, e) => ({
-    text: await stateText($).catch(failureText(e.command)),
+  on('command.run', { command: 'babysit-pane' }, async $ => ({
+    text: await stateText($).catch(failureText(STATUS_COMMAND)),
   }))
 
   if (panel === 'off') return
 
   on('command.run', { command: 'babysit-panel' }, async ($, e) => ({
-    text: await toggleText($, e.args?.trim(), e.command).catch(failureText(e.command)),
+    text: await toggleText($, e.args?.trim()).catch(failureText(TOGGLE_COMMAND)),
   }))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
