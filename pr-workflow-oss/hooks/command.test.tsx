@@ -28,7 +28,7 @@ const run = (command: string) => ({ command, args: '', ...COMPOSER })
 
 type Pane = { opens: number; closes: number; isPlaced: boolean }
 
-type World = { now: number; listing: Error | undefined; clock?: Error; registered?: string[]; timers?: number }
+type World = { now: number; listing: Error | undefined; clock?: Error; ui?: Error; registered?: string[]; timers?: number }
 
 function stubFiles(on: On, files: Record<string, string>, world: World): void {
   on('env.get', () => ({ value: '/home/t' }))
@@ -41,7 +41,7 @@ function stubFiles(on: On, files: Record<string, string>, world: World): void {
   on('fs.read', (_, e) => ({ value: files[e.path.split('/').at(-1) ?? ''] ?? '' }))
 }
 
-function stubPane(on: On, placeable: boolean): Pane {
+function stubPane(on: On, placeable: boolean, world: World): Pane {
   const pane = { opens: 0, closes: 0, isPlaced: false }
   on('ui.open', () => {
     pane.opens += 1
@@ -49,6 +49,7 @@ function stubPane(on: On, placeable: boolean): Pane {
     return { value: placeable ? { isPlaced: true } : { isPlaced: false, reason: 'no dock' } }
   })
   on('ui.close', () => {
+    if (world.ui !== undefined) throw world.ui
     pane.closes += 1
     pane.isPlaced = false
     return { value: undefined }
@@ -75,7 +76,7 @@ function seed(on: On, files: Record<string, string>, placeable = true, world: Wo
   })
   on('ui.status', () => ({ value: undefined }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  return stubPane(on, placeable)
+  return stubPane(on, placeable, world)
 }
 
 async function band($: Harness) {
@@ -189,6 +190,13 @@ test('the band stays visible when the surface does not place the pane', async ($
   await ui.unmount()
 })
 
+test('the toggle does not report a pane that no surface placed as shown', async ($, on) => {
+  seed(on, { 'austek__dotfiles__97.json': FILE }, false)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect((await $.command.run(run('babysit-panel'))).text).toMatch(/^Babysit pane not shown\n/)
+})
+
 test('a pane placed later is picked up, so the toggle hides it', async ($, on) => {
   const pane = seed(on, { 'austek__dotfiles__97.json': FILE }, false)
   on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
@@ -219,7 +227,18 @@ test('both commands report an engine failure instead of throwing', async ($, on)
 
   world.clock = new Error('clock gone')
   expect((await $.command.run(run('babysit-pane'))).text).toMatch(/^Could not run \/babysit-pane: .*clock\.now/)
-  expect((await $.command.run(run('babysit-panel'))).text).toMatch(/^Could not run \/babysit-panel: .*clock\.now/)
+  expect((await $.command.run(run('babysit-panel'))).text).toMatch(
+    /^Babysit pane hidden\nCould not run \/babysit-panel: .*clock\.now/,
+  )
+})
+
+test('a toggle that cannot reach the pane reports the failure', async ($, on) => {
+  const world: World = { now: NOW, listing: undefined }
+  seed(on, { 'austek__dotfiles__97.json': FILE }, true, world)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  world.ui = new Error('pane gone')
+  expect((await $.command.run(run('babysit-panel'))).text).toMatch(/^Could not run \/babysit-panel: .*ui\.close/)
 })
 
 test('an entry that goes stale while the state folder cannot be read leaves the band', async ($, on) => {

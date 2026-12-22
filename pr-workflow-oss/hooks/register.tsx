@@ -24,6 +24,7 @@ import {
 } from './model'
 
 const PANE = 'babysit-pane'
+// `scripts/check_catalog.py` reads the `*_COMMAND` constants. Registration spells each literal for the plugin validator.
 const STATUS_COMMAND = 'babysit-pane'
 const TOGGLE_COMMAND = 'babysit-panel'
 const POLL_MS = 10_000
@@ -159,15 +160,21 @@ async function stateText($: EngineInterface): Promise<string> {
   return (rows.length > 0 ? rows : ['No PR is being watched.']).join('\n')
 }
 
+const failureText = (command: string) => (error: unknown): string => `Could not run /${command}: ${errorText(error)}`
+
+function toggleHeader(closing: boolean, placed: boolean): string {
+  if (closing) return 'Babysit pane hidden'
+  return placed ? 'Babysit pane shown' : 'Babysit pane not shown'
+}
+
 async function toggleText($: EngineInterface, arg: string | undefined): Promise<string> {
   await syncPane($)
   const closing = arg === 'close' || (arg !== 'open' && (await read($, isPaneShown)))
   await setPane($, !closing)
+  const header = toggleHeader(closing, await read($, isPaneShown))
 
-  return `${closing ? 'Babysit pane hidden' : 'Babysit pane shown'}\n${await stateText($)}`
+  return `${header}\n${await stateText($).catch(failureText(TOGGLE_COMMAND))}`
 }
-
-const failureText = (command: string) => (error: unknown): string => `Could not run /${command}: ${errorText(error)}`
 
 async function startPane($: EngineInterface, panel: Panel): Promise<void> {
   $.clock.every(POLL_MS, () => void refresh($).catch(() => undefined))
