@@ -10,8 +10,9 @@ Every plugin directory has a `version` in `.claude-plugin/marketplace.json`. Bum
 
 - Minor: new behavior, new flags or skills, changed defaults.
 - Patch: bug fixes, docs, tests, internal refactors.
-- Plugins: `language-personas`, `language-personas-extra`, `pr-workflow-oss`, `architecture`, `productivity`, `dev-utilities`.
-- `language-personas` and `language-personas-extra` share the `language-personas/` directory and list their own skills and commands. A change to a skill bumps the plugin that lists it.
+- Plugins: `jvm`, `java`, `kotlin`, `scala`, `python`, `rust`, `typescript`, `learning`, `pr-workflow-oss`, `architecture`, `productivity`, `dev-utilities`.
+- The language plugins and `learning` share the `language-personas/` directory and list their own skills and commands. A change to a skill bumps the plugin that lists it.
+- `java`, `kotlin` and `scala` depend on `jvm`. A settings file that enables one of them must enable `jvm` too.
 - `pr-workflow-oss` also declares the version in `pr-workflow-oss/.claude-plugin/plugin.json`; keep both equal.
 - Bump once per PR, from the version on `origin/main`. A follow-up commit on the same PR does not bump again.
 - A PR touching several plugins bumps each of them.

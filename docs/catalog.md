@@ -23,14 +23,14 @@ flowchart TD
     B -->|Cleaning up| U{What?}
     B -->|Session housekeeping| H{What?}
 
-    C -->|Kotlin| L1["language-personas: kotlin-coding-standards, kotlin-testing, jvm-*, /kotlin, /jvm"]
-    C -->|Kotlin / Python tooling| L7["language-personas-extra: kotlin-tooling, python-tooling"]
-    C -->|Java / Scala| L5["language-personas-extra: java-*, scala-*, /scala"]
-    C -->|Spring / Ktor| L6["language-personas-extra: spring-standards, ktor-standards"]
-    C -->|Python| L2["language-personas: python-coding-standards, python-testing, /python"]
-    C -->|Rust| L3["language-personas: rust-*, /rust"]
-    C -->|TypeScript / React| L8["language-personas: typescript-coding-standards, typescript-testing"]
-    C -->|Learning it| L4["language-personas-extra: polyglot-tutor, jvm-systems-mentor"]
+    C -->|Kotlin| L1["kotlin + jvm: kotlin-*, ktor-standards, /kotlin"]
+    C -->|Java| L5["java + jvm: java-*"]
+    C -->|Scala| L7["scala + jvm: scala-*, /scala"]
+    C -->|Spring| L6["jvm: spring-standards, jvm-*, /jvm"]
+    C -->|Python| L2["python: python-*, /python"]
+    C -->|Rust| L3["rust: rust-*, /rust"]
+    C -->|TypeScript / React| L8["typescript: typescript-coding-standards, typescript-testing"]
+    C -->|Learning it| L4["learning: polyglot-tutor, jvm-systems-mentor"]
 
     R -->|My branch or a PR| R1["review-pr-oss"]
     R -->|Is this refactor really safe?| R2["verifying-code-claims"]
@@ -58,8 +58,10 @@ flowchart TD
 
 | Plugin | Use it when | Pros | Cons |
 |---|---|---|---|
-| `language-personas` | You write or review Kotlin, Python, Rust or TypeScript and want the agent to follow a rulebook | Rule-per-file standards, separate coding and testing skills, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
-| `language-personas-extra` | You also work in Java, Scala, Spring or Ktor, set up Kotlin or Python tooling, or want a tutor | Enabled only when needed, so other sessions carry fewer skill descriptions | Needs `language-personas` for the shared `jvm-*` skills |
+| `jvm` | You write or review any JVM language or Spring | One copy of the shared rules | Holds no language-specific rules |
+| `java`, `kotlin`, `scala` | You write or review that language and want the agent to follow a rulebook | Each repo carries only its own language | Each needs `jvm` enabled too |
+| `python`, `rust`, `typescript` | You write or review that language and want the agent to follow a rulebook | Rule-per-file standards, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
+| `learning` | You want a tutor or a design mentor | Off unless you are learning | Not used by reviews |
 | `pr-workflow-oss` | You plan and run epics across repos, or open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; on your own PR, replies to threads it addressed and leaves resolving to the reviewer; as reviewer, resolves only your own addressed threads, without a reply; bounded watch loops; a terminal pane for watched PRs, set by the `panel` option | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit` agents, which must be installed |
 | `architecture` | You design modules, record decisions or start a repo | Shared vocabulary (deep modules, seams), ADR and C4 output, HTML architecture report | Heavier than a quick sketch; some skills interview you before producing anything |
 | `productivity` | A plan, decision or handoff needs sharpening | Short skills with one job each; `grilling`, `grill-me` and `wait-what` only talk; the `/decide` command talks, then runs the action each picked option names; `grill-with-docs` writes `CONTEXT.md` and ADRs, `handoff` and `to-questionnaire` write a Markdown file | Interview skills are deliberately relentless; `grill-me`, `grilling` and `grill-with-docs` overlap |

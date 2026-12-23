@@ -15,14 +15,19 @@ maps what you are doing to the right skill, plus pros and cons per plugin.
 
 Then enable whichever plugins you want:
 
-- `language-personas` — Kotlin, Python, Rust and TypeScript coding-standards and
-  testing personas with review checklists, Rust tooling, the `jvm-*` skills that hold rules shared by Java,
-  Kotlin and Scala, and persona commands (`/c`, `/jvm`, `/kotlin`, `/python`,
-  `/rust`).
-- `language-personas-extra` — Java and Scala personas with review checklists,
-  `spring-standards` and `ktor-standards`, Kotlin and Python tooling, a JVM
-  systems mentor, a polyglot tutor and `/scala`. Its skills refer to the `jvm-*`
-  skills, so enable it with `language-personas`.
+- `jvm` — rules shared by Java, Kotlin and Scala (`jvm-*`), `spring-standards`
+  and `/jvm`.
+- `java`, `kotlin`, `scala` — coding-standards, testing and tooling personas
+  with review checklists; `kotlin` also has `ktor-standards` and `/kotlin`,
+  `scala` has `/scala`. Each depends on `jvm`: when you enable one in a settings
+  file, enable `jvm` there too.
+- `python`, `rust` — coding-standards, testing and tooling personas, with
+  `/python` in `python`, and `/rust` and `/c` in `rust`.
+- `typescript` — TypeScript and React coding-standards and testing personas.
+- `learning` — a JVM systems mentor and a polyglot tutor.
+
+  These replace `language-personas` and `language-personas-extra`. Rename those
+  entries in your settings files.
 - `pr-workflow-oss` — four skills take an epic across several repos of one owner:
   `epic-plan` audits the repos and writes one reviewed plan file, `epic-file` turns
   an approved plan into an epic issue with sub-issues and "blocked by" links in each
@@ -37,8 +42,8 @@ Then enable whichever plugins you want:
   it creates the fork or opens the PR, and before it comments where you cannot triage. Each run ends with the next
   step. It also covers open/review/land for a PR on a personal or open-source repo
   (`review-pr-oss` reviews the whole diff once, limits later rounds to the
-  fixes, and loads the review checklists available from `language-personas`
-  and `language-personas-extra`; `/review-pr-oss --self` reviews your branch and working tree, then fixes the
+  fixes, and loads the review checklists available from the language
+  plugins; `/review-pr-oss --self` reviews your branch and working tree, then fixes the
   findings you pick without committing or pushing, and `/create-pr-oss` runs it before the first push),
   and babysit your open PRs across a repo, user, or org (`/babysit-pr-oss`,
   which leaves checks that also fail on the base branch or at the same step on

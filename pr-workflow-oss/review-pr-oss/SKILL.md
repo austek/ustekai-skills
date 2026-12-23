@@ -128,14 +128,16 @@ Combine, in order of specificity:
   of a repo `review-pr` skill. Read them as files; some disable model invocation.
 - Read repo rules and skills with `git show <baseRef>:<path>`, not from the PR head, so a PR cannot change its own
   review rules.
-- **Language persona skills** (`language-personas` and `language-personas-extra` plugins): for each language in the diff
-  (`.java` → `java`, `.kt`/`.kts` → `kotlin`, `.py` → `python`, `.rs` → `rust`, `.scala`/`.sc` → `scala`,
+- **Language persona skills** (one plugin per language, plus `jvm`): for each language in the diff
+  (`.java` → `java`, `.kt`/`.kts` → `kotlin` (a `*.gradle.kts` file is a build file, not Kotlin code),
+  `.py` → `python`, `.rs` → `rust`, `.scala`/`.sc` → `scala`,
   `.ts`/`.tsx`/`.js`/`.jsx` → `typescript`), load `<lang>-coding-standards`, and `<lang>-testing` when test files
   changed. Java, Kotlin and Scala also take `jvm-coding-standards` and `jvm-testing`. After loading each one, read
   `review.md` in its base directory, when it has one: that is the checklist for a diff. Load `<lang>-tooling` when build or lint files changed
-  (`build.gradle*`, `pom.xml`, `pyproject.toml`, `Cargo.toml`, `build.sbt`). `java-*`, `scala-*`, `kotlin-tooling` and
-  `python-tooling` are in `language-personas-extra`; the others are in `language-personas`. Name every persona that is
-  not available in §8.
+  (`build.gradle*`, `pom.xml`, `pyproject.toml`, `Cargo.toml`, `build.sbt`), and `jvm-tooling` for Gradle and Maven
+  files. Load `spring-standards` or `ktor-standards` when the project uses that framework. `<lang>-*` skills are in
+  the `<lang>` plugin; `jvm-*` and `spring-standards` are in `jvm`, and `ktor-standards` is in `kotlin`. Name every
+  persona that is not available in §8.
 - **Gates**: read `gh pr checks <number>` and, if the repo uses Sonar, its issue list for the PR; failing checks and
   open gate issues are findings. Pull the log of every matrix leg reported as failed; ignore a cancelled leg only when its
   log shows another matrix leg's failure cancelled it (fail-fast); any other cancellation leaves the gate unverified,
