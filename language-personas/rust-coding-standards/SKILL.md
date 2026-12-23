@@ -691,6 +691,7 @@ pub fn digit_value(b: u8) -> Option<u8> {
 ```
 
 ## See Also
+- [Review checklist](review.md): use it to review a diff
 
 - [rust-testing](../rust-testing/SKILL.md) - Test-writing best practices for Rust
 - [rust-tooling](../rust-tooling/SKILL.md) - clippy, rustfmt, and Cargo workspace/project-structure rules

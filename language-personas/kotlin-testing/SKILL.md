@@ -26,4 +26,5 @@ Test rules for Kotlin and coroutines. Load with [jvm-testing](../jvm-testing/SKI
 | [structure-backtick-names-and-one-framework](rules/structure-backtick-names-and-one-framework.md) | Use one test framework and behavior-describing backtick names |
 
 ## See Also
+- [Review checklist](review.md): use it to review changed tests
 - [kotlin-coding-standards](../kotlin-coding-standards/SKILL.md), [kotlin-tooling](../kotlin-tooling/SKILL.md)

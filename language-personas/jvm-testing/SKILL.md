@@ -32,5 +32,6 @@ app.start(); // blocks until /health actually returns 200
 ```
 
 ## See Also
+- [Review checklist](review.md): use it to review changed tests
 - [java-testing](../java-testing/SKILL.md), [kotlin-testing](../kotlin-testing/SKILL.md), [scala-testing](../scala-testing/SKILL.md)
 - [jvm-coding-standards](../jvm-coding-standards/SKILL.md)

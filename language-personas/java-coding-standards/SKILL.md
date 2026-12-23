@@ -420,6 +420,7 @@ public class SubscriptionRenewalQueue {
 ```
 
 ## See Also
+- [Review checklist](review.md): use it to review a diff
 
 - [java-testing](../java-testing/SKILL.md) - Test-writing best practices for JUnit 5, AssertJ, Mockito, and Testcontainers
 - [java-tooling](../java-tooling/SKILL.md) - Static analysis, CI quality gate, and formatting rules

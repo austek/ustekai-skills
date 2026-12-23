@@ -53,6 +53,7 @@ fn new_user_has_correct_name() {
 ```
 
 ## See Also
+- [Review checklist](review.md): use it to review changed tests
 
 - [rust-coding-standards](../rust-coding-standards/SKILL.md) - General Rust coding standards and best practices
 - [rust-tooling](../rust-tooling/SKILL.md) - clippy, rustfmt, and Cargo workspace/project-structure rules

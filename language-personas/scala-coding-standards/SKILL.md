@@ -295,6 +295,7 @@ def charge(amount: BigDecimal): Either[PaymentError, Receipt] = ???
 ```
 
 ## See Also
+- [Review checklist](review.md): use it to review a diff
 
 - [scala-testing](../scala-testing/SKILL.md) - Test-writing best practices for MUnit, ScalaTest, ScalaCheck, and mocking discipline
 - [scala-tooling](../scala-tooling/SKILL.md) - Build, compiler flags, Scalafix, Scalafmt, Scalastyle, and Wartremover rules
