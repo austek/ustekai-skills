@@ -28,7 +28,8 @@ Then enable whichever plugins you want:
 - **Upgrading:** `language-personas` and `language-personas-extra` no longer
   exist. In your settings files, replace their entries with the plugins above
   that you need, then run `claude plugin install <name>@ustekai-skills` for
-  each. Add `--scope project` for a plugin enabled in a project's settings.
+  each. Add `--scope project` for a plugin enabled in `.claude/settings.json`,
+  or `--scope local` for one in `.claude/settings.local.json`.
 - `pr-workflow-oss` — four skills take an epic across several repos of one owner:
   `epic-plan` audits the repos and writes one reviewed plan file, `epic-file` turns
   an approved plan into an epic issue with sub-issues and "blocked by" links in each
