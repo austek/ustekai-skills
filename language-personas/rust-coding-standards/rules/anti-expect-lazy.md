@@ -36,4 +36,3 @@ async fn fetch_user(id: u64) -> Result<User, AppError> {
 ## References
 - [err-expect-bugs-only](err-expect-bugs-only.md)
 - [err-no-unwrap-prod](err-no-unwrap-prod.md)
-- [anti-unwrap-abuse](anti-unwrap-abuse.md)

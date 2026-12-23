@@ -7,7 +7,6 @@ Represent absence and expected failure explicitly with Option and Either — nev
 
 **Rules:**
 - `null-option-avoid-option-get` - Never call .get on an Option
-- `null-option-either-for-expected-failure` - Use Either for operations that can fail with a reason
 - `null-option-no-null-literal` - Never use null as a value
 - `null-option-option-for-absence` - Represent optional values with Option[T]
 - `null-option-orelse-chains-over-nested-match` - Chain orElse instead of nesting match on Option
@@ -33,7 +32,6 @@ Recognize and eliminate recurring Scala anti-patterns that erode type safety, to
 **Rules:**
 - `anti-patterns-no-asinstanceof-casts` - Never use asInstanceOf/isInstanceOf; pattern match instead
 - `anti-patterns-no-implicit-overuse` - Don't pile every dependency into using parameters
-- `anti-patterns-no-null-return` - A collection-returning method returns empty, never null
 - `anti-patterns-no-throw-in-pure-code` - A total-looking function signature must not throw
 - `anti-patterns-no-var-escape` - Never let a local var escape the scope that declared it
 

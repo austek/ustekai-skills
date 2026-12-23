@@ -74,5 +74,6 @@ fun label(state: UiState): String = when (state) {
 ```
 
 ## See Also
+- [Review checklist](review.md): use it to review a diff
 - [kotlin-testing](../kotlin-testing/SKILL.md), [kotlin-tooling](../kotlin-tooling/SKILL.md)
 - [spring-standards](../spring-standards/SKILL.md), [ktor-standards](../ktor-standards/SKILL.md)

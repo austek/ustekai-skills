@@ -153,6 +153,7 @@ class InMemoryOrderRepository implements OrderRepository {
 ```
 
 ## See Also
+- [Review checklist](review.md): use it to review changed tests
 
 - [java-coding-standards](../java-coding-standards/SKILL.md) - General Java coding standards and best practices
 - [java-tooling](../java-tooling/SKILL.md) - Static analysis, CI quality gate, and formatting rules

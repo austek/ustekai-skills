@@ -3,7 +3,7 @@
   "author": "Adapted from leonardomso/rust-skills (MIT)",
   "abstract": "Rust coding standards and best practices adapted from the leonardomso/rust-skills catalog. Designed for AI agents and LLMs to generate idiomatic, safe, and performant Rust code.",
   "categories": 23,
-  "rules": 223,
+  "rules": 222,
   "sections": [
     {
       "prefix": "async",
@@ -69,7 +69,7 @@
       "prefix": "anti",
       "name": "Anti-Patterns",
       "impact": "MEDIUM",
-      "count": 15
+      "count": 14
     },
     {
       "prefix": "perf",

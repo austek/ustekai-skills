@@ -4,7 +4,7 @@ A comprehensive collection of Rust coding standards and best practices, adapted 
 
 ## Overview
 
-This skill provides 223 rules across 23 categories:
+This skill provides 222 rules across 23 categories:
 
 | Category | Prefix | Impact | Rules |
 |----------|--------|--------|-------|
@@ -18,7 +18,7 @@ This skill provides 223 rules across 23 categories:
 | API Design | `api-` | MEDIUM | 17 |
 | Memory Management | `mem-` | MEDIUM | 17 |
 | Naming | `name-` | MEDIUM | 16 |
-| Anti-Patterns | `anti-` | MEDIUM | 15 |
+| Anti-Patterns | `anti-` | MEDIUM | 14 |
 | Performance | `perf-` | MEDIUM | 13 |
 | Error Handling | `err-` | MEDIUM | 12 |
 | Ownership & Borrowing | `own-` | MEDIUM | 12 |
@@ -216,7 +216,6 @@ language-personas/rust-coding-standards/
 - `anti-string-for-str` - Don't narrow a function parameter to &string
 - `anti-stringly-typed` - Watch for two &str parameters that can be silently swapped
 - `anti-type-erasure` - Reach for Box<dyn Trait> only when types genuinely vary at runtime
-- `anti-unwrap-abuse` - Treat .unwrap() in non-test code as a question, not an answer
 - `anti-vec-for-slice` - Don't narrow a function parameter to &Vec<T>
 
 ### Performance (MEDIUM)

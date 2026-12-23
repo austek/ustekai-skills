@@ -114,5 +114,6 @@ def test_reads_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 ```
 
 ## See Also
+- [Review checklist](review.md): use it to review changed tests
 
 - [tooling / test-pytest](../python-tooling/rules/test-pytest.md) - pytest configuration, fixtures setup, and coverage

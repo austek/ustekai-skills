@@ -39,7 +39,7 @@ def area(shape: Shape): Double =
 - `pattern-matching-sealed-trait-exhaustiveness` covers the compile-time exhaustiveness guarantee this rewrite depends on — it requires the matched hierarchy to actually be sealed (or a Scala 3 `enum`) for the compiler to check every case is handled.
 - `pattern-matching-destructuring-over-accessors` covers the parallel benefit of extracting a case's fields directly in the pattern (`case Shape.Circle(radius) =>`) instead of a separate accessor call after the match.
 - A `match` with a typed pattern (`case c: Circle =>`) against a *non-sealed* type still avoids the redundant two-call ceremony and gives automatic narrowing, even without the compiler's exhaustiveness check.
-- `anti-patterns-no-null-return`'s empty-collection guidance and this rule share a theme: prefer a construct the type system verifies over one where safety depends on the programmer getting an unchecked, easy-to-desync pair of operations right every time.
+- The empty-collection guidance in `null-option-no-null-literal` and this rule share a theme: prefer a construct the type system verifies over one where safety depends on the programmer getting an unchecked, easy-to-desync pair of operations right every time.
 
 ## References
 - [Scala 3 Book — Pattern Matching](https://docs.scala-lang.org/scala3/book/control-structures.html#match-expressions)

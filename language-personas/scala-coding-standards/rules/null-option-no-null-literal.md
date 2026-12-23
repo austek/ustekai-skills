@@ -37,6 +37,7 @@ findUser("missing").fold(println("no such user"))(u => println(u.name))
 - `val x: String = null` compiles without a warning in default Scala 3 — `Null` is a subtype of every `AnyRef`, so nothing at the type level stops this; discipline (and linting) is what prevents it, not the type checker by default.
 - Scala 3's experimental explicit-nulls mode (`-Yexplicit-nulls`) removes `Null` from the type hierarchy of ordinary reference types and requires `T | Null` to admit `null` explicitly — worth enabling on new projects, but treat it as reinforcement, not a substitute for never writing `null` by hand.
 - `Option(javaNullableCall())` is the idiomatic, one-line wrapper for a Java API boundary; do not write `if (x == null) None else Some(x)` by hand when `Option(x)` already does exactly that.
+- A method that returns a collection returns the empty collection, never `null`. Use `Option[List[T]]` only when "never ran" and "ran, found nothing" are different outcomes.
 - `null-option-avoid-option-get` covers the parallel mistake of reintroducing an unchecked runtime failure after correctly wrapping a value in `Option`.
 
 ## References

@@ -19,7 +19,6 @@ Represent absence and expected failure explicitly with Option and Either — nev
 | Rule | Description |
 |------|-------------|
 | [null-option-avoid-option-get](rules/null-option-avoid-option-get.md) | Never call .get on an Option |
-| [null-option-either-for-expected-failure](rules/null-option-either-for-expected-failure.md) | Use Either for operations that can fail with a reason |
 | [null-option-no-null-literal](rules/null-option-no-null-literal.md) | Never use null as a value |
 | [null-option-option-for-absence](rules/null-option-option-for-absence.md) | Represent optional values with Option[T] |
 | [null-option-orelse-chains-over-nested-match](rules/null-option-orelse-chains-over-nested-match.md) | Chain orElse instead of nesting match on Option |
@@ -43,7 +42,6 @@ Recognize and eliminate recurring Scala anti-patterns that erode type safety, to
 |------|-------------|
 | [anti-patterns-no-asinstanceof-casts](rules/anti-patterns-no-asinstanceof-casts.md) | Never use asInstanceOf/isInstanceOf; pattern match instead |
 | [anti-patterns-no-implicit-overuse](rules/anti-patterns-no-implicit-overuse.md) | Don't pile every dependency into using parameters |
-| [anti-patterns-no-null-return](rules/anti-patterns-no-null-return.md) | A collection-returning method returns empty, never null |
 | [anti-patterns-no-throw-in-pure-code](rules/anti-patterns-no-throw-in-pure-code.md) | A total-looking function signature must not throw |
 | [anti-patterns-no-var-escape](rules/anti-patterns-no-var-escape.md) | Never let a local var escape the scope that declared it |
 
@@ -153,148 +151,8 @@ Document public API contracts precisely, without narrating the signature.
 | [scaladoc-no-signature-narration](rules/scaladoc-no-signature-narration.md) | Never restate a parameter's type or name in its own description |
 | [scaladoc-public-api-contract](rules/scaladoc-public-api-contract.md) | Document the contract, not a restatement of the implementation |
 
-## Quick Reference
-
-### Null & Option Handling
-```scala
-def findDiscount(code: String): Option[BigDecimal] =
-  discounts.get(code)
-
-val total = for
-  discount <- findDiscount(code)
-  price    <- findPrice(sku)
-yield price - discount
-```
-
-### Effect Systems
-```scala
-import cats.effect.IO
-
-def logAndSave(order: Order): IO[Unit] =
-  for
-    _ <- IO.println(s"saving order ${order.id}") // describes the effect; nothing runs yet
-    _ <- IO.delay(database.save(order))           // same — deferred until this IO is run
-  yield ()
-```
-
-### Anti-Patterns
-```scala
-import cats.effect.{IO, Ref}
-
-def counter(): IO[Ref[IO, Int]] = Ref.of[IO, Int](0)
-
-for
-  ref <- counter()
-  a   <- ref.updateAndGet(_ + 1) // 1
-  b   <- ref.updateAndGet(_ + 1) // 2
-yield (a, b)
-```
-
-### Concurrency
-```scala
-import cats.effect.{IO, Ref}
-import cats.syntax.parallel.*
-
-def processAll(requests: List[Request], processed: Ref[IO, Int]): IO[Unit] =
-  requests.parTraverse(req => handle(req) *> processed.update(_ + 1)).void
-```
-
-### Error Handling
-```scala
-enum OrderError:
-  case EmptyCart
-  case UnverifiedCustomer(customerId: String)
-
-class OrderService:
-  def placeOrder(cart: Cart, customer: Customer): Either[OrderError, Order] =
-    for
-      _ <- Either.cond(cart.items.nonEmpty, (), OrderError.EmptyCart)
-      _ <- Either.cond(customer.isVerified, (), OrderError.UnverifiedCustomer(customer.id))
-    yield Order(cart, customer)
-```
-
-### Immutability
-```scala
-def sumPositive(numbers: List[Int]): Int =
-  numbers.filter(_ > 0).sum
-
-case class RequestCounter(count: Int = 0):
-  def increment: RequestCounter = copy(count = count + 1)
-```
-
-### Implicits & Givens
-```scala
-trait JsonEncoder[T]:
-  def encode(value: T): String
-
-given JsonEncoder[User] with
-  def encode(value: User): String = s"""{"name":"${value.name}"}"""
-
-def render[T](value: T)(using encoder: JsonEncoder[T]): String =
-  encoder.encode(value) // resolved from scope for whatever T the caller passes, no manual threading
-```
-
-### API Design
-```scala
-final case class Email private (value: String):
-  def domain: String = value.split("@").last
-
-object Email:
-  def parse(raw: String): Either[String, Email] =
-    Either.cond(raw.contains("@"), new Email(raw), s"invalid email: $raw")
-```
-
-### Collections
-```scala
-def totalActive(orders: List[Order]): BigDecimal =
-  orders
-    .filter(_.status == OrderStatus.Active)
-    .foldLeft(BigDecimal(0))(_ + _.amount)
-```
-
-### Pattern Matching
-```scala
-enum Shape:
-  case Circle(radius: Double)
-  case Rectangle(width: Double, height: Double)
-  case Triangle(base: Double, height: Double)
-
-def area(shape: Shape): Double = shape match
-  case Shape.Circle(r)       => math.Pi * r * r
-  case Shape.Rectangle(w, h) => w * h
-  case Shape.Triangle(b, h)  => 0.5 * b * h
-  // no default — compiler verifies this covers every Shape case
-```
-
-### For-Comprehensions
-```scala
-def shippingQuote(userId: String): Option[BigDecimal] =
-  for
-    address <- findAddress(userId)
-    weight  <- findWeightKg(userId)
-  yield address.zone.ratePerKg * weight
-```
-
-### Naming
-```scala
-trait PaymentGateway:
-  def charge(amount: BigDecimal): Unit
-
-class OrderService(gateway: PaymentGateway)
-```
-
-### Scaladoc
-```scala
-/** Charges `amount` against the configured payment gateway.
-  *
-  * @return `Left(PaymentError.InsufficientFunds)` when the gateway declines the charge,
-  *         `Left(PaymentError.GatewayUnavailable)` when the gateway cannot be reached,
-  *         `Right(receipt)` otherwise.
-  */
-def charge(amount: BigDecimal): Either[PaymentError, Receipt] = ???
-```
-
 ## See Also
+- [Review checklist](review.md): use it to review a diff
 
 - [scala-testing](../scala-testing/SKILL.md) - Test-writing best practices for MUnit, ScalaTest, ScalaCheck, and mocking discipline
 - [scala-tooling](../scala-tooling/SKILL.md) - Build, compiler flags, Scalafix, Scalafmt, Scalastyle, and Wartremover rules

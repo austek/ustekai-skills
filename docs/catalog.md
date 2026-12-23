@@ -29,6 +29,7 @@ flowchart TD
     C -->|Spring / Ktor| L6["language-personas-extra: spring-standards, ktor-standards"]
     C -->|Python| L2["language-personas: python-coding-standards, python-testing, /python"]
     C -->|Rust| L3["language-personas: rust-*, /rust"]
+    C -->|TypeScript / React| L8["language-personas: typescript-coding-standards, typescript-testing"]
     C -->|Learning it| L4["language-personas-extra: polyglot-tutor, jvm-systems-mentor"]
 
     R -->|My branch or a PR| R1["review-pr-oss"]
@@ -57,9 +58,9 @@ flowchart TD
 
 | Plugin | Use it when | Pros | Cons |
 |---|---|---|---|
-| `language-personas` | You write or review Kotlin, Python or Rust and want the agent to follow a rulebook | Rule-per-file standards, separate coding and testing skills, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
+| `language-personas` | You write or review Kotlin, Python, Rust or TypeScript and want the agent to follow a rulebook | Rule-per-file standards, separate coding and testing skills, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
 | `language-personas-extra` | You also work in Java, Scala, Spring or Ktor, set up Kotlin or Python tooling, or want a tutor | Enabled only when needed, so other sessions carry fewer skill descriptions | Needs `language-personas` for the shared `jvm-*` skills |
-| `pr-workflow-oss` | You plan and run epics across repos, or open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; replies to threads it addressed but never resolves them, since closing a thread is the reviewer's call; bounded watch loops; a terminal pane for watched PRs, set by the `panel` option | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit`, which must be installed |
+| `pr-workflow-oss` | You plan and run epics across repos, or open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; on your own PR, replies to threads it addressed and leaves resolving to the reviewer; as reviewer, resolves only your own addressed threads, without a reply; bounded watch loops; a terminal pane for watched PRs, set by the `panel` option | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit` agents, which must be installed |
 | `architecture` | You design modules, record decisions or start a repo | Shared vocabulary (deep modules, seams), ADR and C4 output, HTML architecture report | Heavier than a quick sketch; some skills interview you before producing anything |
 | `productivity` | A plan, decision or handoff needs sharpening | Short skills with one job each; `grilling`, `grill-me` and `wait-what` only talk; the `/decide` command talks, then runs the action each picked option names; `grill-with-docs` writes `CONTEXT.md` and ADRs, `handoff` and `to-questionnaire` write a Markdown file | Interview skills are deliberately relentless; `grill-me`, `grilling` and `grill-with-docs` overlap |
 | `dev-utilities` | Misc tooling: audits, comment cleanup, claim verification, remote sessions | Budget-capped audits, mechanical and structural comment removal, HTML diff explainer | Grab-bag; `claude-remote` needs tmux; `claude-settings-split` and `idea-mcp-tools` assume specific personal setups |
@@ -76,6 +77,7 @@ flowchart TD
 | `scala-coding-standards`, `scala-testing`, `scala-tooling` | skill | Scala code, ScalaTest or MUnit, sbt or Mill, Scalafix and Wartremover |
 | `python-coding-standards`, `python-testing`, `python-tooling` | skill | Python code, pytest, ruff, mypy and uv |
 | `rust-coding-standards`, `rust-testing`, `rust-tooling` | skill | Rust ownership and error handling, tests and benchmarks, clippy and Cargo layout |
+| `typescript-coding-standards`, `typescript-testing` | skill | TypeScript and React code and tests; short principles and a review checklist |
 | `jvm-systems-mentor` | skill | Socratic review of concurrency, memory and distributed JVM designs |
 | `polyglot-tutor` | skill | Learning Rust or Python through exercises and compiler or traceback errors |
 | `/jvm`, `/kotlin`, `/scala`, `/python`, `/rust`, `/c` | command | Switch the session into a Principal Engineer persona for that language |

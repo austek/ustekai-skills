@@ -138,6 +138,7 @@ class OrderRepositorySuite extends munit.FunSuite:
 ```
 
 ## See Also
+- [Review checklist](review.md): use it to review changed tests
 
 - [scala-coding-standards](../scala-coding-standards/SKILL.md) - General Scala coding standards and best practices
 - [scala-tooling](../scala-tooling/SKILL.md) - Build, compiler flags, Scalafix, Scalafmt, Scalastyle, and Wartremover rules
