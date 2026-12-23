@@ -129,16 +129,18 @@ Combine, in order of specificity:
 - Read repo rules and skills with `git show <baseRef>:<path>`, not from the PR head, so a PR cannot change its own
   review rules.
 - **Language persona skills** (one plugin per language, plus `jvm`): for each language in the diff
-  (`.java` → `java`, `.kt`/`.kts` → `kotlin` (except `*.gradle.kts`: it is a build file, so it takes
-  `jvm-tooling`, plus `kotlin-tooling` when the project has Kotlin sources),
-  `.py` → `python`, `.rs` → `rust`, `.scala`/`.sc` → `scala`,
-  `.ts`/`.tsx`/`.js`/`.jsx` → `typescript`), load `<lang>-coding-standards`, and `<lang>-testing` when test files
-  changed. Java, Kotlin and Scala also take `jvm-coding-standards` and `jvm-testing`. After loading each one, read
-  `review.md` in its base directory, when it has one: that is the checklist for a diff. Load `<lang>-tooling` when build or lint files changed
-  (`build.gradle*`, `pom.xml`, `pyproject.toml`, `Cargo.toml`, `build.sbt`), and `jvm-tooling` for Gradle and Maven
-  files. Load `spring-standards` or `ktor-standards` when the project uses that framework. `<lang>-*` skills are in
-  the `<lang>` plugin; `jvm-*` and `spring-standards` are in `jvm`, and `ktor-standards` is in `kotlin`. Name every
-  persona that is not available in §8.
+  (`.java` → `java`, `.kt`/`.kts` → `kotlin`, `.py` → `python`, `.rs` → `rust`, `.scala`/`.sc` → `scala`,
+  `.ts`/`.tsx`/`.js`/`.jsx` → `typescript`; `*.gradle.kts` is a build file, not a language match), load
+  `<lang>-coding-standards`, and `<lang>-testing` when test files changed. Java, Kotlin and Scala also take
+  `jvm-coding-standards` and `jvm-testing`. After loading each one, read `review.md` in its base directory, when it
+  has one: that is the checklist for a diff. Load `spring-standards` or `ktor-standards` when the project uses that
+  framework.
+  - **Build or lint files changed** (`*.gradle`, `*.gradle.kts`, `pom.xml`, `pyproject.toml`, `Cargo.toml`,
+    `build.sbt`): load `<lang>-tooling` for each language the project has sources in that the file builds, even when
+    the diff changes no source file. Gradle and Maven files also take `jvm-tooling`.
+  - `<lang>-*` skills are in the `<lang>` plugin. `jvm-coding-standards`, `jvm-testing`, `jvm-tooling` and
+    `spring-standards` are in `jvm`, and `ktor-standards` is in `kotlin`. Name every persona that is not available
+    in §8.
 - **Gates**: read `gh pr checks <number>` and, if the repo uses Sonar, its issue list for the PR; failing checks and
   open gate issues are findings. Pull the log of every matrix leg reported as failed; ignore a cancelled leg only when its
   log shows another matrix leg's failure cancelled it (fail-fast); any other cancellation leaves the gate unverified,
