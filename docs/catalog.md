@@ -31,6 +31,8 @@ flowchart TD
     C -->|Rust| L3["rust: rust-*, /rust"]
     C -->|TypeScript / React| L8["typescript: typescript-coding-standards, typescript-testing"]
     C -->|Learning it| L4["learning: polyglot-tutor, jvm-systems-mentor"]
+    C -->|Kubernetes manifests| L9["gitops: gitops-coding-standards"]
+    C -->|Shell scripts| L10["shell: shell-coding-standards"]
 
     R -->|My branch or a PR| R1["review-pr-oss"]
     R -->|Is this refactor really safe?| R2["verifying-code-claims"]
@@ -61,6 +63,7 @@ flowchart TD
 | `jvm` | You write or review any JVM language or Spring | One copy of the shared rules | Holds no language-specific rules |
 | `java`, `kotlin`, `scala` | You write or review that language and want the agent to follow a rulebook | Each repo carries only its own language | Each needs `jvm` enabled too |
 | `python`, `rust`, `typescript` | You write or review that language and want the agent to follow a rulebook | Rule-per-file standards, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
+| `gitops`, `shell` | You write or review Kubernetes manifests or shell scripts | Short house rules plus validation commands | No testing or tooling skills |
 | `learning` | You want a JVM systems mentor or a Rust and Python tutor | Off unless you are learning | Not used by reviews |
 | `pr-workflow-oss` | You plan and run epics across repos, or open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; on your own PR, replies to threads it addressed and leaves resolving to the reviewer; as reviewer, resolves only your own addressed threads, without a reply; bounded watch loops; a terminal pane for watched PRs, set by the `panel` option | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit` agents, which must be installed |
 | `architecture` | You design modules, record decisions or start a repo | Shared vocabulary (deep modules, seams), ADR and C4 output, HTML architecture report | Heavier than a quick sketch; some skills interview you before producing anything |
@@ -80,6 +83,8 @@ flowchart TD
 | `python-coding-standards`, `python-testing`, `python-tooling` | skill | Python code, pytest, ruff, mypy and uv |
 | `rust-coding-standards`, `rust-testing`, `rust-tooling` | skill | Rust ownership and error handling, tests and benchmarks, clippy and Cargo layout |
 | `typescript-coding-standards`, `typescript-testing` | skill | TypeScript and React code and tests; short principles and a review checklist |
+| `gitops-coding-standards` | skill | Kubernetes, Kustomize, Helm and Argo CD manifests |
+| `shell-coding-standards` | skill | Bash and shell scripts: strict mode, quoting, safety |
 | `jvm-systems-mentor` | skill | Socratic review of concurrency, memory and distributed JVM designs |
 | `polyglot-tutor` | skill | Learning Rust or Python through exercises and compiler or traceback errors |
 | `/jvm`, `/kotlin`, `/scala`, `/python`, `/rust`, `/c` | command | Switch the session into a Principal Engineer persona for that language |

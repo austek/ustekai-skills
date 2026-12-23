@@ -24,6 +24,8 @@ Then enable whichever plugins you want:
 - `python`, `rust` — coding-standards, testing and tooling personas, with
   `/python` in `python`, and `/rust` and `/c` in `rust`.
 - `typescript` — TypeScript and React coding-standards and testing personas.
+- `gitops` — Kubernetes, Kustomize, Helm and Argo CD standards with a review checklist.
+- `shell` — shell script standards with a review checklist.
 - `learning` — a JVM systems mentor and a polyglot tutor.
 - **Upgrading:** `language-personas` and `language-personas-extra` no longer
   exist. In your settings files, replace their entries with the plugins above

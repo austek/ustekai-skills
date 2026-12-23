@@ -101,6 +101,30 @@
       "skills": ["./typescript-coding-standards", "./typescript-testing"]
     },
     {
+      "name": "gitops",
+      "description": "Kubernetes, Kustomize, Helm and Argo CD standards with a review checklist.",
+      "version": "1.0.0",
+      "author": { "name": "austek" },
+      "homepage": "https://github.com/austek/ustekai-skills",
+      "repository": "https://github.com/austek/ustekai-skills",
+      "license": "MIT",
+      "category": "productivity",
+      "source": "./language-personas",
+      "skills": ["./gitops-coding-standards"]
+    },
+    {
+      "name": "shell",
+      "description": "Shell script standards with a review checklist.",
+      "version": "1.0.0",
+      "author": { "name": "austek" },
+      "homepage": "https://github.com/austek/ustekai-skills",
+      "repository": "https://github.com/austek/ustekai-skills",
+      "license": "MIT",
+      "category": "productivity",
+      "source": "./language-personas",
+      "skills": ["./shell-coding-standards"]
+    },
+    {
       "name": "learning",
       "description": "A JVM systems mentor and a polyglot tutor for Rust and Python.",
       "version": "1.0.0",
@@ -115,7 +139,7 @@
     {
       "name": "pr-workflow-oss",
       "description": "Plan, file and run epics across repos, pick the next issue, then open, review, land, and babysit pull requests on personal or open-source repos, with a pane that shows the PRs being babysat.",
-      "version": "1.27.0",
+      "version": "1.28.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
