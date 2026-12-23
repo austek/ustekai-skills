@@ -4,13 +4,13 @@ A comprehensive collection of Scala coding standards and best practices, designe
 
 ## Overview
 
-This skill provides 62 rules across 13 categories:
+This skill provides 60 rules across 13 categories:
 
 | Category | Prefix | Impact | Rules |
 |----------|--------|--------|-------|
-| Null & Option Handling | `null-option-` | CRITICAL | 5 |
+| Null & Option Handling | `null-option-` | CRITICAL | 4 |
 | Effect Systems | `effect-systems-` | HIGH | 6 |
-| Anti-Patterns | `anti-patterns-` | HIGH | 5 |
+| Anti-Patterns | `anti-patterns-` | HIGH | 4 |
 | Concurrency | `concurrency-` | HIGH | 5 |
 | Error Handling | `error-handling-` | HIGH | 5 |
 | Immutability | `immutability-` | HIGH | 5 |
@@ -51,7 +51,6 @@ language-personas/scala-coding-standards/
 
 ### Null & Option Handling (CRITICAL)
 - `null-option-avoid-option-get` - Never call .get on an Option
-- `null-option-either-for-expected-failure` - Use Either for operations that can fail with a reason
 - `null-option-no-null-literal` - Never use null as a value
 - `null-option-option-for-absence` - Represent optional values with Option[T]
 - `null-option-orelse-chains-over-nested-match` - Chain orElse instead of nesting match on Option
@@ -67,7 +66,6 @@ language-personas/scala-coding-standards/
 ### Anti-Patterns (HIGH)
 - `anti-patterns-no-asinstanceof-casts` - Never use asInstanceOf/isInstanceOf; pattern match instead
 - `anti-patterns-no-implicit-overuse` - Don't pile every dependency into using parameters
-- `anti-patterns-no-null-return` - A collection-returning method returns empty, never null
 - `anti-patterns-no-throw-in-pure-code` - A total-looking function signature must not throw
 - `anti-patterns-no-var-escape` - Never let a local var escape the scope that declared it
 

@@ -212,7 +212,6 @@ Covers excessive cloning, panicking on expected errors, over-abstraction, and pr
 - `anti-string-for-str` - Don't narrow a function parameter to &string
 - `anti-stringly-typed` - Watch for two &str parameters that can be silently swapped
 - `anti-type-erasure` - Reach for Box<dyn Trait> only when types genuinely vary at runtime
-- `anti-unwrap-abuse` - Treat .unwrap() in non-test code as a question, not an answer
 - `anti-vec-for-slice` - Don't narrow a function parameter to &Vec<T>
 
 ## Performance (perf)

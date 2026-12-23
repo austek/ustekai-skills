@@ -45,5 +45,5 @@ fn find(items: &[Item], id: u64) -> Option<&Item> {
 
 ## References
 - [err-result-over-panic](err-result-over-panic.md)
-- [anti-unwrap-abuse](anti-unwrap-abuse.md)
+- [err-no-unwrap-prod](err-no-unwrap-prod.md)
 - [err-expect-bugs-only](err-expect-bugs-only.md)

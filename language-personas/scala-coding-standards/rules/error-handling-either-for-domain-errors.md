@@ -48,7 +48,5 @@ orderService.placeOrder(cart, customer).fold(
 - `Either.cond(test, right, left)` is a concise way to express one validation step without an explicit `if`/`else` producing `Left`/`Right`.
 - Keep `Either` for *expected* domain failures the caller is meant to branch on programmatically — not for programmer bugs, missing invariants, or infrastructure failures, which belong to `error-handling-no-throw-for-control-flow`'s narrower exception carve-out or to an effect type's error channel.
 - A service layer method returning `Either[DomainError, A]` should not also throw checked or unchecked exceptions for the same category of failure — pick one signal per failure category and stay consistent across the method.
-- `null-option-either-for-expected-failure` covers the same `Either` mechanics at the level of a single operation; this rule is about using it as the standard shape for a domain service's public API.
-
 ## References
 - [Scala 3 Standard Library — Either](https://www.scala-lang.org/api/current/scala/util/Either.html)

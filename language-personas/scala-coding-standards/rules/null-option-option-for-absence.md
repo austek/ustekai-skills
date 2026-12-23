@@ -35,7 +35,7 @@ val display = findDiscount(code).fold("no discount")(d => s"$d off")
 ```
 
 ## Notes
-- `Option` is a "value or nothing" channel — it carries no information about *why* something is absent; when the reason matters to the caller, use `Either[E, A]` instead (`null-option-either-for-expected-failure`).
+- `Option` is a "value or nothing" channel — it carries no information about *why* something is absent; when the reason matters to the caller, use `Either[E, A]` instead (`error-handling-either-for-domain-errors`).
 - Avoid `Option[Option[T]]`; if an operation can produce that shape (e.g. `map` over an `Option`-returning function), `flatMap` or `.flatten` it rather than threading the nesting further.
 - Returning `Option[List[T]]` to mean "no results" is usually wrong — return a plain, possibly-empty `List[T]` instead, and reserve `Option` for cases where "no list at all" is meaningfully different from "an empty list."
 - `null-option-avoid-option-get` and `null-option-orelse-chains-over-nested-match` cover the two most common ways teams accidentally defeat `Option`'s safety after adopting it.

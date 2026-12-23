@@ -19,7 +19,6 @@ Represent absence and expected failure explicitly with Option and Either — nev
 | Rule | Description |
 |------|-------------|
 | [null-option-avoid-option-get](rules/null-option-avoid-option-get.md) | Never call .get on an Option |
-| [null-option-either-for-expected-failure](rules/null-option-either-for-expected-failure.md) | Use Either for operations that can fail with a reason |
 | [null-option-no-null-literal](rules/null-option-no-null-literal.md) | Never use null as a value |
 | [null-option-option-for-absence](rules/null-option-option-for-absence.md) | Represent optional values with Option[T] |
 | [null-option-orelse-chains-over-nested-match](rules/null-option-orelse-chains-over-nested-match.md) | Chain orElse instead of nesting match on Option |
@@ -43,7 +42,6 @@ Recognize and eliminate recurring Scala anti-patterns that erode type safety, to
 |------|-------------|
 | [anti-patterns-no-asinstanceof-casts](rules/anti-patterns-no-asinstanceof-casts.md) | Never use asInstanceOf/isInstanceOf; pattern match instead |
 | [anti-patterns-no-implicit-overuse](rules/anti-patterns-no-implicit-overuse.md) | Don't pile every dependency into using parameters |
-| [anti-patterns-no-null-return](rules/anti-patterns-no-null-return.md) | A collection-returning method returns empty, never null |
 | [anti-patterns-no-throw-in-pure-code](rules/anti-patterns-no-throw-in-pure-code.md) | A total-looking function signature must not throw |
 | [anti-patterns-no-var-escape](rules/anti-patterns-no-var-escape.md) | Never let a local var escape the scope that declared it |
 

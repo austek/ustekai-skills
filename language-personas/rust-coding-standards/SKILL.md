@@ -202,7 +202,6 @@ Recognize and avoid common mistakes that compile cleanly but degrade correctness
 | [anti-string-for-str](rules/anti-string-for-str.md) | Don't narrow a function parameter to &string |
 | [anti-stringly-typed](rules/anti-stringly-typed.md) | Watch for two &str parameters that can be silently swapped |
 | [anti-type-erasure](rules/anti-type-erasure.md) | Reach for Box<dyn Trait> only when types genuinely vary at runtime |
-| [anti-unwrap-abuse](rules/anti-unwrap-abuse.md) | Treat .unwrap() in non-test code as a question, not an answer |
 | [anti-vec-for-slice](rules/anti-vec-for-slice.md) | Don't narrow a function parameter to &Vec<T> |
 
 ### Performance [MEDIUM]

@@ -3,13 +3,13 @@
   "author": "Original — dotfiles",
   "abstract": "A comprehensive collection of Scala coding standards and best practices. Designed for AI agents and LLMs to generate high-quality, idiomatic, and maintainable Scala code.",
   "categories": 13,
-  "rules": 62,
+  "rules": 60,
   "sections": [
     {
       "prefix": "null-option",
       "name": "Null & Option Handling",
       "impact": "CRITICAL",
-      "count": 5
+      "count": 4
     },
     {
       "prefix": "effect-systems",
@@ -21,7 +21,7 @@
       "prefix": "anti-patterns",
       "name": "Anti-Patterns",
       "impact": "HIGH",
-      "count": 5
+      "count": 4
     },
     {
       "prefix": "concurrency",

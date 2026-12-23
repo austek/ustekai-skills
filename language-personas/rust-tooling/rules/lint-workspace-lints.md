@@ -50,4 +50,4 @@ workspace = true
 ## References
 - [lint-deny-correctness](lint-deny-correctness.md)
 - [proj-workspace-deps](proj-workspace-deps.md)
-- [anti-unwrap-abuse](../../rust-coding-standards/rules/anti-unwrap-abuse.md)
+- [err-no-unwrap-prod](../../rust-coding-standards/rules/err-no-unwrap-prod.md)
