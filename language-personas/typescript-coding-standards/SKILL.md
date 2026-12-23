@@ -4,6 +4,8 @@ description: TypeScript and React coding standards covering type safety at bound
 paths:
   - "**/*.ts"
   - "**/*.tsx"
+  - "**/*.js"
+  - "**/*.jsx"
 ---
 
 # TypeScript Coding Standards

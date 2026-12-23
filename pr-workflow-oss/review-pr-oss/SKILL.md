@@ -78,7 +78,7 @@ That commit is unmerged, so it moves the diff only: rules, skills and CODEOWNERS
 ### Determine Review Mode (First vs. Later Round)
 Identify the account posting this review: `gh api user -q .login` (call it `<me>`; reused in §5).
 
-Fetch the review history with the query in [queries.md](queries.md). Among `<me>`'s reviews, count only those with a
+Fetch `<me>`'s review history with the query in [queries.md](queries.md). Count only the reviews with a
 non-empty `body` or a first comment whose `replyTo` is null: GitHub records each thread reply as a review too. Take the
 latest counted review by `submittedAt` and call its `commit.oid` `<lastReviewSha>`.
 
@@ -92,6 +92,8 @@ latest counted review by `submittedAt` and call its `commit.oid` `<lastReviewSha
   - Failure: the branch was rewritten. A diff from `<lastReviewSha>` would start at the old merge base and repeat the
     whole PR, so compare with `git range-diff <oldBase>..<lastReviewSha> <base>..<head>`, where `<oldBase>` is
     `git merge-base <lastReviewSha> <base>`. Hunt over the commits it marks changed or new, and say so in §8.
+    `range-diff` skips merge commits, so also hunt over the conflict resolutions and merge-only edits shown by
+    `git log --remerge-diff --merges <base>..<head>`.
   - If `<lastReviewSha>` cannot be fetched, hunt over `<base>...<head>` and say so in §8. The limits below still apply.
 
 Call the range hunted `<huntRange>` for the rest of this skill. `--full` sets it to `<base>...<head>`.

@@ -5,16 +5,18 @@ Part of [review-pr-oss](SKILL.md). Section numbers (`§N`) refer to that file.
 ## My review history (§1)
 ```bash
 gh api graphql -f query='
-query($owner:String!,$repo:String!,$number:Int!) {
+query($owner:String!,$repo:String!,$number:Int!,$me:String!,$before:String) {
   repository(owner:$owner, name:$repo) {
     pullRequest(number:$number) {
-      reviews(last:100, states:[COMMENTED,APPROVED,CHANGES_REQUESTED]) {
-        nodes { author { login } submittedAt body commit { oid } comments(first:1) { nodes { replyTo { id } } } }
+      reviews(last:100, before:$before, author:$me, states:[COMMENTED,APPROVED,CHANGES_REQUESTED]) {
+        pageInfo { hasPreviousPage startCursor }
+        nodes { submittedAt body commit { oid } comments(first:1) { nodes { replyTo { id } } } }
       }
     }
   }
-}' -f owner=<owner> -f repo=<repo> -F number=<number>
+}' -f owner=<owner> -f repo=<repo> -F number=<number> -f me=<me>
 ```
+While a page holds no counted review (§1) and `hasPreviousPage` is true, repeat with `-f before=<startCursor>`.
 
 ## Review threads (§5)
 REST's `/comments` and `/reviews` don't expose `isResolved` or thread ids.

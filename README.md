@@ -19,10 +19,10 @@ Then enable whichever plugins you want:
   testing personas with review checklists, Rust tooling, the `jvm-*` skills that hold rules shared by Java,
   Kotlin and Scala, and persona commands (`/c`, `/jvm`, `/kotlin`, `/python`,
   `/rust`).
-- `language-personas-extra` — Java and Scala personas, `spring-standards` and
-  `ktor-standards`, Kotlin and Python tooling, a JVM systems mentor, a polyglot
-  tutor and `/scala`. Its skills refer to the `jvm-*` skills, so enable it with
-  `language-personas`.
+- `language-personas-extra` — Java and Scala personas with review checklists,
+  `spring-standards` and `ktor-standards`, Kotlin and Python tooling, a JVM
+  systems mentor, a polyglot tutor and `/scala`. Its skills refer to the `jvm-*`
+  skills, so enable it with `language-personas`.
 - `pr-workflow-oss` — four skills take an epic across several repos of one owner:
   `epic-plan` audits the repos and writes one reviewed plan file, `epic-file` turns
   an approved plan into an epic issue with sub-issues and "blocked by" links in each
