@@ -15,16 +15,17 @@ flag is a conflict: ask which one is meant.
    upstream, which hides pushed commits. `<remote>` is the remote that points at the repository the PR targets (`upstream`
    when it targets the parent of your fork, `origin` when it targets your own fork or repo, as for a stacked parent
    branch), so a stale fork cannot add unrelated changes. Run `git fetch <remote> <base>` and diff
-   against `<remote>/<base>` with the same fetch-and-diff mechanics as §1 step 6.
+   against `<remote>/<base>` with the same fetch-and-diff mechanics as §1 step 7.
 2. Run in the current checkout: no PR fetch. With `--uncommitted`, list untracked files from the repository root
    (`git rev-parse --show-toplevel`) with `git ls-files --others --exclude-standard`. Read each in full unless it is
    over 1 MB: list those as unreviewed in step 5. `git diff` omits untracked files; `--branch` alone ignores them.
    An empty diff means nothing to review: say so and stop.
-3. With `--branch` alone and uncommitted edits present (`git status --porcelain`), run the rest of this step in a
-   temporary `git worktree add <repo>/.claude/worktrees/review-branch HEAD` (created as in §1 step 3) and remove it
-   afterward, so edits made since the last commit stay out of delegation and `current_code`. Run §3 (repo rules and
+3. With `--branch` alone and uncommitted edits present (`git status --porcelain`), read `<sha>` with
+   `git rev-parse HEAD` in the current checkout, which may itself be a worktree. Run the rest of this step in a temporary
+   `git -C <repo> worktree add --detach <repo>/.claude/worktrees/review-branch <sha>`, excluded from git as in §1 step 3,
+   and remove it afterward, so edits made since the last commit stay out of delegation and `current_code`. Run §3 (repo rules and
    skills, language personas) against the changed files, reading them from the base where one exists, then §4 delegation
-   against the local diff, ignoring `<huntRange>`, `<head>` and team scope. Without the
+   against the local diff as a first round, ignoring `<huntRange>`, `<head>` and team scope. Without the
    Agent tool (inside a subagent), run the §4 hunt inline instead: read the diff and changed files against the §3
    guidance, verify each finding as §4 requires, and name the inline run in step 5. Take
    `current_code` from the files in the directory under review. Skip: review-mode detection, §2, the Gates, API-compatibility,

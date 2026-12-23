@@ -5,7 +5,7 @@ Summary: [SKILL.md](SKILL.md).
 
 | When the diff | Verify | Severity |
 |---|---|---|
-| Adds `as any`, `as unknown as` or `!` | No runtime value breaks the claimed type | Important |
+| Adds `as any`, `as unknown as` or `!` | A check cannot narrow the type instead, and no runtime value breaks the claim | Important |
 | Reads API, storage, URL or message data | It is validated or typed from the real contract | Important |
 | Branches on a union | A new variant cannot fall through silently | Important |
 | Adds an effect with a listener, timer, request or subscription | It cleans up, and a stale response cannot win | Important |
