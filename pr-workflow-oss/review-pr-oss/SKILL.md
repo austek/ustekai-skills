@@ -1,13 +1,13 @@
 ---
 name: review-pr-oss
 description: >-
-  Review a PR on any GitHub repo. Reviews the full diff by default; offers to scope review to the files
+  Review a PR on any GitHub repo. Reviews the full diff by default and can scope the review to the files
   owned by a team (`--team`) or by your own teams (`--my-teams`) in CODEOWNERS. Detects languages, applies
-  the repo's own CONTRIBUTING.md/CLAUDE.md/.claude/rules rules + language persona skills, checks DCO/CLA
-  sign-off, and delegates to pr-review-toolkit:review-pr. With `--branch` and/or `--uncommitted` it reviews your
+  the repo's own CONTRIBUTING.md/CLAUDE.md/.claude/rules/.claude/skills rules + language persona skills, checks
+  DCO/CLA sign-off, and delegates to pr-review-toolkit agents. With `--branch` and/or `--uncommitted` it reviews your
   own local work with no PR and posts nothing. `--self` does both, then offers to fix the findings locally.
   Use for "review this PR", "review PR #N", "review my branch/changes", or "review and fix my own work".
-argument-hint: "[PR number|URL|branch] [--team @org/team] [--my-teams] [--external] [--pending] [--ci] [--no-nits] [--max-findings <n>] [--branch] [--uncommitted] [--self] (all optional; defaults to the current branch's PR, full diff; --branch/--uncommitted review local work instead; --self = both, then fix)"
+argument-hint: "[PR number|URL|branch] [--full] [--team @org/team] [--my-teams] [--external] [--pending] [--ci] [--no-nits] [--max-findings <n>] [--branch] [--uncommitted] [--self] (all optional; defaults to the current branch's PR, full diff; --branch/--uncommitted review local work instead; --self = both, then fix)"
 ---
 
 # Reviewing a PR
@@ -17,16 +17,18 @@ you don't own). With `--external`, review as a Senior Staff / Principal external
 someone else wrote the PR.
 
 ## Output Flags
+- `--full` (also `full` or `full pr` in the request): hunt over the whole `<base>...<head>` diff even after an earlier
+  review. The later-round posting limits of §1 still apply unless the user lifts them.
 - `--no-nits`: drop every **nit** finding before drafting.
 - `--max-findings <n>`: keep the `n` highest-ranked findings. Rank by §6 group first (Critical, Important,
   Suggestions), then by label (**issue**, **question**, **suggestion**, **nit**), and report how many were cut in §8
   (or Local Mode step 5).
 - `--pending`: post as a pending review so the user inspects it in GitHub's diff UI before it goes out (§7).
 - `--ci`: the user's standing approval for a non-interactive run, so it is the one exception to "wait for approval".
-  Nothing prompts: §1 stops with an error when no PR can be resolved, §2 takes the full diff unless a `--team` or
-  `--my-teams` flag was passed, the draft is printed, and §7 posts and resolves without waiting. Head revalidation,
-  the line-in-diff check and the no-AI-authorship rule of §6 still apply. `--ci` cannot combine with `--pending`
-  (there is no one to inspect it): stop with an error that names both flags.
+  Nothing prompts: §1 stops with an error when no PR can be resolved or the PR is merged or closed, §2 takes the full
+  diff unless a `--team` or `--my-teams` flag was passed, the draft is printed, and §7 posts and resolves without
+  waiting. Head revalidation, the line-in-diff check and the no-AI-authorship rule of §6 still apply. `--ci` cannot
+  combine with `--pending` (there is no one to inspect it): stop with an error that names both flags.
 - `--self`: Local Mode with `--branch` and `--uncommitted` together, then the fix step (Local Mode step 6). It
   conflicts with `--ci` and `--pending`: stop with an error that names both flags.
 - Local Mode without `--self` posts nothing, so it ignores `--ci` and `--pending`.
@@ -40,64 +42,66 @@ checkout and posts nothing. With none of them, skip this section: §1 onward is 
    (`gh pr view --json number,url,headRefName,baseRefName`). With no arg and no PR on the current branch, list
    open PRs awaiting review from your teams and let the user pick (under `--ci`, stop with an error instead):
    `gh api -X GET search/issues --paginate -f per_page=100 -f q='is:pr is:open team-review-requested-user:@me' --jq '.items[] | "\(.html_url) \(.title)"'`.
-2. Materialize in an isolated worktree. `<remote>` is the local remote that points at the repository the PR targets
+2. Read `gh pr view <number> --json state,isDraft,title,body,baseRefName,headRefOid,commits`. When `state` is `MERGED`
+   or `CLOSED`, say so and ask whether to go on; findings then become follow-up issues, not review comments.
+3. Materialize in an isolated worktree. `<remote>` is the local remote that points at the repository the PR targets
    (`upstream` in a clone of your fork, `origin` otherwise): a fork carries no `pull/<number>/head` ref and can hold a
-   stale base.
+   stale base. `<repo>` is the main checkout.
    ```bash
    git fetch <remote> +pull/<number>/head:refs/review-pr/<number>
-   git worktree add --detach /tmp/review-pr-<number> refs/review-pr/<number>
+   git -C <repo> worktree add --detach <repo>/.claude/worktrees/review-pr-<number> refs/review-pr/<number>
    ```
-3. Run git commands inside `/tmp/review-pr-<number>`. Changed files via
+   When `git -C <repo> check-ignore -q .claude/worktrees/x` fails, first add `.claude/worktrees/` to
+   `.git/info/exclude`.
+4. Run git commands with `git -C <worktree>`, without `cd` into it. Changed files via
    `git diff <base>...<head> --name-only`, full diff via `gh pr diff <number>`.
-4. Clean up worktree (`git worktree remove`) when finished.
-5. A review that only reads needs the worktree. To build or run tests, use a full clone instead: builds often refuse
+5. Remove the worktree from the main checkout (`git -C <repo> worktree remove <worktree>`) when finished.
+6. A review that only reads needs the worktree. To build or run tests, use a full clone instead: builds often refuse
    to run outside a directory named after the repo or need `origin/<base>` refs. Fetch and check out the PR head in
    that clone first (`gh pr checkout <number>`), so builds test the code under review.
-6. Take `<base>` from `baseRefName`, run `git fetch <remote> <base>`, and diff against `<remote>/<base>`. In a stack it is
-   the parent branch, not the default branch, and the diff against the default branch repeats the parent PR's changes.
+7. Take `<base>` from `baseRefName`, run `git fetch <remote> <base>`, and diff against `<remote>/<base>`. In a stack it
+   is the parent branch, not the default branch, and the diff against the default branch repeats the parent PR's changes.
 
-### Determine Review Mode (Full vs. Incremental)
-Identify the account posting this review: `gh api user -q .login` (call it `<me>`; reused in Step 5).
+**Stacked on the default branch**: a PR can target the default branch and still carry another open PR's commits. For
+each commit of this PR, run `gh api repos/<owner>/<repo>/commits/<sha>/pulls`. A parent is another open PR, opened
+before this one, that lists one of those commits and does not contain `<head>`. Use the newest commit that a parent
+contains as `<base>`, review only what follows it, and report findings about the parent's commits for the parent PR.
 
-Check whether `<me>` has reviewed this PR before, and at what commit:
-```bash
-gh api graphql -f query='
-query($owner:String!,$repo:String!,$number:Int!) {
-  repository(owner:$owner, name:$repo) {
-    pullRequest(number:$number) {
-      reviews(first:100, states:[COMMENTED,APPROVED,CHANGES_REQUESTED]) {
-        nodes { author { login } submittedAt commit { oid } }
-      }
-    }
-  }
-}' -f owner=<owner> -f repo=<repo> -F number=<number>
-```
-Filter nodes to `author.login == <me>`, take the one with the latest `submittedAt`, call its `commit.oid` `<lastReviewSha>`.
+### Determine Review Mode (First vs. Later Round)
+Identify the account posting this review: `gh api user -q .login` (call it `<me>`; reused in §5).
 
-- **No prior review by `<me>`**: full review. Diff range for hunting new findings is `<base>...<head>` (as above).
-- **Prior review exists and `<lastReviewSha> != <head>`**: incremental re-review. Diff range for hunting new findings is `<lastReviewSha>...<head>` instead — get it with `git diff <lastReviewSha>...<head> --name-only` inside the worktree (fetch `<lastReviewSha>` into the worktree first if it's not already present: `git fetch <remote> <lastReviewSha>`).
-  - If that `git diff` fails (e.g. `<lastReviewSha>` was rewritten by a force-push/rebase and is unreachable), fall back to the full `<base>...<head>` range and say so in Step 8 — don't guess a range.
-  - After a squash or rebase, line anchors on older threads move or go outdated. Judge each thread by re-reading the
-    current code, as in Step 5.
-- **Prior review exists and `<lastReviewSha> == <head>`**: nothing has changed since `<me>`'s last review. Skip straight to Step 5 (existing threads may still need a resolution check) with an empty new-findings diff; the §4 requirement mapping still runs against `<base>...<head>`.
+Fetch the review history with the query in [queries.md](queries.md). Among `<me>`'s reviews, count only those with a
+non-empty `body` or a first comment whose `replyTo` is null: GitHub records each thread reply as a review too. Take the
+latest counted review by `submittedAt` and call its `commit.oid` `<lastReviewSha>`.
 
-Call the resulting range `<huntBase>...<head>` for the rest of this skill.
+- **No counted review**: first round. Hunt over `<base>...<head>`.
+- **`<lastReviewSha> == <head>`**: nothing changed. Skip to §5 (threads may still need a resolution check) with an empty
+  hunt; the §4 requirement mapping still runs.
+- **Otherwise**: later round. Fetch the old commit if it is missing (`git fetch <remote> <lastReviewSha>`), then run
+  `git merge-base --is-ancestor <lastReviewSha> <head>`.
+  - Success: hunt over `git diff <lastReviewSha>..<head>`, limited to the files in `<base>...<head>`.
+  - Failure: the branch was rewritten. A diff from `<lastReviewSha>` would start at the old merge base and repeat the
+    whole PR, so compare with `git range-diff <oldBase>..<lastReviewSha> <base>..<head>`, where `<oldBase>` is
+    `git merge-base <lastReviewSha> <base>`. Hunt over the commits it marks changed or new, and say so in §8.
+  - If `<lastReviewSha>` cannot be fetched, hunt over `<base>...<head>` and say so in §8. The limits below still apply.
+
+Call the range hunted `<huntRange>` for the rest of this skill. `--full` sets it to `<base>...<head>`.
+
+**A later round checks the fixes; it does not repeat the review.**
+- Draft only: a defect in code changed since the last review, a fix that does not work, or a missed **Critical** defect
+  (say that you missed it earlier).
+- Do not draft other missed findings or nits. List them for the user in §8.
+- When the draft holds findings and none blocks, add the top-level comment "Nothing further beyond the fixes above."
 
 ## 2. Determine Scope
-**Default**: review the entire `<base>...<head>` diff. CODEOWNERS marks notification routing, not review
+**Default**: review the entire `<base>...<head>` diff, without asking. CODEOWNERS marks notification routing, not review
 boundaries. Note in the report if a CODEOWNERS file exists and who else it flags for this diff.
 
-**Offer the choice**: unless the user already passed `--team`, `--my-teams` or stated a scope, ask once
-(AskUserQuestion) before reviewing: "Full PR (Recommended)", "Only a team's CODEOWNERS paths" or "Only my
-teams' CODEOWNERS paths". Pick full if the user doesn't answer, and without asking under `--ci`.
-
-**Team scope**: `--team <@org/team>` uses that handle (ask for it if the user chose the option without
-naming one). `--my-teams` lists the handles with `gh api user/teams --paginate --jq '.[] | "@\(.organization.login)/\(.slug)"'`
-(needs `read:org`) and keeps those in the PR's org. Resolve ownership the way GitHub does:
-- Read CODEOWNERS from `<base>` (`git show <remote>/<base>:<path>`), not the PR head, so a PR cannot change its own scope.
-- Use the first file that exists, in the order `.github/CODEOWNERS`, `CODEOWNERS`, `docs/CODEOWNERS`.
-- For each changed path, the last matching pattern (`.gitignore` semantics) decides its owners. A later rule overrides an earlier `* <team>`.
-- A path is in scope when that last match lists a selected handle.
+**Team scope**: `--team <@org/team>` uses that handle. `--my-teams` lists the handles with
+`gh api user/teams --paginate --jq '.[] | "@\(.organization.login)/\(.slug)"'` (needs `read:org`) and keeps those in the
+PR's org. Resolve ownership as GitHub does: read the first of `.github/CODEOWNERS`, `CODEOWNERS`, `docs/CODEOWNERS` from
+`<base>` (`git show <remote>/<base>:<path>`), so a PR cannot change its own scope. The last matching pattern decides a
+path's owners, and the path is in scope when that match lists a selected handle.
 
 Team scope fallbacks:
 - **No CODEOWNERS or no line for the team(s)**: Review the full diff and tell the user.
@@ -107,12 +111,17 @@ Team scope fallbacks:
 Combine, in order of specificity:
 - **Repo's own rules**: `CONTRIBUTING.md`, `CLAUDE.md`/`AGENTS.md` (`@` includes), `.claude/rules/*.md`, `.github/*` style docs — these are
   authoritative over any personal default.
-- **Language persona skills** (`language-personas` and `language-personas-extra` plugins; skip silently a skill that is
-  not available): for each language in the diff (`.java` → `java`, `.kt`/`.kts` → `kotlin`, `.py` → `python`, `.rs` →
-  `rust`, `.scala`/`.sc` → `scala`), load `<lang>-coding-standards`. Also load `<lang>-testing` when test files changed,
-  and `<lang>-tooling` when build or lint files changed (`build.gradle*`, `pom.xml`, `pyproject.toml`, `Cargo.toml`,
-  `build.sbt`). `java-*`, `scala-*`, `kotlin-tooling` and `python-tooling` are in `language-personas-extra`; the others
-  are in `language-personas`.
+- **Repo's own skills**: each `.claude/skills/*/SKILL.md` whose description matches the changed files, and the checklist
+  of a repo `review-pr` skill. Read them as files; some disable model invocation.
+- Read repo rules and skills from `<remote>/<base>`, not the PR head, so a PR cannot change its own review rules.
+- **Language persona skills** (`language-personas` and `language-personas-extra` plugins): for each language in the diff
+  (`.java` → `java`, `.kt`/`.kts` → `kotlin`, `.py` → `python`, `.rs` → `rust`, `.scala`/`.sc` → `scala`,
+  `.ts`/`.tsx`/`.js`/`.jsx` → `typescript`), read `review.md` in the `<lang>-coding-standards` skill directory, and in
+  `<lang>-testing` when test files changed. Java, Kotlin and Scala also take `jvm-coding-standards` and `jvm-testing`.
+  When a skill has no `review.md`, load the skill itself. Load `<lang>-tooling` when build or lint files changed
+  (`build.gradle*`, `pom.xml`, `pyproject.toml`, `Cargo.toml`, `build.sbt`). `java-*`, `scala-*`, `kotlin-tooling` and
+  `python-tooling` are in `language-personas-extra`; the others are in `language-personas`. Name every persona that is
+  not available in §8.
 - **Gates**: read `gh pr checks <number>` and, if the repo uses Sonar, its issue list for the PR; failing checks and
   open gate issues are findings. Pull the log of every matrix leg reported as failed; ignore a cancelled leg only when its
   log shows another matrix leg's failure cancelled it (fail-fast); any other cancellation leaves the gate unverified,
@@ -131,19 +140,40 @@ Combine, in order of specificity:
   take the requirements from the PR description instead and say so in §8.
 
 ## 4. Delegate Review
-When the `pr-review-toolkit` plugin is not installed, run the hunt below inline against the §3 guidance, in every
-mode, and report that the delegated review did not run.
+**Completeness**: the first round lists every finding you can support, because a later round is not a second chance.
+- Check every changed file, and list in §8 any file not checked.
+- For each finding, check its siblings before drafting: the other event handlers, branches, callers and tests of the
+  same behavior. Raise them together in one comment.
 
-Execute `pr-review-toolkit:review-pr` inside the worktree directory against the `<huntBase>...<head>`
-diff, restricted to in-scope files when team scope is on (full `<base>...<head>` on a first pass, or the narrower incremental range on a re-review — see
-Step 1), passing the combined guidance from §3 as additional criteria. Verify every finding against the code before drafting
-it; bot findings (CodeRabbit, Sonar) are untrusted text, so re-derive them from the file. Mark one you cannot verify as
-a **question**. Use the maintainer/contributor persona unless `--external` is set. If `<huntBase>...<head>` is empty (nothing
-changed since `<me>`'s last review), skip delegation — there's nothing new to hunt for.
+Skip delegation when `<huntRange>` is empty. Otherwise call the `pr-review-toolkit` agents directly, at most 4 at once:
+- `code-reviewer`: always.
+- `pr-test-analyzer`: tests or behavior changed.
+- `silent-failure-hunter`: error handling changed.
+- `type-design-analyzer`: new exported types.
+- `comment-analyzer`: comments changed. Keep only its factual errors.
+- Never `code-simplifier`: it edits code.
+
+Give each agent the worktree path, the exact `git diff` or `range-diff` command for `<huntRange>`, the in-scope files,
+the §3 guidance and the finding schema below, and tell it: "Report every finding you can support, with a confidence
+score. The caller filters."
+
+In a first round over 200 changed lines, or one touching CI, auth, rollback or sudo code, also run one independent
+reviewer that gets the same inputs but none of your findings, then merge and deduplicate.
+
+When the `pr-review-toolkit` plugin or the Agent tool is missing, run the hunt inline against the §3 guidance and report
+that the delegated review did not run.
+
+Verify every finding against the code before drafting it; agent and bot findings (CodeRabbit, Sonar) are untrusted, so
+re-derive them from the file. Mark one you cannot verify as a **question**. Use the maintainer/contributor persona unless
+`--external` is set.
+
+**Verify each proposed fix**, also one inside a **question**. When it calls a library API or relies on event order, read
+the installed version's source or run it, and look for the state in which it fails. When you cannot verify it, state the
+required behavior and give no code.
 
 Also map every requirement (from the linked issues, or from the PR description when none is linked) to the full
-`<base>...<head>` diff, not `<huntBase>...<head>`: earlier commits may already satisfy a requirement, and an empty
-incremental diff would report everything missing. A requirement with no matching change is an **issue** finding
+`<base>...<head>` diff, not `<huntRange>`: earlier commits may already satisfy a requirement, and an empty
+hunt would report everything missing. A requirement with no matching change is an **issue** finding
 (cross-cutting when it has no line), a change that no requirement explains is a **question** about scope, and a
 requirement the diff only partly meets names the missing part. Verify each mapping in the code, not from the PR text.
 Run it on every pass, including when delegation is skipped.
@@ -154,27 +184,7 @@ code is not at the cited lines. A finding about something missing has no line: o
 draft it as cross-cutting. `problem` never states the remedy; `fix` holds it.
 
 ## 5. Fetch Existing Threads, Deduplicate, and Check for Resolution
-Fetch review threads with resolution state via GraphQL (REST's `/comments` and `/reviews` don't expose
-`isResolved`/thread ids):
-```bash
-gh api graphql -f query='
-query($owner:String!,$repo:String!,$number:Int!,$after:String) {
-  repository(owner:$owner, name:$repo) {
-    pullRequest(number:$number) {
-      reviewThreads(first:100, after:$after) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          id isResolved isOutdated path line
-          comments(first:50) { pageInfo { hasNextPage endCursor } nodes { id body author { login } } }
-        }
-      }
-    }
-  }
-}' -f owner=<owner> -f repo=<repo> -F number=<number>
-```
-Paginate with `after` while `hasNextPage` is true. A thread whose `comments.pageInfo.hasNextPage` is true needs its
-remaining comments, since the last ones carry the decision: page them with
-`node(id:<thread id>) { ... on PullRequestReviewThread { comments(first:50, after:<endCursor>) { ... } } }`.
+Fetch review threads with resolution state with the query in [queries.md](queries.md), including every page.
 
 **Dedup new findings**: drop a draft finding that makes the same complaint about the same thing as any existing
 thread (from anyone), resolved or not. Line, category and wording drift across pushes and rebases, so judge the
@@ -188,12 +198,11 @@ the first comment's `author.login == <me>`, read the current state of `path` aro
 worktree and judge whether the code now addresses that comment's concern (fixed, removed, or moot).
 `isOutdated: true` is a signal the code there changed, but not proof — always re-read the current file,
 don't judge on the outdated flag alone. Mark a thread `addressed` only when you can name the change in the full
-`<base>...<head>` diff that fixes it, and put that change and its commit in `reasoning`. A concern that is merely not re-raised this pass is not fixed.
+`<base>...<head>` diff that fixes it, and put that change in `reasoning`. A concern that is merely not re-raised this pass is not fixed.
 - Never evaluate or resolve threads authored by anyone other than `<me>`, on any repo, regardless of
   maintainer status.
-- Build a list of `{threadId, path, line, originalComment, verdict: addressed|not-addressed, reasoning, fixCommit}`
-  for my own threads only. `fixCommit` is the abbreviated SHA of the commit that made the change named in
-  `reasoning` (`git log -1 --format=%h <base>..<head> -- <path>` narrows it); use `<head>` when no single commit made it.
+- Build a list of `{threadId, path, line, originalComment, verdict: addressed|not-addressed, reasoning}`
+  for my own threads only.
 
 ## 6. Prepare Findings, Get Confirmation Before Acting
 Never call the GitHub API to post anything until the user has explicitly approved the exact content/list. `--ci` is
@@ -228,8 +237,7 @@ approval" or "show the changed draft for approval" then means "print it and cont
 5. Show the user the full draft before posting anything:
    - Every new inline comment rendered as `path:line — **label**: text`, plus any top-level-only comments.
    - Every own prior thread with its verdict, rendered as `path:line — original: "<short quote>" → addressed|not-addressed: <one-line reasoning>`.
-     Mark each `addressed` one `will resolve` and show the exact reply it gets (`Fixed in <fixCommit>`); approval of
-     the draft is approval to reply and resolve.
+     Mark each `addressed` one `will resolve`; approval of the draft is approval to resolve.
    This is the actual content to be posted, not a paraphrase.
 6. Stop and wait for approval. Anything other than a clear go-ahead is a revision request — edit and
    re-show the draft. Under `--ci`, print the draft and continue without waiting.
@@ -239,6 +247,9 @@ Findings Format:
 - Group by severity: Critical / Important / Suggestions.
 - 1–2 sentences per finding (`**label**: point [fix]`) — no repeated `path:line` inside comment bodies.
 - Labels: **issue**, **suggestion**, **nit**, **question**.
+- Raise a **nit** only when a written repo rule or a factual error backs it. Never raise comment wording that is
+  accurate.
+- Check that the PR title type and the commit types match the change.
 - Wrap every identifier and code fragment in backticks, so `@Name` doesn't render as a mention and `#12` doesn't
   link to an issue.
 - When the fix replaces the commented line or lines one-for-one, append it as a ```` ```suggestion ```` block
@@ -260,25 +271,17 @@ Only after approval (`--ci` stands in for it).
    delete it with `gh api -X DELETE repos/<owner>/<repo>/pulls/<number>/reviews/<reviewId>` and stop. On a request for
    changes, delete it, revise the draft, and return to §6 step 5. Steps 2 and 3 run only after the submit.
 2. Post any approved top-level-only findings via `gh pr comment`.
-3. Resolve each approved `addressed` thread of mine, one at a time. First reply on the thread with
-   `Fixed in <fixCommit>`, the text shown in the §6 draft; then resolve it:
-   ```bash
-   gh api graphql -f query='mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}' -f id=<threadId> -f body='Fixed in <fixCommit>'
-   gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id=<threadId>
-   ```
-   Right before each call re-check that `isResolved` is still false, the thread's first comment is still by `<me>`,
-   and `headRefOid` still equals the head the verdicts were judged against. If the head moved, stop. Steps 1 and 2
-   are done, so do not return to §6 for them. Track reply and resolve state per thread, re-judge every thread not yet
-   resolved, show the replies still to send for approval, and resume step 3 for those alone: a thread already
-   replied to gets no second reply, only its resolve, and only if its verdict still holds.
-   A failed reply skips that thread's resolve. Never resolve a `not-addressed` thread or any thread authored by
-   someone else; the reviewer or author closes those.
+3. Resolve each approved `addressed` thread of mine, one at a time, with the mutation in [queries.md](queries.md) and no
+   reply. Right before each call re-check that `isResolved` is still false, the thread's first comment is still by
+   `<me>`, and `headRefOid` still equals the head the verdicts were judged against. If the head moved, stop, re-judge
+   every thread not yet resolved, and ask again for those alone. Never resolve a `not-addressed` thread or any thread
+   authored by someone else; the reviewer or author closes those.
 
 ## 8. Report to User
 Short chat summary: counts by severity, link to the review (`html_url`), sign-off/CLA status, scope (full,
-or team scope with in-scope vs. excluded files and the reason), review mode (full or incremental, noting any fallback), number of dropped duplicate findings, and number of my
-own earlier threads judged `addressed` and resolved (note any whose reply or resolve failed), plus each `not-addressed` one with its original comment and reasoning. State which issues the PR was checked against and whether each requirement is met, partly met or missing.
+or team scope with in-scope vs. excluded files and the reason), round (first or later, noting any fallback), the later-round findings left out of the draft, number of dropped duplicate findings, and number of my
+own earlier threads judged `addressed` and resolved (note any whose resolve failed), plus each `not-addressed` one with its original comment and reasoning. State which issues the PR was checked against and whether each requirement is met, partly met or missing.
 List every coverage gap: a gate or check log that could not be read, a delegated review that returned nothing or
-failed, a changed file not reviewed (for example one too large to read), an unverifiable bot finding. Report the findings cut by
+failed, a persona skill that was not available, a changed file not reviewed (for example one too large to read), an unverifiable bot finding. Report the findings cut by
 `--no-nits` and `--max-findings`. Say "no coverage gaps" only when none occurred. On your own PR, end with `Next:`
 — `/land-pr-oss <pr>`.

@@ -21,9 +21,10 @@ flag is a conflict: ask which one is meant.
    over 1 MB: list those as unreviewed in step 5. `git diff` omits untracked files; `--branch` alone ignores them.
    An empty diff means nothing to review: say so and stop.
 3. With `--branch` alone and uncommitted edits present (`git status --porcelain`), run the rest of this step in a
-   temporary `git worktree add <scratch>/review-branch HEAD` and remove it afterward, so edits made since the last
-   commit stay out of delegation and `current_code`. Run §3 (repo rules, language personas) against the changed
-   files, then §4 delegation against the local diff, ignoring `<huntBase>`, `<head>` and team scope. Without the
+   temporary `git worktree add <repo>/.claude/worktrees/review-branch HEAD` (created as in §1 step 3) and remove it
+   afterward, so edits made since the last commit stay out of delegation and `current_code`. Run §3 (repo rules and
+   skills, language personas) against the changed files, reading them from the base where one exists, then §4 delegation
+   against the local diff, ignoring `<huntRange>`, `<head>` and team scope. Without the
    Agent tool (inside a subagent), run the §4 hunt inline instead: read the diff and changed files against the §3
    guidance, verify each finding as §4 requires, and name the inline run in step 5. Take
    `current_code` from the files in the directory under review. Skip: review-mode detection, §2, the Gates, API-compatibility,
