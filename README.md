@@ -15,8 +15,8 @@ maps what you are doing to the right skill, plus pros and cons per plugin.
 
 Then enable whichever plugins you want:
 
-- `language-personas` — Kotlin, Python and Rust coding-standards and testing
-  personas, Rust tooling, the `jvm-*` skills that hold rules shared by Java,
+- `language-personas` — Kotlin, Python, Rust and TypeScript coding-standards and
+  testing personas with review checklists, Rust tooling, the `jvm-*` skills that hold rules shared by Java,
   Kotlin and Scala, and persona commands (`/c`, `/jvm`, `/kotlin`, `/python`,
   `/rust`).
 - `language-personas-extra` — Java and Scala personas, `spring-standards` and
@@ -36,7 +36,8 @@ Then enable whichever plugins you want:
   you cannot push, it works from your fork with one PR per issue, and asks before
   it creates the fork or opens the PR, and before it comments where you cannot triage. Each run ends with the next
   step. It also covers open/review/land for a PR on a personal or open-source repo
-  (`review-pr-oss` loads the persona skills available from `language-personas`
+  (`review-pr-oss` reviews the whole diff once, limits later rounds to the
+  fixes, and loads the review checklists available from `language-personas`
   and `language-personas-extra`; `/review-pr-oss --self` reviews your branch and working tree, then fixes the
   findings you pick without committing or pushing, and `/create-pr-oss` runs it before the first push),
   and babysit your open PRs across a repo, user, or org (`/babysit-pr-oss`,

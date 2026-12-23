@@ -6,8 +6,8 @@
   "plugins": [
     {
       "name": "language-personas",
-      "description": "Kotlin, Python and Rust coding-standards and testing personas, Rust tooling, and the shared JVM base skills.",
-      "version": "1.4.0",
+      "description": "Kotlin, Python, Rust and TypeScript coding-standards and testing personas with review checklists, Rust tooling, and the shared JVM base skills.",
+      "version": "1.5.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
@@ -18,7 +18,8 @@
         "./python-coding-standards", "./python-testing",
         "./rust-coding-standards", "./rust-testing", "./rust-tooling",
         "./kotlin-coding-standards", "./kotlin-testing",
-        "./jvm-coding-standards", "./jvm-testing", "./jvm-tooling"
+        "./jvm-coding-standards", "./jvm-testing", "./jvm-tooling",
+        "./typescript-coding-standards", "./typescript-testing"
       ],
       "commands": ["./persona-commands/c.md", "./persona-commands/jvm.md", "./persona-commands/kotlin.md", "./persona-commands/python.md", "./persona-commands/rust.md"]
     },
