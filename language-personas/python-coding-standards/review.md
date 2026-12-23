@@ -4,7 +4,7 @@ For reviewing a diff. Skip what the repo's linters and type checker report. Rule
 
 | When the diff | Verify | Severity |
 |---|---|---|
-| Catches an exception | It is handled, re-raised with its original traceback, or translated with `from`; an undocumented fallback value cannot read as success | Critical |
+| Catches an exception | It is handled, re-raised with its original traceback, or translated with `from`; no unexpected failure reads as success; an intentional degraded fallback is observable and documented (a documented absent optional resource is not degraded) | Critical |
 | Builds SQL, a path, a shell command or a URL | Untrusted input is bound or validated, with no `shell=True` on it | Critical |
 | Loads `pickle`, `yaml.load`, `eval` or an archive | The source is trusted, or a safe loader and path check are used | Critical |
 | Adds a mutable default or module-level state | Calls and requests cannot leak state into each other | Important |
