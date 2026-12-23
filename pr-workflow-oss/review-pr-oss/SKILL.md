@@ -93,7 +93,8 @@ latest counted review by `submittedAt` and call its `commit.oid` `<lastReviewSha
     whole PR, so compare with `git range-diff <oldBase>..<lastReviewSha> <base>..<head>`, where `<oldBase>` is
     `git merge-base <lastReviewSha> <base>`. Hunt over the commits it marks changed or new, and say so in §8.
     `range-diff` skips merge commits, so also hunt over the conflict resolutions and merge-only edits shown by
-    `git log --remerge-diff --merges <base>..<head>`.
+    `git log --remerge-diff --merges <base>..<head>`. That command skips octopus merges (three or more parents), so
+    also read `git log -m -p --min-parents=3 <base>..<head>`.
   - If `<lastReviewSha>` cannot be fetched, hunt over `<base>...<head>` and say so in §8. The limits below still apply.
 
 Call the range hunted `<huntRange>` for the rest of this skill. `--full` sets it to `<base>...<head>`.
