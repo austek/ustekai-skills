@@ -12,7 +12,7 @@ tags: [assertj, extracting, collections, readability]
 
 `extracting` accepts a method reference or a string property name (`extracting("sku")`, resolved via reflection) and can take multiple extractors at once, in which case the result is a stream of tuples asserted with `containsExactly(tuple("sku-1", 2), tuple("sku-2", 1))`. Use the method-reference form by default — it's compiler-checked and refactor-safe; reach for the string form only when the property isn't accessible as a method reference (a nested path AssertJ resolves reflectively).
 
-This is the collection-focused counterpart to `mockito-argument-captor`'s reasoning: extracting the fields that matter and asserting on those directly is preferable to constructing a fully-specified expected object just to satisfy an equality check, whether the source is a captured mock argument or a collection under test.
+This is the collection-focused counterpart to the reasoning of `mockito-argument-captor` in `java-testing`: extracting the fields that matter and asserting on those directly is preferable to constructing a fully-specified expected object just to satisfy an equality check, whether the source is a captured mock argument or a collection under test.
 
 ## Bad Example
 ```java

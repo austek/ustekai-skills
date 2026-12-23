@@ -9,7 +9,7 @@ paths:
 
 # Kotlin Testing
 
-Test rules for Kotlin and coroutines. Load with [jvm-testing](../jvm-testing/SKILL.md) for Testcontainers rules and [java-testing](../java-testing/SKILL.md) for JUnit 5, AssertJ and parameterized-test rules, which apply unchanged.
+Test rules for Kotlin and coroutines. Load with [jvm-testing](../jvm-testing/SKILL.md) for JUnit 5, AssertJ, parameterized-test and Testcontainers rules, which apply unchanged.
 
 ## Categories
 

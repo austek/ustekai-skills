@@ -1,6 +1,6 @@
 # Kotlin test review checklist
 
-For reviewing changed tests, together with the [Java test checklist](../java-testing/review.md). Rules with examples: [SKILL.md](SKILL.md).
+For reviewing changed tests, together with the [JVM test checklist](../jvm-testing/review.md). Rules with examples: [SKILL.md](SKILL.md).
 
 | When a test | Verify | Severity |
 |---|---|---|

@@ -211,5 +211,5 @@ Target JDK 21 as the minimum and JDK 25 (the current LTS) as the preferred basel
 ## See Also
 - [Review checklist](review.md): use it to review a diff
 
-- [java-testing](../java-testing/SKILL.md) - Test-writing best practices for JUnit 5, AssertJ, Mockito, and Testcontainers
+- [java-testing](../java-testing/SKILL.md) - Mockito, fixtures and test doubles; [jvm-testing](../jvm-testing/SKILL.md) covers JUnit 5, AssertJ, parameterized tests and Testcontainers
 - [java-tooling](../java-tooling/SKILL.md) - Static analysis, CI quality gate, and formatting rules

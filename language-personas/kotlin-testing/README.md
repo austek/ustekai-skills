@@ -1,6 +1,6 @@
 # Kotlin Testing
 
-Test-writing practices for Kotlin and coroutines, designed for AI agents and LLMs. JUnit 5, AssertJ and parameterized-test rules from [java-testing](../java-testing/SKILL.md) apply unchanged; Testcontainers rules are in [jvm-testing](../jvm-testing/SKILL.md).
+Test-writing practices for Kotlin and coroutines, designed for AI agents and LLMs. JUnit 5, AssertJ, parameterized-test and Testcontainers rules from [jvm-testing](../jvm-testing/SKILL.md) apply unchanged.
 
 ## Overview
 

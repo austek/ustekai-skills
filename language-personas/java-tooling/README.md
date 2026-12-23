@@ -53,7 +53,7 @@ Build configuration and dependency management rules moved to `jvm-tooling`.
 ## Related
 
 - [java-coding-standards](../java-coding-standards/README.md) - General Java coding standards and best practices
-- [java-testing](../java-testing/README.md) - Test-writing best practices for JUnit 5, AssertJ, Mockito, and Testcontainers
+- [java-testing](../java-testing/README.md) - Mockito, fixtures and test doubles; [jvm-testing](../jvm-testing/README.md) covers JUnit 5, AssertJ, parameterized tests and Testcontainers
 
 ## Usage
 

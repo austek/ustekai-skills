@@ -79,4 +79,4 @@ tasks.check {
 
 - [jvm-tooling](../jvm-tooling/SKILL.md) - Gradle/Maven build and dependency rules shared by Java, Kotlin and Scala
 - [java-coding-standards](../java-coding-standards/SKILL.md) - General Java coding standards and best practices
-- [java-testing](../java-testing/SKILL.md) - Test-writing best practices for JUnit 5, AssertJ, Mockito, and Testcontainers
+- [java-testing](../java-testing/SKILL.md) - Mockito, fixtures and test doubles; [jvm-testing](../jvm-testing/SKILL.md) covers JUnit 5, AssertJ, parameterized tests and Testcontainers

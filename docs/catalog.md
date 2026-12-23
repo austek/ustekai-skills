@@ -71,7 +71,7 @@ flowchart TD
 
 | Name | Type | Use when |
 |---|---|---|
-| `java-coding-standards`, `java-testing`, `java-tooling` | skill | Writing or reviewing Java; JUnit 5, Mockito, AssertJ; Gradle or Maven, static analysis |
+| `java-coding-standards`, `java-testing`, `java-tooling` | skill | Writing or reviewing Java; Mockito and test fixtures; Gradle or Maven, static analysis |
 | `kotlin-coding-standards`, `kotlin-testing`, `kotlin-tooling` | skill | Kotlin code, tests, Gradle and static analysis |
 | `jvm-coding-standards`, `jvm-testing`, `jvm-tooling` | skill | Rules shared by Java, Kotlin and Scala: virtual threads, thread safety, Jackson, serialization, shared test and build practice |
 | `spring-standards` | skill | Spring Boot services in Java or Kotlin: typed config, transactions, validation, Problem Details, JPA |
@@ -84,7 +84,7 @@ flowchart TD
 | `polyglot-tutor` | skill | Learning Rust or Python through exercises and compiler or traceback errors |
 | `/jvm`, `/kotlin`, `/scala`, `/python`, `/rust`, `/c` | command | Switch the session into a Principal Engineer persona for that language |
 
-Choose a skill when you want rules applied automatically by context. Choose a command when you want to force the persona for the whole session. `/c` is command-only: no C skills exist. Persona commands other than `/jvm` and `/kotlin` defer to the `# Code` section of your own `CLAUDE.md`, so they do little without one.
+Choose a skill when you want rules applied automatically by context. Choose a command when you want to force the persona for the whole session. `/c` is command-only: no C skills exist. `/c` loads no skill, so it does little without a `# Code` section in your own `CLAUDE.md`.
 
 ## PR workflow
 
