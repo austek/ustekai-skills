@@ -53,9 +53,9 @@ class CustomerRepositoryTest extends PostgresIntegrationTest { /* reuses POSTGRE
 ```
 
 ## Notes
-- Each test still needs data isolation (a per-test schema, transaction rollback, or explicit cleanup) — a shared container is not a shared, safely-mutable fixture (`fixtures-avoid-shared-mutable-fixtures` applies to container-backed state too).
+- Each test still needs data isolation (a per-test schema, transaction rollback, or explicit cleanup) — a shared container is not a shared, safely-mutable fixture (`fixtures-avoid-shared-mutable-fixtures` in `java-testing` applies to container-backed state too).
 - `withReuse(true)` requires `testcontainers.reuse.enable=true` to be set explicitly; without it, the flag is silently ignored and the container stops as normal.
-- The singleton pattern via a `static` field composes with `fixtures-test-instance-per-method-default`: the container is `static` deliberately (genuinely expensive, shared, and — given per-test data isolation — safe to share), the exception the rule anticipates.
+- The singleton pattern via a `static` field composes with `fixtures-test-instance-per-method-default` in `java-testing`: the container is `static` deliberately (genuinely expensive, shared, and — given per-test data isolation — safe to share), the exception the rule anticipates.
 
 ## References
 - [Testcontainers — Singleton Containers](https://java.testcontainers.org/test_framework_integration/manual_lifecycle_control/#singleton-containers)

@@ -26,7 +26,7 @@ flowchart TD
     C -->|Kotlin| L1["kotlin + jvm: kotlin-*, ktor-standards, /kotlin"]
     C -->|Java| L5["java + jvm: java-*"]
     C -->|Scala| L7["scala + jvm: scala-*, /scala"]
-    C -->|Spring| L6["jvm: spring-standards, jvm-*, /jvm"]
+    C -->|Spring| L6["jvm + java or kotlin: spring-standards, jvm-*, /jvm"]
     C -->|Python| L2["python: python-*, /python"]
     C -->|Rust| L3["rust: rust-*, /rust"]
     C -->|TypeScript / React| L8["typescript: typescript-coding-standards, typescript-testing"]

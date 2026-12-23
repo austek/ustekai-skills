@@ -3,6 +3,10 @@
   "name": "ustekai-skills",
   "description": "Personal Claude Code skills and commands: language personas, PR workflow, architecture, productivity, and dev-utility skills.",
   "owner": { "name": "austek" },
+  "renames": {
+    "language-personas": null,
+    "language-personas-extra": null
+  },
   "plugins": [
     {
       "name": "jvm",

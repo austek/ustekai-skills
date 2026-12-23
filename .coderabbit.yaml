@@ -28,6 +28,7 @@ reviews:
       instructions: |
         When this PR changes files here, .claude-plugin/marketplace.json must bump this plugin's version in the
         same PR (minor for new behavior or defaults, patch for fixes). Flag the PR when it does not.
+        language-personas/ holds several plugins: bump each one that lists a changed skill or links to a changed file.
     - path: "pr-workflow-oss/.claude-plugin/plugin.json"
       instructions: |
         The version must equal the pr-workflow-oss version in .claude-plugin/marketplace.json.

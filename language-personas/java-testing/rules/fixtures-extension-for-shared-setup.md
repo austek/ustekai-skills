@@ -72,7 +72,7 @@ class OrderServiceTest {
 
 ## Notes
 - Register an extension declaratively with `@ExtendWith` on the class (or a meta-annotation combining several) rather than `RegisterExtension` unless the test needs to configure the instance per class.
-- Extensions compose with `@BeforeEach`/`@AfterEach` (`junit5-structure-lifecycle-annotations`): use an extension for setup shared across classes, plain lifecycle annotations for setup local to one class.
+- Extensions compose with `@BeforeEach`/`@AfterEach` (`junit5-structure-lifecycle-annotations` in `jvm-testing`): use an extension for setup shared across classes, plain lifecycle annotations for setup local to one class.
 - An extension that starts a real out-of-process resource (a container, a server) should pair with explicit lifecycle scoping — see `testcontainers-lifecycle-scope` for the same concern applied to Testcontainers.
 
 ## References
