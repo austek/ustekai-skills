@@ -13,7 +13,7 @@ paths:
 
 # Spring Standards
 
-Framework rules for Spring Boot 4.x (Spring Framework 7). Language rules come from the language skills ([java-coding-standards](../java-coding-standards/SKILL.md) or [kotlin-coding-standards](../kotlin-coding-standards/SKILL.md)) and runtime rules from [jvm-coding-standards](../jvm-coding-standards/SKILL.md). Constructor injection is covered by `reflection-serialization-avoid-field-injection` in the Java skill.
+Framework rules for Spring Boot 4.x (Spring Framework 7). Language rules come from the language skills ([java-coding-standards](../java-coding-standards/SKILL.md) or [kotlin-coding-standards](../kotlin-coding-standards/SKILL.md)) and runtime rules from [jvm-coding-standards](../jvm-coding-standards/SKILL.md). Inject dependencies through the constructor, never into fields; for Java, `reflection-serialization-avoid-field-injection` in the Java skill shows how.
 
 ## Categories
 

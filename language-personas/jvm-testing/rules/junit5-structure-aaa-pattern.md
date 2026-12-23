@@ -12,7 +12,7 @@ Every test method should read as three visually distinct blocks: Arrange (build 
 
 Interleaving the phases — asserting mid-setup, mutating state after the act, invoking the subject twice — hides which call actually produced the failure and invites a test that silently checks the wrong thing. A single Act call per test also enforces `junit5-structure-one-assertion-concept`: if the method under test is invoked more than once, the test is really covering more than one concept and should split.
 
-The pattern holds for both classic JUnit assertions and AssertJ's fluent style (`assertj-fluent-over-junit-asserts`); it is about method shape, not the assertion library. It also composes with fixtures: when Arrange grows past a couple of lines, extract it into a builder (`fixtures-builder-for-test-data`) or a `@BeforeEach` method rather than let it dominate the test's visual weight.
+The pattern holds for both classic JUnit assertions and AssertJ's fluent style (`assertj-fluent-over-junit-asserts`); it is about method shape, not the assertion library. It also composes with fixtures: when Arrange grows past a couple of lines, extract it into a builder (`fixtures-builder-for-test-data` in `java-testing`) or a `@BeforeEach` method rather than let it dominate the test's visual weight.
 
 ## Bad Example
 ```java

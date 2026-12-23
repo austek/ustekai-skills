@@ -23,14 +23,14 @@ flowchart TD
     B -->|Cleaning up| U{What?}
     B -->|Session housekeeping| H{What?}
 
-    C -->|Kotlin| L1["language-personas: kotlin-coding-standards, kotlin-testing, jvm-*, /kotlin, /jvm"]
-    C -->|Kotlin / Python tooling| L7["language-personas-extra: kotlin-tooling, python-tooling"]
-    C -->|Java / Scala| L5["language-personas-extra: java-*, scala-*, /scala"]
-    C -->|Spring / Ktor| L6["language-personas-extra: spring-standards, ktor-standards"]
-    C -->|Python| L2["language-personas: python-coding-standards, python-testing, /python"]
-    C -->|Rust| L3["language-personas: rust-*, /rust"]
-    C -->|TypeScript / React| L8["language-personas: typescript-coding-standards, typescript-testing"]
-    C -->|Learning it| L4["language-personas-extra: polyglot-tutor, jvm-systems-mentor"]
+    C -->|Kotlin| L1["kotlin + jvm: kotlin-*, ktor-standards, /kotlin"]
+    C -->|Java| L5["java + jvm: java-*"]
+    C -->|Scala| L7["scala + jvm: scala-*, /scala"]
+    C -->|Spring| L6["jvm + java or kotlin: spring-standards, jvm-*, /jvm"]
+    C -->|Python| L2["python: python-*, /python"]
+    C -->|Rust| L3["rust: rust-*, /rust"]
+    C -->|TypeScript / React| L8["typescript: typescript-coding-standards, typescript-testing"]
+    C -->|Learning it| L4["learning: polyglot-tutor, jvm-systems-mentor"]
 
     R -->|My branch or a PR| R1["review-pr-oss"]
     R -->|Is this refactor really safe?| R2["verifying-code-claims"]
@@ -58,8 +58,10 @@ flowchart TD
 
 | Plugin | Use it when | Pros | Cons |
 |---|---|---|---|
-| `language-personas` | You write or review Kotlin, Python, Rust or TypeScript and want the agent to follow a rulebook | Rule-per-file standards, separate coding and testing skills, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
-| `language-personas-extra` | You also work in Java, Scala, Spring or Ktor, set up Kotlin or Python tooling, or want a tutor | Enabled only when needed, so other sessions carry fewer skill descriptions | Needs `language-personas` for the shared `jvm-*` skills |
+| `jvm` | You write or review any JVM language or Spring | One copy of the shared rules | Holds no language-specific rules |
+| `java`, `kotlin`, `scala` | You write or review that language and want the agent to follow a rulebook | Each repo carries only its own language | Each needs `jvm` enabled too |
+| `python`, `rust`, `typescript` | You write or review that language and want the agent to follow a rulebook | Rule-per-file standards, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
+| `learning` | You want a JVM systems mentor or a Rust and Python tutor | Off unless you are learning | Not used by reviews |
 | `pr-workflow-oss` | You plan and run epics across repos, or open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; on your own PR, replies to threads it addressed and leaves resolving to the reviewer; as reviewer, resolves only your own addressed threads, without a reply; bounded watch loops; a terminal pane for watched PRs, set by the `panel` option | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit` agents, which must be installed |
 | `architecture` | You design modules, record decisions or start a repo | Shared vocabulary (deep modules, seams), ADR and C4 output, HTML architecture report | Heavier than a quick sketch; some skills interview you before producing anything |
 | `productivity` | A plan, decision or handoff needs sharpening | Short skills with one job each; `grilling`, `grill-me` and `wait-what` only talk; the `/decide` command talks, then runs the action each picked option names; `grill-with-docs` writes `CONTEXT.md` and ADRs, `handoff` and `to-questionnaire` write a Markdown file | Interview skills are deliberately relentless; `grill-me`, `grilling` and `grill-with-docs` overlap |
@@ -69,7 +71,7 @@ flowchart TD
 
 | Name | Type | Use when |
 |---|---|---|
-| `java-coding-standards`, `java-testing`, `java-tooling` | skill | Writing or reviewing Java; JUnit 5, Mockito, AssertJ; Gradle or Maven, static analysis |
+| `java-coding-standards`, `java-testing`, `java-tooling` | skill | Writing or reviewing Java; Mockito and test fixtures; Gradle or Maven, static analysis |
 | `kotlin-coding-standards`, `kotlin-testing`, `kotlin-tooling` | skill | Kotlin code, tests, Gradle and static analysis |
 | `jvm-coding-standards`, `jvm-testing`, `jvm-tooling` | skill | Rules shared by Java, Kotlin and Scala: virtual threads, thread safety, Jackson, serialization, shared test and build practice |
 | `spring-standards` | skill | Spring Boot services in Java or Kotlin: typed config, transactions, validation, Problem Details, JPA |
@@ -82,7 +84,7 @@ flowchart TD
 | `polyglot-tutor` | skill | Learning Rust or Python through exercises and compiler or traceback errors |
 | `/jvm`, `/kotlin`, `/scala`, `/python`, `/rust`, `/c` | command | Switch the session into a Principal Engineer persona for that language |
 
-Choose a skill when you want rules applied automatically by context. Choose a command when you want to force the persona for the whole session. `/c` is command-only: no C skills exist. Persona commands other than `/jvm` and `/kotlin` defer to the `# Code` section of your own `CLAUDE.md`, so they do little without one.
+Choose a skill when you want rules applied automatically by context. Choose a command when you want to force the persona for the whole session. `/c` is command-only: no C skills exist. `/c` loads no skill, so it does little without a `# Code` section in your own `CLAUDE.md`.
 
 ## PR workflow
 

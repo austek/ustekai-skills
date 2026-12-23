@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "author": "Original \u2014 dotfiles",
-  "abstract": "A collection of test-writing best practices for JUnit 5, AssertJ, Mockito, and Testcontainers. Designed for AI agents and LLMs to write readable, maintainable, and trustworthy tests.",
-  "categories": 6,
-  "rules": 26,
+  "abstract": "Java test-writing best practices for Mockito, fixtures and test doubles. Designed for AI agents and LLMs to write readable, maintainable, and trustworthy tests.",
+  "categories": 3,
+  "rules": 13,
   "sections": [
     {
       "prefix": "mockito",
@@ -12,27 +12,9 @@
       "count": 6
     },
     {
-      "prefix": "junit5-structure",
-      "name": "JUnit 5 Structure",
-      "impact": "HIGH",
-      "count": 5
-    },
-    {
-      "prefix": "assertj",
-      "name": "AssertJ Assertions",
-      "impact": "HIGH",
-      "count": 4
-    },
-    {
       "prefix": "fixtures",
       "name": "Fixtures",
       "impact": "HIGH",
-      "count": 4
-    },
-    {
-      "prefix": "parametrized",
-      "name": "Parameterized Tests",
-      "impact": "MEDIUM",
       "count": 4
     },
     {
