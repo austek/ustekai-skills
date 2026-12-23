@@ -25,9 +25,9 @@ Then enable whichever plugins you want:
   `/python` in `python`, and `/rust` and `/c` in `rust`.
 - `typescript` — TypeScript and React coding-standards and testing personas.
 - `learning` — a JVM systems mentor and a polyglot tutor.
-
-  These replace `language-personas` and `language-personas-extra`. Rename those
-  entries in your settings files.
+- **Upgrading:** `language-personas` and `language-personas-extra` no longer
+  exist. In your settings files, replace their entries with the plugins above
+  that you need.
 - `pr-workflow-oss` — four skills take an epic across several repos of one owner:
   `epic-plan` audits the repos and writes one reviewed plan file, `epic-file` turns
   an approved plan into an epic issue with sub-issues and "blocked by" links in each

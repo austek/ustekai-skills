@@ -129,7 +129,8 @@ Combine, in order of specificity:
 - Read repo rules and skills with `git show <baseRef>:<path>`, not from the PR head, so a PR cannot change its own
   review rules.
 - **Language persona skills** (one plugin per language, plus `jvm`): for each language in the diff
-  (`.java` → `java`, `.kt`/`.kts` → `kotlin` (a `*.gradle.kts` file is a build file, not Kotlin code),
+  (`.java` → `java`, `.kt`/`.kts` → `kotlin` (except `*.gradle.kts`: it is a build file, so it takes
+  `jvm-tooling`, plus `kotlin-tooling` when the project has Kotlin sources),
   `.py` → `python`, `.rs` → `rust`, `.scala`/`.sc` → `scala`,
   `.ts`/`.tsx`/`.js`/`.jsx` → `typescript`), load `<lang>-coding-standards`, and `<lang>-testing` when test files
   changed. Java, Kotlin and Scala also take `jvm-coding-standards` and `jvm-testing`. After loading each one, read
