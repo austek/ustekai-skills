@@ -26,7 +26,7 @@
     {
       "name": "language-personas-extra",
       "description": "Java and Scala personas, Spring and Ktor standards, Kotlin and Python tooling, a JVM systems mentor and a polyglot tutor.",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
@@ -45,7 +45,7 @@
     {
       "name": "pr-workflow-oss",
       "description": "Plan, file and run epics across repos, pick the next issue, then open, review, land, and babysit pull requests on personal or open-source repos, with a pane that shows the PRs being babysat.",
-      "version": "1.25.2",
+      "version": "1.26.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
