@@ -9,7 +9,7 @@
   },
   "plugins": [
     {
-      "name": "jvm",
+      "name": "jvm-standards",
       "description": "Rules shared by Java, Kotlin and Scala (coding, testing, Gradle and Maven), Spring Boot standards and the /jvm command.",
       "version": "1.0.0",
       "author": { "name": "austek" },
@@ -22,7 +22,7 @@
       "commands": ["./persona-commands/jvm.md"]
     },
     {
-      "name": "java",
+      "name": "java-standards",
       "description": "Java coding-standards, testing and tooling personas with review checklists.",
       "version": "1.0.0",
       "author": { "name": "austek" },
@@ -32,10 +32,10 @@
       "category": "productivity",
       "source": "./language-personas",
       "skills": ["./java-coding-standards", "./java-testing", "./java-tooling"],
-      "dependencies": ["jvm"]
+      "dependencies": ["jvm-standards"]
     },
     {
-      "name": "kotlin",
+      "name": "kotlin-standards",
       "description": "Kotlin coding-standards, testing and tooling personas with review checklists, Ktor standards and /kotlin.",
       "version": "1.0.0",
       "author": { "name": "austek" },
@@ -46,10 +46,10 @@
       "source": "./language-personas",
       "skills": ["./kotlin-coding-standards", "./kotlin-testing", "./kotlin-tooling", "./ktor-standards"],
       "commands": ["./persona-commands/kotlin.md"],
-      "dependencies": ["jvm"]
+      "dependencies": ["jvm-standards"]
     },
     {
-      "name": "scala",
+      "name": "scala-standards",
       "description": "Scala coding-standards, testing and tooling personas with review checklists and /scala.",
       "version": "1.0.0",
       "author": { "name": "austek" },
@@ -60,10 +60,10 @@
       "source": "./language-personas",
       "skills": ["./scala-coding-standards", "./scala-testing", "./scala-tooling"],
       "commands": ["./persona-commands/scala.md"],
-      "dependencies": ["jvm"]
+      "dependencies": ["jvm-standards"]
     },
     {
-      "name": "python",
+      "name": "python-standards",
       "description": "Python coding-standards, testing and tooling personas with review checklists and /python.",
       "version": "1.0.0",
       "author": { "name": "austek" },
@@ -76,7 +76,7 @@
       "commands": ["./persona-commands/python.md"]
     },
     {
-      "name": "rust",
+      "name": "rust-standards",
       "description": "Rust coding-standards, testing and tooling personas with review checklists, /rust and /c.",
       "version": "1.0.0",
       "author": { "name": "austek" },
@@ -89,7 +89,7 @@
       "commands": ["./persona-commands/rust.md", "./persona-commands/c.md"]
     },
     {
-      "name": "typescript",
+      "name": "typescript-standards",
       "description": "TypeScript and React coding-standards and testing personas with review checklists.",
       "version": "1.0.0",
       "author": { "name": "austek" },
@@ -99,6 +99,30 @@
       "category": "productivity",
       "source": "./language-personas",
       "skills": ["./typescript-coding-standards", "./typescript-testing"]
+    },
+    {
+      "name": "gitops-standards",
+      "description": "Kubernetes, Kustomize, Helm and Argo CD standards with a review checklist.",
+      "version": "1.0.0",
+      "author": { "name": "austek" },
+      "homepage": "https://github.com/austek/ustekai-skills",
+      "repository": "https://github.com/austek/ustekai-skills",
+      "license": "MIT",
+      "category": "productivity",
+      "source": "./language-personas",
+      "skills": ["./gitops-coding-standards"]
+    },
+    {
+      "name": "shell-standards",
+      "description": "Shell script standards with a review checklist.",
+      "version": "1.0.0",
+      "author": { "name": "austek" },
+      "homepage": "https://github.com/austek/ustekai-skills",
+      "repository": "https://github.com/austek/ustekai-skills",
+      "license": "MIT",
+      "category": "productivity",
+      "source": "./language-personas",
+      "skills": ["./shell-coding-standards"]
     },
     {
       "name": "learning",
@@ -115,7 +139,7 @@
     {
       "name": "pr-workflow-oss",
       "description": "Plan, file and run epics across repos, pick the next issue, then open, review, land, and babysit pull requests on personal or open-source repos, with a pane that shows the PRs being babysat.",
-      "version": "1.27.0",
+      "version": "1.28.0",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
