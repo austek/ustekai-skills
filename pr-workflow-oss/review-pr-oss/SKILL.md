@@ -136,8 +136,9 @@ Combine, in order of specificity:
   has one: that is the checklist for a diff. Load `spring-standards` or `ktor-standards` when the project uses that
   framework.
   - **Shell and GitOps** (standards skill and `review.md` only; no testing or tooling skill): `.sh`/`.bash`/`.zsh`
-    files or a shell shebang → `shell-coding-standards` in `shell-standards`. YAML with `apiVersion` and `kind`,
-    `kustomization.yaml`, `Chart.yaml` or Helm templates → `gitops-coding-standards` in `gitops-standards`.
+    files, a shell shebang, or multi-line `run:` blocks in CI files that run under `sh` or Bash →
+    `shell-coding-standards` in `shell-standards`. YAML with `apiVersion` and `kind`, `kustomization.yaml`,
+    `Chart.yaml`, Helm `values*.yaml` or Helm templates → `gitops-coding-standards` in `gitops-standards`.
   - **Build or lint files changed** (`*.gradle`, `*.gradle.kts`, `pom.xml`, `pyproject.toml`, `Cargo.toml`,
     `build.sbt`): load `<lang>-tooling` for each language the project has sources in that the file builds, even when
     the diff changes no source file. Gradle and Maven files also take `jvm-tooling`.

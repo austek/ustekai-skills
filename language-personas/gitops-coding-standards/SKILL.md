@@ -47,6 +47,7 @@ The repository's own conventions beat these rules. Read a neighbouring applicati
 Render first, then check the rendered output:
 
 ```bash
+set -o pipefail   # without it, a failed render passes validation
 kustomize build overlays/prod | kubeconform -strict -summary -ignore-missing-schemas
 helm lint charts/app && helm template charts/app | kubeconform -strict -summary -ignore-missing-schemas
 ```

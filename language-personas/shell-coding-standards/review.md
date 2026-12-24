@@ -12,5 +12,5 @@ For reviewing changed scripts. Rules: [SKILL.md](SKILL.md).
 | Changes state in several steps | A failure between steps leaves a usable state | Important |
 | Is run twice | The second run does no harm | Important |
 | Uses GNU-only options | Every target platform has them | Important |
-| Has a `shellcheck disable` | A written reason justifies it | Important |
+| Has a `shellcheck disable` | It has a written reason that the user approved | Important |
 | Leaves temporary files | An `EXIT` trap removes them | Suggestion |

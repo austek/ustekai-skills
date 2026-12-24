@@ -13,7 +13,8 @@ The repository's own conventions beat these rules.
 
 ## Shape
 
-- Start with `#!/usr/bin/env bash` and `set -euo pipefail`. A script that must run under `sh` uses only POSIX syntax.
+- Start a Bash script with `#!/usr/bin/env bash` and `set -euo pipefail`. A script that must run under `sh` uses only
+  POSIX syntax. Keep the interpreter of an existing zsh script.
 - Keep the top level to argument checks and a few function calls.
 - Move to Python when the script needs nested data, JSON editing beyond `jq`, or arithmetic on non-integers.
 
@@ -44,7 +45,9 @@ Check the status explicitly in these places.
 
 ```bash
 bash -n script.sh && shellcheck script.sh && shfmt -d script.sh
+zsh -n script.zsh   # ShellCheck does not support zsh
 ```
 
-Fix a ShellCheck finding. Do not disable it. Test the failure path as well as the success path, with the external
-commands stubbed on `PATH`. When a tool is not installed, say which check did not run.
+Fix a ShellCheck finding. Disable one only with a written reason that the user approved. Test the failure path as well as
+the success path, with the external commands stubbed on `PATH`. When a tool is not installed, say which check did not
+run.
