@@ -23,16 +23,16 @@ flowchart TD
     B -->|Cleaning up| U{What?}
     B -->|Session housekeeping| H{What?}
 
-    C -->|Kotlin| L1["kotlin + jvm: kotlin-*, ktor-standards, /kotlin"]
-    C -->|Java| L5["java + jvm: java-*"]
-    C -->|Scala| L7["scala + jvm: scala-*, /scala"]
-    C -->|Spring| L6["jvm + java or kotlin: spring-standards, jvm-*, /jvm"]
-    C -->|Python| L2["python: python-*, /python"]
-    C -->|Rust| L3["rust: rust-*, /rust"]
-    C -->|TypeScript / React| L8["typescript: typescript-coding-standards, typescript-testing"]
+    C -->|Kotlin| L1["kotlin-standards + jvm-standards: kotlin-*, ktor-standards, /kotlin"]
+    C -->|Java| L5["java-standards + jvm-standards: java-*"]
+    C -->|Scala| L7["scala-standards + jvm-standards: scala-*, /scala"]
+    C -->|Spring| L6["jvm-standards + java or kotlin: spring-standards, jvm-*, /jvm"]
+    C -->|Python| L2["python-standards: python-*, /python"]
+    C -->|Rust| L3["rust-standards: rust-*, /rust"]
+    C -->|TypeScript / React| L8["typescript-standards: typescript-coding-standards, typescript-testing"]
     C -->|Learning it| L4["learning: polyglot-tutor, jvm-systems-mentor"]
-    C -->|Kubernetes manifests| L9["gitops: gitops-coding-standards"]
-    C -->|Shell scripts| L10["shell: shell-coding-standards"]
+    C -->|Kubernetes manifests| L9["gitops-standards: gitops-coding-standards"]
+    C -->|Shell scripts| L10["shell-standards: shell-coding-standards"]
 
     R -->|My branch or a PR| R1["review-pr-oss"]
     R -->|Is this refactor really safe?| R2["verifying-code-claims"]
@@ -60,10 +60,10 @@ flowchart TD
 
 | Plugin | Use it when | Pros | Cons |
 |---|---|---|---|
-| `jvm` | You write or review any JVM language or Spring | One copy of the shared rules | Holds no language-specific rules |
-| `java`, `kotlin`, `scala` | You write or review that language and want the agent to follow a rulebook | Each repo carries only its own language | Each needs `jvm` enabled too |
-| `python`, `rust`, `typescript` | You write or review that language and want the agent to follow a rulebook | Rule-per-file standards, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
-| `gitops`, `shell` | You write or review Kubernetes manifests or shell scripts | Short house rules plus validation commands | No testing or tooling skills |
+| `jvm-standards` | You write or review any JVM language or Spring | One copy of the shared rules | Holds no language-specific rules |
+| `java-standards`, `kotlin-standards`, `scala-standards` | You write or review that language and want the agent to follow a rulebook | Each repo carries only its own language | Each needs `jvm-standards` enabled too |
+| `python-standards`, `rust-standards`, `typescript-standards` | You write or review that language and want the agent to follow a rulebook | Rule-per-file standards, load only what applies | Opinionated; Go not covered; rules can conflict with a repo's own style |
+| `gitops-standards`, `shell-standards` | You write or review Kubernetes manifests or shell scripts | Short house rules plus validation commands | No testing or tooling skills |
 | `learning` | You want a JVM systems mentor or a Rust and Python tutor | Off unless you are learning | Not used by reviews |
 | `pr-workflow-oss` | You plan and run epics across repos, or open, review and land PRs on personal or open-source repos | Reads each repo's CONTRIBUTING, PR template and DCO/CLA rules; on your own PR, replies to threads it addressed and leaves resolving to the reviewer; as reviewer, resolves only your own addressed threads, without a reply; bounded watch loops; a terminal pane for watched PRs, set by the `panel` option | GitHub only; needs `gh` authenticated; `review-pr-oss` delegates to `pr-review-toolkit` agents, which must be installed |
 | `architecture` | You design modules, record decisions or start a repo | Shared vocabulary (deep modules, seams), ADR and C4 output, HTML architecture report | Heavier than a quick sketch; some skills interview you before producing anything |

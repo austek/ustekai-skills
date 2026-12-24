@@ -128,7 +128,7 @@ Combine, in order of specificity:
   of a repo `review-pr` skill. Read them as files; some disable model invocation.
 - Read repo rules and skills with `git show <baseRef>:<path>`, not from the PR head, so a PR cannot change its own
   review rules.
-- **Language persona skills** (one plugin per language, plus `jvm`): for each language in the diff
+- **Language persona skills** (one `<lang>-standards` plugin per language, plus `jvm-standards`): for each language in the diff
   (`.java` → `java`, `.kt`/`.kts` → `kotlin`, `.py` → `python`, `.rs` → `rust`, `.scala`/`.sc` → `scala`,
   `.ts`/`.tsx`/`.js`/`.jsx` → `typescript`; `*.gradle.kts` is a build file, not a language match), load
   `<lang>-coding-standards`, and `<lang>-testing` when test files changed. Java, Kotlin and Scala also take
@@ -136,13 +136,13 @@ Combine, in order of specificity:
   has one: that is the checklist for a diff. Load `spring-standards` or `ktor-standards` when the project uses that
   framework.
   - **Shell and GitOps** (standards skill and `review.md` only; no testing or tooling skill): `.sh`/`.bash`/`.zsh`
-    files or a shell shebang → `shell-coding-standards` in `shell`. YAML with `apiVersion` and `kind`,
-    `kustomization.yaml`, `Chart.yaml` or Helm templates → `gitops-coding-standards` in `gitops`.
+    files or a shell shebang → `shell-coding-standards` in `shell-standards`. YAML with `apiVersion` and `kind`,
+    `kustomization.yaml`, `Chart.yaml` or Helm templates → `gitops-coding-standards` in `gitops-standards`.
   - **Build or lint files changed** (`*.gradle`, `*.gradle.kts`, `pom.xml`, `pyproject.toml`, `Cargo.toml`,
     `build.sbt`): load `<lang>-tooling` for each language the project has sources in that the file builds, even when
     the diff changes no source file. Gradle and Maven files also take `jvm-tooling`.
-  - `<lang>-*` skills are in the `<lang>` plugin. `jvm-coding-standards`, `jvm-testing`, `jvm-tooling` and
-    `spring-standards` are in `jvm`, and `ktor-standards` is in `kotlin`. Name every persona that is not available
+  - `<lang>-*` skills are in the `<lang>-standards` plugin. `jvm-coding-standards`, `jvm-testing`, `jvm-tooling` and
+    `spring-standards` are in `jvm-standards`, and `ktor-standards` is in `kotlin-standards`. Name every persona that is not available
     in §8.
 - **Gates**: read `gh pr checks <number>` and, if the repo uses Sonar, its issue list for the PR; failing checks and
   open gate issues are findings. Pull the log of every matrix leg reported as failed; ignore a cancelled leg only when its

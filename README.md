@@ -15,17 +15,19 @@ maps what you are doing to the right skill, plus pros and cons per plugin.
 
 Then enable whichever plugins you want:
 
-- `jvm` — rules shared by Java, Kotlin and Scala (`jvm-*`), `spring-standards`
-  and `/jvm`.
-- `java`, `kotlin`, `scala` — coding-standards, testing and tooling personas
-  with review checklists; `kotlin` also has `ktor-standards` and `/kotlin`,
-  `scala` has `/scala`. Each depends on `jvm`: when you enable one in a settings
-  file, enable `jvm` there too.
-- `python`, `rust` — coding-standards, testing and tooling personas, with
-  `/python` in `python`, and `/rust` and `/c` in `rust`.
-- `typescript` — TypeScript and React coding-standards and testing personas.
-- `gitops` — Kubernetes, Kustomize, Helm and Argo CD standards with a review checklist.
-- `shell` — shell script standards with a review checklist.
+- `jvm-standards` — rules shared by Java, Kotlin and Scala (`jvm-*`),
+  `spring-standards` and `/jvm`.
+- `java-standards`, `kotlin-standards`, `scala-standards` — coding-standards,
+  testing and tooling personas with review checklists; `kotlin-standards` also
+  has `ktor-standards` and `/kotlin`, `scala-standards` has `/scala`. Each depends
+  on `jvm-standards`: when you enable one in a settings file, enable
+  `jvm-standards` there too.
+- `python-standards`, `rust-standards` — coding-standards, testing and tooling
+  personas, with `/python` in `python-standards`, and `/rust` and `/c` in
+  `rust-standards`.
+- `typescript-standards` — TypeScript and React coding-standards and testing personas.
+- `gitops-standards` — Kubernetes, Kustomize, Helm and Argo CD standards with a review checklist.
+- `shell-standards` — shell script standards with a review checklist.
 - `learning` — a JVM systems mentor and a polyglot tutor.
 - **Upgrading:** `language-personas` and `language-personas-extra` no longer
   exist. In your settings files, replace their entries with the plugins above
