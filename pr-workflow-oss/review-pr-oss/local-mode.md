@@ -19,7 +19,8 @@ flag is a conflict: ask which one is meant.
 2. Run in the current checkout: no PR fetch. With `--uncommitted`, list untracked files from the repository root
    (`git rev-parse --show-toplevel`) with `git ls-files --others --exclude-standard`. Read each in full unless it is
    over 1 MB: list those as unreviewed in step 5. `git diff` omits untracked files; `--branch` alone ignores them.
-   When the invocation text names files, limit the diff and the untracked list to them.
+   When the invocation text explicitly limits the review to named files, limit the diff and the untracked list to them.
+   A file that is only mentioned, for example as a focus, does not limit the review.
    An empty diff means nothing to review: say so and stop.
 3. With `--branch` alone and uncommitted edits present (`git status --porcelain`), read `<sha>` with
    `git rev-parse HEAD` in the current checkout, which may itself be a worktree. Run the rest of this step in a temporary

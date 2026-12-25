@@ -176,9 +176,9 @@ points only:
 - **A fix batch, only as a recheck**, after drafting it and before the §4 summary. A batch needs one when the fix for
   a verified critical or major finding changed anything except comments, docs, formatting or tests with unchanged
   expectations (agent-instruction files are not docs). A fix for a failing check counts as major, and a merge from
-  base with resolved conflicts needs a recheck too. Then run `review-pr-oss --uncommitted` once per round, naming in
-  the invocation text the files of those fixes, or of the resolved conflicts, so it reviews their diff. Self-review
-  every other batch, such as one that addresses only suggestions and nits.
+  base with resolved conflicts needs a recheck too. Then run `review-pr-oss --uncommitted` once per round, limiting it in
+  the invocation text to the files of those fixes, or of the resolved conflicts. Self-review every other batch, such as
+  one that addresses only suggestions and nits, and every change in a rechecked batch that the recheck did not see.
 
 Draft fixes for a recheck's verified findings into the batch. A fix among them that meets the rule above gets another
 recheck. The summary the user approves includes the findings and fixes. Commit the checked tree unchanged apart from
@@ -359,8 +359,8 @@ code (§3). A thread that is ambiguous, debatable or asks a question gets a draf
   never unasked.
 - The diff changes 1 production file and at most 60 production lines. Its test files do not count toward either
   limit.
-- A §3 recheck whose diff included the systemic change's files ran on the batch, with no verified critical or major
-  finding open. A self-review does not count, so otherwise ask.
+- A §3 recheck saw the systemic change itself, with no verified critical or major finding open. A self-review does not
+  count, nor does a recheck that ran before the change was drafted, so otherwise ask.
 - The medium cap has room for the rounds it counts as (Caps, above).
 Otherwise draft the change and ask. Report the push as systemic, with its SHA, diff stat and the covering test.
 
