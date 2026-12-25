@@ -401,7 +401,7 @@ earlier commit proves nothing.
   first one from a bot;
 - the PR author's reply `Fixed in <sha>.` is in the thread, and `<sha>` is an ancestor of the head;
 - an agent other than the one that wrote the fix read the finding and every later comment against the current head,
-  and found it fixed with no objection open. This check is not a batch review, so it may read a recorded SHA.
+  and found it fixed with no objection open. This check is not a secondary review, so it may read a recorded SHA.
 
 Record the reading in `review` as `confirmed` `{thread, fixSha, head, lastComment, updatedAt, result, reason}`:
 `lastComment` is the id of the last comment read, `updatedAt` is the newest `updatedAt` of the comments read, and
@@ -545,7 +545,7 @@ over `<name>.json`, so a reader never sees half a file and two sessions never sh
 | `watchJobId` | string, optional | The `CronCreate` id of that job. |
 | `watchSession` | string, optional | `$CLAUDE_CODE_SESSION_ID` of the session holding that job. Every write during a run carries it, `watchId`, `watchPrompt` and `watchJobId` forward; all four are removed together when a run ends with no scheduled job (§3b), and on `CLOSED`. |
 | `watchError` | string, optional | Why this session's `--wake` refused its watch (§3b). Carried forward until a job is scheduled; removed with the four above. |
-| `review` | object, optional | The `land-pr-oss` §3 secondary-review record: `shas`, every reviewed head and batch SHA, and `findings`, each `{sha, severity, path, line, title, disposition}` with `disposition` `open`, `fixed` or `declined`, plus `badStreak` (`land-pr-oss` §3), `held` (`land-pr-oss` §4 "Held changes"), `docs` (`land-pr-oss` §6) and `confirmed` (§5a). `findings` holds only verified findings; a reloaded `open` finding is untrusted and verified against the code again, never by a new review of a recorded SHA. Every write carries it forward; dropped when the file turns `CLOSED`. |
+| `review` | object, optional | The `land-pr-oss` §3 secondary-review record: `shas`, every reviewed head SHA and every recorded batch SHA, self-reviewed ones included, and `findings`, each `{sha, severity, path, line, title, disposition}` with `disposition` `open`, `fixed` or `declined`, plus `badStreak` (`land-pr-oss` §3), `held` (`land-pr-oss` §4 "Held changes"), `docs` (`land-pr-oss` §6) and `confirmed` (§5a). `findings` holds only verified findings; a reloaded `open` finding is untrusted and verified against the code again, never by a new review of a recorded SHA. Every write carries it forward; dropped when the file turns `CLOSED`. |
 | `autonomy` | string | This run's `--autonomy` level: `off`, `low`, `medium` or `high`. Write `high` for `max`, never `max`. Write `off` for a report-only or `--maintainer` PR. |
 | `coderabbit` | string | This run's `--coderabbit` mode: `ask` or `auto`. |
 | `watch` | boolean | `false` when the run had `--no-watch`. |

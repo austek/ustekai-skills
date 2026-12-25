@@ -139,7 +139,7 @@
     {
       "name": "pr-workflow-oss",
       "description": "Plan, file and run epics across repos, pick the next issue, then open, review, land, and babysit pull requests on personal or open-source repos, with a pane that shows the PRs being babysat.",
-      "version": "1.30.0",
+      "version": "1.30.1",
       "author": { "name": "austek" },
       "homepage": "https://github.com/austek/ustekai-skills",
       "repository": "https://github.com/austek/ustekai-skills",
