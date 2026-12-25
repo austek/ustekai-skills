@@ -2,8 +2,8 @@
 name: land-pr-oss
 description: >-
   Shepherd your own open PR on a personal/OSS repo to mergeable: poll CI, pull failing-check logs,
-  fetch reviewer feedback (inline threads + review verdicts), run a secondary review of the PR and each
-  fix batch, draft fixes, push after confirmation, reply to the threads that fix actually addresses (never
+  fetch reviewer feedback (inline threads + review verdicts), run a secondary review of the PR, recheck
+  fix batches that need it, draft fixes, push after confirmation, reply to the threads that fix actually addresses (never
   resolving them), re-checking for docs drift each loop. Use for "check my PR", "is my PR green", "address the review comments", or "land this PR".
 argument-hint: "[PR number|owner/repo#N|URL] [--autonomy|-a off|low|medium|high|max] [--skip-check \"<workflow>/<job>\"]... [--prior-low-pushes N] [--prior-medium-rounds N] (default: the current branch's PR, autonomy low)"
 ---
@@ -173,19 +173,24 @@ points only:
   --json headRefOid -q .headRefOid` read right before the checkout, not the §1 value: an approved §1a push changes it. On a mismatch, stop and report; never review
   another branch in its place. Run `review-pr-oss --branch`, naming the PR's `baseRefName` as the base in the
   invocation text when it is not the default branch (a stacked PR).
-- **Each fix batch**, after drafting it and before the §4 summary: `review-pr-oss --uncommitted`, which reviews only
-  the batch. Draft fixes for its verified findings into the batch. Review the batch again when a fix for a critical or
-  major finding changed anything except comments, docs, formatting or tests with unchanged expectations
-  (agent-instruction files are not docs); otherwise self-review the fix. The summary the user approves includes these
-  findings and fixes. Commit the reviewed tree unchanged apart from self-reviewed fixes.
+- **A fix batch, only as a recheck**, after drafting it and before the §4 summary. A batch needs one when the fix for
+  a verified critical or major finding changed anything except comments, docs, formatting or tests with unchanged
+  expectations (agent-instruction files are not docs). A fix for a failing check counts as major, and a merge from
+  base with resolved conflicts needs a recheck too. Then run `review-pr-oss --uncommitted` once per round, limiting it in
+  the invocation text to the files of those fixes, or of the resolved conflicts. Self-review every other batch, such as
+  one that addresses only suggestions and nits, and every change in a rechecked batch that the recheck did not see.
 
-There is no fixed number of batch reviews. Stop, list each round's findings and what is open, and ask the user when two
-batch reviews in a row each find a new verified critical or major defect, or a fix needs a design choice. Keep that
-count as `badStreak` in the record below, so it holds across runs: add 1 for a batch review with such a defect, and set
-0 for one without or after the user's answer. At 2, nothing pushes unasked.
+Draft fixes for a recheck's verified findings into the batch. A fix among them that meets the rule above gets another
+recheck. The summary the user approves includes the findings and fixes. Commit the checked tree unchanged apart from
+self-reviewed fixes.
 
-Record the reviewed head SHA and each batch commit SHA, with the findings declined for them, and never review a
-recorded SHA again or re-raise a declined finding. A pushed batch therefore triggers no review of the whole PR; only a
+There is no fixed number of rechecks. Stop, list each round's findings and what is open, and ask the user when two
+rechecks in a row each find a new verified critical or major defect, or a fix needs a design choice. Keep that
+count as `badStreak` in the record below, so it holds across runs: add 1 for a recheck with such a defect, and set
+0 for one without or after the user's answer. A self-reviewed batch leaves it unchanged. At 2, nothing pushes unasked.
+
+Record the reviewed head SHA and each batch commit SHA, self-reviewed ones included, with the findings declined for
+them, and never review a recorded SHA again or re-raise a declined finding. A pushed batch therefore triggers no review of the whole PR; only a
 head that is not recorded (a rebase, or a push from elsewhere) does. Under `babysit-pr-oss` the record lives in the
 PR's state file (its §5b `review` field). Skip the review, and the §8 and §9 items that require it, when `babysit-pr-oss` runs the
 PR report-only.
@@ -311,7 +316,7 @@ one module and public API changes that are not purely additive.
 
 **Preconditions for an unasked push:** your own PR; non-force push to the PR's own head branch; clean tree; local
 lint and tests for the touched area pass; the CodeRabbit CLI step below run and its output read; the §3 secondary
-review run on every batch in the push, with no verified critical or major finding open against the changes the push
+review or self-review, as §3 requires, done on every batch in the push, with no verified critical or major finding open against the changes the push
 sends (a finding whose fix is held does not stop the others). One push per pass,
 batching all pending changes the level allows.
 
@@ -354,12 +359,13 @@ code (§3). A thread that is ambiguous, debatable or asks a question gets a draf
   never unasked.
 - The diff changes 1 production file and at most 60 production lines. Its test files do not count toward either
   limit.
-- The §3 secondary review ran on the batch with no verified critical or major finding open.
+- A §3 recheck saw the systemic change itself, with no verified critical or major finding open. A self-review does not
+  count, nor does a recheck that ran before the change was drafted, so otherwise ask.
 - The medium cap has room for the rounds it counts as (Caps, above).
 Otherwise draft the change and ask. Report the push as systemic, with its SHA, diff stat and the covering test.
 
 **At `max`** these replace the `high` rules. Every other rule and precondition stays, and the "High, never unasked"
-list is unchanged. The wider limits need each batch review to run in an agent other than the one that wrote the fix, so
+list is unchanged. The wider limits need each recheck to run in an agent other than the one that wrote the fix, so
 start one with the Agent tool. When that is not possible, the `high` limits and caps apply.
 - A guarded systemic push has no production-file or line limit.
 - A logic change spanning more than one module is High, guarded instead of never unasked: it pushes under the
@@ -385,7 +391,7 @@ force-push.
   path, lockfile, build file, CI config or agent-instruction file is high and asks.
 - The push also carries every pending commit of yours. Classify those as usual, before the merge, and give the push
   the highest of that tier and the merge's tier, with the cap of that tier.
-- The merge counts toward the cap of its tier. A clean merge skips the §3 secondary review; a resolved one needs it.
+- The merge counts toward the cap of its tier. A clean merge skips the §3 recheck; a resolved one needs it, whatever findings it addresses.
   Local lint and tests for the touched area must pass before the push.
 - A conflict you cannot resolve from the two sides' intent is a design choice: abort the merge with
   `git merge --abort`, and report it as blocked.
@@ -424,7 +430,7 @@ harness reminder says; the user's CLAUDE.md wins.
 
 After approval:
 1. Commit with sign-off if the repo requires it (per `create-pr-oss` §5 detection), unless the CodeRabbit CLI step above
-   already committed the fixes, then push to the PR branch. The commit holds the tree the §3 secondary review saw;
+   already committed the fixes, then push to the PR branch. The commit holds the tree the §3 check saw;
    record its SHA.
 2. Reply on each addressed thread (references the fixing commit), using the thread `id` from the §3 query:
    ```bash
@@ -449,7 +455,7 @@ alone.
 At `max`, do not ask. Read the full PR diff and decide whether it changes behavior a user or caller sees (flags,
 configuration, API, output, setup). When it does and the docs miss it, draft the doc change as a fix (§4 tiers, §3
 review). When it does not, or the docs already cover the change, the check passes: report the head SHA and the reason in one line. Ask only when the diff does
-not settle it. Make this judgment before the §3 batch review, so the doc change ships in that batch; with no other fix,
+not settle it. Make this judgment before the §3 batch check, so the doc change ships in that batch; with no other fix,
 the doc change is its own batch. After a push, judge the new head again. Record it in the §3 record as `docs`
 `{head, verdict, reason}`, with `verdict` `passed` or `missing`. When the user answers that no doc change is needed,
 record `passed` with that answer as the reason.
@@ -462,9 +468,9 @@ gets a drafted reply naming that PR. Report each addressed thread as awaiting th
 ## 8. Re-Loop
 After pushing, CI re-runs — go back to §2. Stop when: all checks pass, every actionable thread has a fix pushed and a
 reply sent (threads stay open for the reviewer), no drafted reply is still pending send, and no requested CodeRabbit
-review is pending or has findings missing from the work set, and the secondary review (§3) ran on the PR head and on
-every pushed fix batch with no verified critical or major finding open unless the user declined it, and every other
-verified finding fixed or reported. Report anything still open and why (debatable comment, flaky/still-failing check,
+review is pending or has findings missing from the work set, and the §3 record holds the PR head SHA (reviewed, or a
+batch commit checked as §3 sets), with no verified critical or major finding open unless the user declined it, and
+every other verified finding fixed or reported. Report anything still open and why (debatable comment, flaky/still-failing check,
 waiting on a maintainer reply) rather than declaring it landed.
 
 End the report with `Next:`. When the report names open work, `Next:` is that work, or who to ask for it. When
@@ -484,8 +490,8 @@ after the merge, `/clear`, then `/next-issue`.
 - [ ] Debatable/ambiguous comments left open with a drafted reply, not coded around.
 - [ ] Every issue the PR should close has its own closing keyword in the description
       (`Closes #1, closes #2`, never `Closes #1, #2`; cross-repo as `closes owner/repo#3`).
-- [ ] Secondary review run on the checked-out PR head (`HEAD` equal to `headRefOid`) and on each fix batch
-      (`--uncommitted`) before the §4 summary; no SHA reviewed twice, no declined finding re-raised; each finding
+- [ ] PR head SHA in the §3 record: reviewed on a checkout where `HEAD` equals `headRefOid`, or a batch commit
+      rechecked (`--uncommitted`) or self-reviewed as §3 sets, before the §4 summary; no SHA reviewed twice, no declined finding re-raised; each finding
       verified, then fixed or reported with a reason; open critical or major findings block `READY` unless the user
       declined them (§3).
 - [ ] Fixes validated with the CodeRabbit CLI where available and pushed as one batch, not one push per fix.
