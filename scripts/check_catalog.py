@@ -46,6 +46,18 @@ def mod_command_names(plugins: list[dict]) -> set[str]:
     return set().union(*(pane_command_names(source) for source in sources))
 
 
+def mismatched_skill_lists(plugins: list[dict]) -> list[str]:
+    """Names of plugins whose `plugin.json` lists other skills than their marketplace entry."""
+    manifests = ((p, ROOT / p["source"] / ".claude-plugin" / "plugin.json") for p in plugins)
+    return sorted(
+        plugin["name"]
+        for plugin, manifest in manifests
+        if manifest.is_file()
+        and set(map(Path, json.loads(manifest.read_text(encoding="utf-8")).get("skills", [])))
+        != set(map(Path, plugin.get("skills", [])))
+    )
+
+
 def expected_names(plugins: list[dict], pane_commands: set[str]) -> set[str]:
     names = {p["name"] for p in plugins} | pane_commands
     for plugin in plugins:
@@ -82,6 +94,10 @@ def main() -> int:
     missing = missing_modules(plugins)
     if missing:
         print(f"hooks/hooks.json lists modules that do not exist: {', '.join(missing)}")
+        return 1
+    mismatched = mismatched_skill_lists(plugins)
+    if mismatched:
+        print(f"plugin.json and marketplace.json list different skills: {', '.join(mismatched)}")
         return 1
     pane_commands = mod_command_names(plugins)
     if not pane_commands:
