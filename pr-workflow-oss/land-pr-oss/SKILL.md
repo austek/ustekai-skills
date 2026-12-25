@@ -139,7 +139,7 @@ query($owner:String!,$repo:String!,$number:Int!,$after:String){
         pageInfo{ hasNextPage endCursor }
         nodes{ id isResolved isOutdated path line
           comments(first:50){ pageInfo{ hasNextPage endCursor }
-            nodes{ id body url author{login __typename} } } } } } } }' \
+            nodes{ id body url updatedAt author{login __typename} } } } } } } }' \
   -f owner=<owner> -f repo=<repo> -F number=<number>
 ```
 Pass `-f after=<endCursor>` while `reviewThreads.pageInfo.hasNextPage` is true. For a thread whose comments have a
@@ -147,7 +147,7 @@ next page, read the rest the same way:
 ```bash
 gh api graphql -f query='query($id:ID!,$after:String){ node(id:$id){ ... on PullRequestReviewThread {
   comments(first:50,after:$after){ pageInfo{ hasNextPage endCursor }
-    nodes{ id body url author{login __typename} } } } } }' -f id=<thread id> -f after=<endCursor>
+    nodes{ id body url updatedAt author{login __typename} } } } } }' -f id=<thread id> -f after=<endCursor>
 ```
 Top-level review verdicts (approvals/change requests without an inline anchor):
 ```bash
@@ -325,7 +325,8 @@ content, hold the whole push, and still do steps 1 to 3 so the tree stays clean.
    `git add -N -- <new-held-paths>` (skip when there are none), then
    `git diff --binary --no-renames HEAD -- <held-paths> > <patch>`, naming both sides of a rename.
    Held items that share a path go in one patch and one `held` entry.
-3. Run `git apply --check -R <patch>`. Only when it passes, run `git reset -q -- <held-paths>` and `git apply -R <patch>`.
+3. First record every patch as `held` in the §3 record; under `babysit-pr-oss`, write it to the PR's state file
+   now, in a subagent too, so an interrupted run cannot lose it. Then run `git apply --check -R <patch>`. Only when it passes, run `git reset -q -- <held-paths>` and `git apply -R <patch>`.
    When it fails, change nothing more, hold the whole push and ask.
 4. Classify, test, review and push the rest, committing it again where step 1 uncommitted it. Then ask about all held
    items in one question, showing each patch and its path.
@@ -447,7 +448,7 @@ alone.
 
 At `max`, do not ask. Read the full PR diff and decide whether it changes behavior a user or caller sees (flags,
 configuration, API, output, setup). When it does and the docs miss it, draft the doc change as a fix (§4 tiers, §3
-review). When it does not, the check passes: report the head SHA and the reason in one line. Ask only when the diff does
+review). When it does not, or the docs already cover the change, the check passes: report the head SHA and the reason in one line. Ask only when the diff does
 not settle it. Make this judgment before the §3 batch review, so the doc change ships in that batch; with no other fix,
 the doc change is its own batch. After a push, judge the new head again. Record it in the §3 record as `docs`
 `{head, verdict, reason}`, with `verdict` `passed` or `missing`. When the user answers that no doc change is needed,

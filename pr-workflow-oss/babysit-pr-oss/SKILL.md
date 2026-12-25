@@ -120,7 +120,7 @@ One cycle:
    workflow from the check's `workflow` field, and the carried counts (§2) as `--prior-low-pushes <n>` and
    `--prior-medium-rounds <n>`, so its caps (§4) span runs. Skip it when every failed check is environmental, no
    review feedback is open and the head SHA has a recorded `land-pr-oss` §3 secondary review. At `max`, on a PR this
-   skill may modify, never skip it while the §6 docs check flags the head and `review.docs` holds no `passed` verdict for that head. Require it to return
+   skill may modify, never skip it while `review.docs` holds no `passed` verdict for the head, whether or not the diff touches a doc file. Require it to return
    after one CI pass or one push, without its §8 re-loop, so this skill counts the cycles and fix rounds.
    For a PR not authored by you and not covered by `--maintainer`, skip this step and only read failures and review
    threads: list the PR's failed checks with `gh pr checks <N> --repo <owner>/<repo> --json name,workflow,bucket,link`, take
@@ -389,7 +389,7 @@ earlier commit proves nothing.
 | Reviews | `gh api --paginate repos/<o>/<r>/pulls/<N>/reviews` | collapse the reviews per reviewer; none has a latest state of `CHANGES_REQUESTED`, whatever commit it targets. Only dismissal or that reviewer's later `APPROVED` review clears it; a later `COMMENTED` review does not. Every review on the head SHA is read |
 | Review bots | the bot's reviews, then its PR comments (`gh api --paginate repos/<o>/<r>/issues/<N>/comments`) | each configured review bot (CodeRabbit) has a review with `commit_id` equal to the head SHA, or a completion comment that names the head SHA (7 characters or more); a comment that names no SHA, or an older one, does not count, except a review of an ancestor under the §3a ancestor rule. Otherwise `WAITING`, with `next_review_at` (§3a). A rate-limit notice is not a review. A failed or warning pre-merge check in the bot's review body (for example docstring coverage) is a suggestion: list it, and it does not block |
 | Required approvals | `gh pr view <N> --repo <o>/<r> --json reviewDecision` | `APPROVED`, or empty when the repo requires no review; `REVIEW_REQUIRED` is `WAITING` for the named reviewer (at `max`, §5 "Missing review") and `CHANGES_REQUESTED` blocks |
-| Docs drift | the `land-pr-oss` §6 docs check, run after the last push | the check flagged nothing for the head, or the user answered its prompt, or at `max` it passed with a reason (`land-pr-oss` §6); an unanswered prompt is `BLOCKED: needs a decision` |
+| Docs drift | the `land-pr-oss` §6 docs check, run after the last push | below `max`, the check flagged nothing for the head or the user answered its prompt; at `max`, `review.docs` holds a `passed` verdict for the head (`land-pr-oss` §6); an unanswered prompt is `BLOCKED: needs a decision` |
 | Inline comments and review bodies | `gh api --paginate repos/<o>/<r>/pulls/<N>/comments`, plus the `body` of each review on the head SHA | every comment on the head SHA, and every review body on the head SHA that contains findings, is read and fixed, or skipped with a reason. Severity per `land-pr-oss` "Finding severity": an open critical or major finding blocks `READY`; suggestions and nits are listed in the report and do not |
 | Secondary review | the `land-pr-oss` §3 "Secondary review" record of reviewed SHAs and verified findings | the review ran on the PR head and on every pushed fix batch, and no verified critical or major finding is open unless the user declined it; "secondary review not run" is `WAITING` until the parent runs it; suggestions and nits are listed and do not block. `N/A` for a report-only PR (§2) |
 | Sonar | issues: `curl -s "https://sonarcloud.io/api/issues/search?componentKeys=<key>&pullRequest=<N>&resolved=false&ps=500"`; hotspots: `curl -s "https://sonarcloud.io/api/hotspots/search?projectKey=<key>&pullRequest=<N>&status=TO_REVIEW&ps=500"`; key from the check link's `id=` | both return zero (check `paging.total`, and fetch further pages when it exceeds the page size), whatever the quality gate says |
@@ -403,9 +403,10 @@ earlier commit proves nothing.
 - an agent other than the one that wrote the fix read the finding and every later comment against the current head,
   and found it fixed with no objection open. This check is not a batch review, so it may read a recorded SHA.
 
-Record the reading in `review` as `confirmed` `{thread, fixSha, head, lastComment, result, reason}`: `lastComment` is
-the id of the last comment read, and `result` is `fixed` or `open`. It holds only while `head` is the PR head and
-`lastComment` is still the thread's last comment. Only a holding `fixed` entry stops the thread blocking. An `open`
+Record the reading in `review` as `confirmed` `{thread, fixSha, head, lastComment, updatedAt, result, reason}`:
+`lastComment` is the id of the last comment read, `updatedAt` is the newest `updatedAt` of the comments read, and
+`result` is `fixed` or `open`. It holds only while `head` is the PR head, `lastComment` is still the thread's last
+comment and no comment in the thread has a newer `updatedAt`, so an edited comment is read again. Only a holding `fixed` entry stops the thread blocking. An `open`
 entry returns the thread to the `land-pr-oss` §3 work set; when the level, cycles or caps leave no way to fix it, it is
 an open question (§5). Without a separate agent, the thread blocks.
 
@@ -452,13 +453,13 @@ goes on another PR's job. Then:
    hold, else stop likewise:
    - the head branch is neither the default branch nor the PR's base;
    - `gh pr list --repo <o>/<r> --state open --base <head> --json number` exits 0 and prints `[]`;
-   - `gh pr list --repo <o>/<r> --state open --head <head> --json number,isCrossRepository` exits 0 and lists no other
-     PR with `isCrossRepository` false;
-   - a backup exists outside the clone, which may be a scratchpad one. Run `git fetch <base-remote> <default-branch>
-     pull/<N>/head`, `git branch -f backup/<head>-pre-merge-<short-sha> <gated-sha>`, then `git bundle create
-     ~/.cache/babysit-pr/<owner>__<repo>__<N>-<short-sha>.bundle backup/<head>-pre-merge-<short-sha>
-     ^<base-remote>/<default-branch>` and `git bundle verify` on that file. Exclude the default branch, never `<base>`,
-     which a stacked PR's parent can delete. Name the bundle in the report.
+   - `gh pr list --repo <o>/<r> --state open --head <head> --limit 200 --json number,isCrossRepository` exits 0,
+     returns fewer than 200 PRs and lists no other PR with `isCrossRepository` false;
+   - a backup exists outside the clone, which may be a scratchpad one. Run `git fetch <base-remote> pull/<N>/head`,
+     `git branch -f backup/<head>-pre-merge-<short-sha> <gated-sha>`, then `git bundle create
+     ~/.cache/babysit-pr/<owner>__<repo>__<N>-<short-sha>.bundle backup/<head>-pre-merge-<short-sha>` and
+     `git bundle verify` on that file, which must report a complete history. Exclude no ref: the backup must restore
+     the head without this clone or any remote branch. A shallow clone cannot make it. Name the bundle in the report.
 
    A merge queue picks the method itself, whether a ruleset or classic branch protection requires it. Ask GraphQL,
    which covers both: `gh api graphql -f query='query($o:String!,$r:String!,$b:String!){repository(owner:$o,name:$r){
@@ -474,6 +475,8 @@ goes on another PR's job. Then:
    Never put PR or commit text into the command line itself.
    Never `--delete-branch`, never another merge method, and never `--admin` except on an admin-eligible PR (below):
    add it to the command, keep `--match-head-commit`, and report that the merge skipped the required review.
+   `--match-head-commit` does not stop a review posted on the same head, so right before an `--admin` merge read the
+   reviews and threads again, and do not merge when any admin-eligible condition on them no longer holds.
 5. Read `gh pr view <N> --repo <o>/<r> --json state,mergedAt,mergeCommit`. Write `CLOSED` to the state file (§5b)
    and report the merge commit only when `state` is `MERGED`. A merge refused because the head moved is `WAITING` for
    the new head. Any other refusal is `BLOCKED` with GitHub's message in the report; never retry it. Otherwise report
@@ -601,7 +604,8 @@ blocker, ask a named reviewer, or run `/clear` before the next issue.
 - [ ] Watching (default, off with `--no-watch`): at most one job per PR (checked case-insensitively with `CronList`), one-shot with the target time
       pinned at least 2 minutes ahead, a prompt of a script-computed digest, flags and counters only, jobs deleted and none added on a terminal
       state, 12-wake-up cap respected, report-only PRs never rescheduled, a new job saved before the earlier ones were
-      deleted, a failed `CronCreate` reported as `WAITING (watch not scheduled)` and a failed `CronList` reported, and
+      deleted, a failed `CronCreate` reported as `WAITING (watch not scheduled)`, or `BLOCKED` with an open question,
+      and a failed `CronList` reported, and
       a run with no scheduled job left no `watch*` field of a job (§3b).
 - [ ] `--wake` ran only the prompt `babysit_wake.py check` printed after passing against this session's job, with no
       other flag; first the 60-minute copy was scheduled, its id saved only while `watchId` still matched, then the old
@@ -609,7 +613,7 @@ blocker, ask a named reviewer, or run `/clear` before the next issue.
       wrote at most `watchError`, for this session's watch only, started no fresh run and suggested one at
       `--autonomy off` (§3b).
 - [ ] No merge unless the level is `max` or the user asks, the PR is yours, and §5a and §5c passed: squash only,
-      bound to the gated SHA after the 5-minute wait; `--admin` only when typed with `max` and only past a missing review (§5c), no `--delete-branch`, no forge-setting changes; a repo that deletes the branch itself only at `max` with the backup verified.
+      bound to the gated SHA after the 5-minute wait; `--admin` only when typed with `max` and only past a missing review (§5c), no `--delete-branch`, no forge-setting changes; a repo that deletes the branch itself only at `max` with the backup verified, or after the user approves.
 - [ ] CodeRabbit `auto` trigger: a guard skip (§3a) was reported with the guard that fired; no trigger posted under a
       guard; an ancestor review used only under the §3a rule.
 - [ ] No AI-attribution trailers or footers in commits, PR text or comments.
