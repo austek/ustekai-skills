@@ -160,7 +160,8 @@ naming the change that addressed it.
 
 At `max`, a thread leaves the work set, outdated or not, when the PR author's reply `Fixed in <sha>.` names a commit in
 the head and no later comment objects or asks for more (a thanks or an acknowledgement does neither). Draft nothing
-for it. It stays unresolved, and `babysit-pr-oss` §5a decides whether it blocks.
+for it. It stays unresolved, and `babysit-pr-oss` §5a decides whether it blocks. A thread whose `confirmed` entry there
+reads `open` for the head stays in the work set: fix what the entry names, or ask the user.
 
 ### Secondary review
 Reviewers may have seen an older head, and the CodeRabbit CLI (§4) is rate limited and untrusted. So run
@@ -449,7 +450,8 @@ configuration, API, output, setup). When it does and the docs miss it, draft the
 review). When it does not, the check passes: report the head SHA and the reason in one line. Ask only when the diff does
 not settle it. Make this judgment before the §3 batch review, so the doc change ships in that batch; with no other fix,
 the doc change is its own batch. After a push, judge the new head again. Record it in the §3 record as `docs`
-`{head, verdict, reason}`, with `verdict` `passed` or `missing`.
+`{head, verdict, reason}`, with `verdict` `passed` or `missing`. When the user answers that no doc change is needed,
+record `passed` with that answer as the reason.
 
 ## 7. Threads Stay Open
 Never resolve a review thread, including ones the pushed commit fixed: closing a thread is the reviewer's call. The §5

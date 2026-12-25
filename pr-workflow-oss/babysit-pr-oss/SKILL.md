@@ -119,8 +119,8 @@ One cycle:
 2. **Run `land-pr-oss`** on `<owner>/<repo>#N` through the Skill tool, passing `--autonomy <level>` (§4) and naming each environmental check as `--skip-check "<workflow name>/<job name>"`, with the
    workflow from the check's `workflow` field, and the carried counts (§2) as `--prior-low-pushes <n>` and
    `--prior-medium-rounds <n>`, so its caps (§4) span runs. Skip it when every failed check is environmental, no
-   review feedback is open and the head SHA has a recorded `land-pr-oss` §3 secondary review. At `max`, never skip it
-   while the §6 docs check flags the head and `review.docs` holds no `passed` verdict for that head. Require it to return
+   review feedback is open and the head SHA has a recorded `land-pr-oss` §3 secondary review. At `max`, on a PR this
+   skill may modify, never skip it while the §6 docs check flags the head and `review.docs` holds no `passed` verdict for that head. Require it to return
    after one CI pass or one push, without its §8 re-loop, so this skill counts the cycles and fix rounds.
    For a PR not authored by you and not covered by `--maintainer`, skip this step and only read failures and review
    threads: list the PR's failed checks with `gh pr checks <N> --repo <owner>/<repo> --json name,workflow,bucket,link`, take
@@ -403,13 +403,18 @@ earlier commit proves nothing.
 - an agent other than the one that wrote the fix read the finding and every later comment against the current head,
   and found it fixed with no objection open. This check is not a batch review, so it may read a recorded SHA.
 
-Record it in `review` as `confirmed` `{thread, fixSha, head}`; it counts only while `head` is the PR head and the
-thread has no newer comment. Without a separate agent, the thread blocks.
+Record the reading in `review` as `confirmed` `{thread, fixSha, head, lastComment, result, reason}`: `lastComment` is
+the id of the last comment read, and `result` is `fixed` or `open`. It holds only while `head` is the PR head and
+`lastComment` is still the thread's last comment. Only a holding `fixed` entry stops the thread blocking. An `open`
+entry returns the thread to the `land-pr-oss` §3 work set; when the level, cycles or caps leave no way to fix it, it is
+an open question (§5). Without a separate agent, the thread blocks.
 
 A repo requires resolved conversations when a `pull_request` rule in `gh api repos/<o>/<r>/rules/branches/<base>` has
 `required_review_thread_resolution`, or `gh api repos/<o>/<r>/branches/<base>/protection` has
-`required_conversation_resolution` enabled. When it does, and unresolved bot threads are all that is left, that is an
-open question (§5): name the threads for the user or the reviewer to resolve.
+`required_conversation_resolution` enabled. A `Branch not protected` response means no classic requirement. When it
+does, and unresolved bot threads are all that is left, that is an open question (§5): name the threads for the user or
+the reviewer to resolve. When the protection read is refused, a `CLEAN` `mergeStateStatus` shows nothing required
+blocks; otherwise that too is an open question, naming the unreadable source.
 
 **Fail closed.** An API error, a rate limit, an unparsable response or a page that cannot be fetched is `WAITING`
 with the failing source named, never zero findings.
@@ -449,10 +454,11 @@ goes on another PR's job. Then:
    - `gh pr list --repo <o>/<r> --state open --base <head> --json number` exits 0 and prints `[]`;
    - `gh pr list --repo <o>/<r> --state open --head <head> --json number,isCrossRepository` exits 0 and lists no other
      PR with `isCrossRepository` false;
-   - a backup exists outside the clone, which may be a scratchpad one. Run `git fetch <base-remote> <base>
+   - a backup exists outside the clone, which may be a scratchpad one. Run `git fetch <base-remote> <default-branch>
      pull/<N>/head`, `git branch -f backup/<head>-pre-merge-<short-sha> <gated-sha>`, then `git bundle create
      ~/.cache/babysit-pr/<owner>__<repo>__<N>-<short-sha>.bundle backup/<head>-pre-merge-<short-sha>
-     ^<base-remote>/<base>` and `git bundle verify` on that file. Name the bundle in the report.
+     ^<base-remote>/<default-branch>` and `git bundle verify` on that file. Exclude the default branch, never `<base>`,
+     which a stacked PR's parent can delete. Name the bundle in the report.
 
    A merge queue picks the method itself, whether a ruleset or classic branch protection requires it. Ask GraphQL,
    which covers both: `gh api graphql -f query='query($o:String!,$r:String!,$b:String!){repository(owner:$o,name:$r){
