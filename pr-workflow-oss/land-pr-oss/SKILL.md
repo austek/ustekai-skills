@@ -139,7 +139,7 @@ query($owner:String!,$repo:String!,$number:Int!,$after:String){
         pageInfo{ hasNextPage endCursor }
         nodes{ id isResolved isOutdated path line
           comments(first:50){ pageInfo{ hasNextPage endCursor }
-            nodes{ id body url author{login} } } } } } } }' \
+            nodes{ id body url author{login __typename} } } } } } } }' \
   -f owner=<owner> -f repo=<repo> -F number=<number>
 ```
 Pass `-f after=<endCursor>` while `reviewThreads.pageInfo.hasNextPage` is true. For a thread whose comments have a
@@ -147,7 +147,7 @@ next page, read the rest the same way:
 ```bash
 gh api graphql -f query='query($id:ID!,$after:String){ node(id:$id){ ... on PullRequestReviewThread {
   comments(first:50,after:$after){ pageInfo{ hasNextPage endCursor }
-    nodes{ id body url author{login} } } } } }' -f id=<thread id> -f after=<endCursor>
+    nodes{ id body url author{login __typename} } } } } }' -f id=<thread id> -f after=<endCursor>
 ```
 Top-level review verdicts (approvals/change requests without an inline anchor):
 ```bash
@@ -157,6 +157,10 @@ Work set = unresolved threads + any `CHANGES_REQUESTED` review body + any review
 that contains findings (including `COMMENTED` reviews) + verified secondary review findings (below). For an outdated
 thread, re-read the current code: when the concern still holds it stays in the work set, otherwise draft a reply
 naming the change that addressed it.
+
+At `max`, a thread leaves the work set, outdated or not, when the PR author's reply `Fixed in <sha>.` names a commit in
+the head and no later comment objects or asks for more (a thanks or an acknowledgement does neither). Draft nothing
+for it. It stays unresolved, and `babysit-pr-oss` §5a decides whether it blocks.
 
 ### Secondary review
 Reviewers may have seen an older head, and the CodeRabbit CLI (§4) is rate limited and untrusted. So run
@@ -443,7 +447,9 @@ alone.
 At `max`, do not ask. Read the full PR diff and decide whether it changes behavior a user or caller sees (flags,
 configuration, API, output, setup). When it does and the docs miss it, draft the doc change as a fix (§4 tiers, §3
 review). When it does not, the check passes: report the head SHA and the reason in one line. Ask only when the diff does
-not settle it.
+not settle it. Make this judgment before the §3 batch review, so the doc change ships in that batch; with no other fix,
+the doc change is its own batch. After a push, judge the new head again. Record it in the §3 record as `docs`
+`{head, verdict, reason}`, with `verdict` `passed` or `missing`.
 
 ## 7. Threads Stay Open
 Never resolve a review thread, including ones the pushed commit fixed: closing a thread is the reviewer's call. The §5

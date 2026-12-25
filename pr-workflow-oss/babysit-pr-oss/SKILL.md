@@ -87,8 +87,9 @@ medium fix rounds, its `next_review_at` (§3a), and the head SHA and comment URL
 and the `land-pr-oss` §3 secondary-review record, which the parent reads from the state file's `review` field (§5b)
 (zero or unset on the first run; a repeated `/loop` run starts a fresh subagent, so the parent carries them forward).
 It returns only its report row, each unasked push with SHA, tier and diff stat, the updated counts, the
-whole secondary-review record, `badStreak` and `held` included (or "secondary review not run", after which the parent runs the `land-pr-oss` §3
-secondary review inline on that PR's head before classifying it),
+whole secondary-review record, `badStreak`, `held`, `docs` and `confirmed` included (or "secondary review not run", after which the parent runs the `land-pr-oss` §3
+secondary review inline on that PR's head before classifying it), the ids of bot threads it could not confirm for lack
+of a separate agent (the parent then runs the §5a confirmation),
 `next_review_at` and triggers, the evidence for any non-`READY` state, and any drafted change awaiting approval. A single PR runs inline. Apply the 10-PR cap after the draft filter and
 report how many eligible PRs remain beyond it.
 
@@ -118,7 +119,8 @@ One cycle:
 2. **Run `land-pr-oss`** on `<owner>/<repo>#N` through the Skill tool, passing `--autonomy <level>` (§4) and naming each environmental check as `--skip-check "<workflow name>/<job name>"`, with the
    workflow from the check's `workflow` field, and the carried counts (§2) as `--prior-low-pushes <n>` and
    `--prior-medium-rounds <n>`, so its caps (§4) span runs. Skip it when every failed check is environmental, no
-   review feedback is open and the head SHA has a recorded `land-pr-oss` §3 secondary review. Require it to return
+   review feedback is open and the head SHA has a recorded `land-pr-oss` §3 secondary review. At `max`, never skip it
+   while the §6 docs check flags the head and `review.docs` holds no `passed` verdict for that head. Require it to return
    after one CI pass or one push, without its §8 re-loop, so this skill counts the cycles and fix rounds.
    For a PR not authored by you and not covered by `--maintainer`, skip this step and only read failures and review
    threads: list the PR's failed checks with `gh pr checks <N> --repo <owner>/<repo> --json name,workflow,bucket,link`, take
@@ -397,13 +399,17 @@ earlier commit proves nothing.
 **Confirmed bot thread** (at `max` only). Claude never resolves it. All of these must hold:
 - every comment in the thread comes from a bot (`author{__typename}` is `Bot` in the §3 query) or the PR author, and the
   first one from a bot;
-- the thread carries the `Fixed in <sha>.` reply, no comment follows it, and `<sha>` is an ancestor of the head;
-- an agent other than the one that wrote the fix read the finding against the current head and found it fixed. This
-  check is not a batch review, so it may read a recorded SHA.
+- the PR author's reply `Fixed in <sha>.` is in the thread, and `<sha>` is an ancestor of the head;
+- an agent other than the one that wrote the fix read the finding and every later comment against the current head,
+  and found it fixed with no objection open. This check is not a batch review, so it may read a recorded SHA.
 
-Record it in `review` as `confirmed` `{thread, sha}`, with the head it was read at; it counts only while that SHA is the
-head. Without a separate agent, the thread blocks. When the repo requires resolved conversations and unresolved bot
-threads are all that is left, that is an open question (§5): name the threads for the user or the reviewer to resolve.
+Record it in `review` as `confirmed` `{thread, fixSha, head}`; it counts only while `head` is the PR head and the
+thread has no newer comment. Without a separate agent, the thread blocks.
+
+A repo requires resolved conversations when a `pull_request` rule in `gh api repos/<o>/<r>/rules/branches/<base>` has
+`required_review_thread_resolution`, or `gh api repos/<o>/<r>/branches/<base>/protection` has
+`required_conversation_resolution` enabled. When it does, and unresolved bot threads are all that is left, that is an
+open question (§5): name the threads for the user or the reviewer to resolve.
 
 **Fail closed.** An API error, a rate limit, an unparsable response or a page that cannot be fetched is `WAITING`
 with the failing source named, never zero findings.
@@ -440,18 +446,23 @@ goes on another PR's job. Then:
    Below `max`, stop as `BLOCKED: needs a decision` (the user changes the setting or approves). At `max`, merge when all
    hold, else stop likewise:
    - the head branch is neither the default branch nor the PR's base;
-   - `gh pr list --repo <o>/<r> --state open --base <head>` is empty, and with `--head <head>` lists only this PR;
-   - a local backup exists: `git fetch <head-remote> <head>`, `git branch -f backup/<head>-pre-merge <gated-sha>`, and
-     `git rev-parse backup/<head>-pre-merge` prints the gated SHA. Name the backup in the report.
+   - `gh pr list --repo <o>/<r> --state open --base <head> --json number` exits 0 and prints `[]`;
+   - `gh pr list --repo <o>/<r> --state open --head <head> --json number,isCrossRepository` exits 0 and lists no other
+     PR with `isCrossRepository` false;
+   - a backup exists outside the clone, which may be a scratchpad one. Run `git fetch <base-remote> <base>
+     pull/<N>/head`, `git branch -f backup/<head>-pre-merge-<short-sha> <gated-sha>`, then `git bundle create
+     ~/.cache/babysit-pr/<owner>__<repo>__<N>-<short-sha>.bundle backup/<head>-pre-merge-<short-sha>
+     ^<base-remote>/<base>` and `git bundle verify` on that file. Name the bundle in the report.
+
    A merge queue picks the method itself, whether a ruleset or classic branch protection requires it. Ask GraphQL,
    which covers both: `gh api graphql -f query='query($o:String!,$r:String!,$b:String!){repository(owner:$o,name:$r){
    mergeQueue(branch:$b){id}}}' -f o=<o> -f r=<r> -f b=<base>`. A non-null `mergeQueue` means stop likewise.
 4. Squash-merge bound to the gated SHA, with the message set explicitly so the repository default cannot drop the
-   breaking-change footers. Run `git fetch <base-remote> <base>` (§3) first and read `<base-remote>/<base>..<head>`,
-   since a fork's copy of the base can lag and leak merged commits' footers; when the fetch or
-   the log read fails, stop as `BLOCKED`. Write the PR title, followed by ` (#<N>)` unless it already ends so, as
+   breaking-change footers. Run `git fetch <base-remote> <base> pull/<N>/head` first and read
+   `<base-remote>/<base>..<gated-sha>`, never a local head branch, which can be behind; a fork's copy of the base can
+   lag and leak merged commits' footers. When the fetch or the log read fails, stop as `BLOCKED`. Write the PR title, followed by ` (#<N>)` unless it already ends so, as
    GitHub's default squash subject does, and every `BREAKING CHANGE:` footer from
-   `git log <base-remote>/<base>..<head> --format=%b` (none: an empty file) to scratchpad files with the Write tool, then
+   `git log <base-remote>/<base>..<gated-sha> --format=%b` (none: an empty file) to scratchpad files with the Write tool, then
    run `gh pr merge <N> --repo
    <o>/<r> --squash --match-head-commit <gated-sha> --subject "$(cat <title-file>)" --body-file <footer-file>`.
    Never put PR or commit text into the command line itself.
@@ -525,7 +536,7 @@ over `<name>.json`, so a reader never sees half a file and two sessions never sh
 | `watchJobId` | string, optional | The `CronCreate` id of that job. |
 | `watchSession` | string, optional | `$CLAUDE_CODE_SESSION_ID` of the session holding that job. Every write during a run carries it, `watchId`, `watchPrompt` and `watchJobId` forward; all four are removed together when a run ends with no scheduled job (§3b), and on `CLOSED`. |
 | `watchError` | string, optional | Why this session's `--wake` refused its watch (§3b). Carried forward until a job is scheduled; removed with the four above. |
-| `review` | object, optional | The `land-pr-oss` §3 secondary-review record: `shas`, every reviewed head and batch SHA, and `findings`, each `{sha, severity, path, line, title, disposition}` with `disposition` `open`, `fixed` or `declined`, plus `badStreak` (`land-pr-oss` §3), `held` (`land-pr-oss` §4 "Held changes") and `confirmed` (§5a). `findings` holds only verified findings; a reloaded `open` finding is untrusted and verified against the code again, never by a new review of a recorded SHA. Every write carries it forward; dropped when the file turns `CLOSED`. |
+| `review` | object, optional | The `land-pr-oss` §3 secondary-review record: `shas`, every reviewed head and batch SHA, and `findings`, each `{sha, severity, path, line, title, disposition}` with `disposition` `open`, `fixed` or `declined`, plus `badStreak` (`land-pr-oss` §3), `held` (`land-pr-oss` §4 "Held changes"), `docs` (`land-pr-oss` §6) and `confirmed` (§5a). `findings` holds only verified findings; a reloaded `open` finding is untrusted and verified against the code again, never by a new review of a recorded SHA. Every write carries it forward; dropped when the file turns `CLOSED`. |
 | `autonomy` | string | This run's `--autonomy` level: `off`, `low`, `medium` or `high`. Write `high` for `max`, never `max`. Write `off` for a report-only or `--maintainer` PR. |
 | `coderabbit` | string | This run's `--coderabbit` mode: `ask` or `auto`. |
 | `watch` | boolean | `false` when the run had `--no-watch`. |
@@ -578,7 +589,7 @@ blocker, ask a named reviewer, or run `/clear` before the next issue.
       copied PR or bot text (§5b). Only `CLOSED` files older than `$BABYSIT_PURGE_HOURS` hours (default 24) were deleted,
       by exact path, and no other file or directory (§5b).
 - [ ] §5a gate read against the current head SHA before declaring `READY` or merging at the user's request: no
-      unresolved threads, no undismissed `CHANGES_REQUESTED`, every review and inline comment read across all pages,
+      blocking unresolved threads (§5a; confirmed bot threads at `max` do not block), no undismissed `CHANGES_REQUESTED`, every review and inline comment read across all pages,
       Sonar issues, Sonar hotspots and code-scanning alerts at zero, no `skipping` or missing check for a configured
       tool, unconfigured tools recorded `N/A`, any failed read treated as `WAITING`.
 - [ ] Watching (default, off with `--no-watch`): at most one job per PR (checked case-insensitively with `CronList`), one-shot with the target time
