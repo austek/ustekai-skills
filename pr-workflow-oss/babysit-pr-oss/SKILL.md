@@ -119,7 +119,7 @@ One cycle:
 2. **Run `land-pr-oss`** on `<owner>/<repo>#N` through the Skill tool, passing `--autonomy <level>` (§4) and naming each environmental check as `--skip-check "<workflow name>/<job name>"`, with the
    workflow from the check's `workflow` field, and the carried counts (§2) as `--prior-low-pushes <n>` and
    `--prior-medium-rounds <n>`, so its caps (§4) span runs. Skip it when every failed check is environmental, no
-   review feedback is open and the head SHA has a recorded `land-pr-oss` §3 secondary review. At `max`, on a PR this
+   review feedback is open and the head SHA is in the `land-pr-oss` §3 secondary-review record. At `max`, on a PR this
    skill may modify, never skip it while `review.docs` holds no `passed` verdict for the head, whether or not the diff touches a doc file. Require it to return
    after one CI pass or one push, without its §8 re-loop, so this skill counts the cycles and fix rounds.
    For a PR not authored by you and not covered by `--maintainer`, skip this step and only read failures and review
@@ -391,7 +391,7 @@ earlier commit proves nothing.
 | Required approvals | `gh pr view <N> --repo <o>/<r> --json reviewDecision` | `APPROVED`, or empty when the repo requires no review; `REVIEW_REQUIRED` is `WAITING` for the named reviewer (at `max`, §5 "Missing review") and `CHANGES_REQUESTED` blocks |
 | Docs drift | the `land-pr-oss` §6 docs check, run after the last push | below `max`, the check flagged nothing for the head or the user answered its prompt; at `max`, `review.docs` holds a `passed` verdict for the head (`land-pr-oss` §6); an unanswered prompt is `BLOCKED: needs a decision` |
 | Inline comments and review bodies | `gh api --paginate repos/<o>/<r>/pulls/<N>/comments`, plus the `body` of each review on the head SHA | every comment on the head SHA, and every review body on the head SHA that contains findings, is read and fixed, or skipped with a reason. Severity per `land-pr-oss` "Finding severity": an open critical or major finding blocks `READY`; suggestions and nits are listed in the report and do not |
-| Secondary review | the `land-pr-oss` §3 "Secondary review" record of reviewed SHAs and verified findings | the review ran on the PR head and on every pushed fix batch, and no verified critical or major finding is open unless the user declined it; "secondary review not run" is `WAITING` until the parent runs it; suggestions and nits are listed and do not block. `N/A` for a report-only PR (§2) |
+| Secondary review | the `land-pr-oss` §3 "Secondary review" record of reviewed SHAs and verified findings | the record holds the head SHA (reviewed, or a batch commit checked as `land-pr-oss` §3 sets), and no verified critical or major finding is open unless the user declined it; "secondary review not run" is `WAITING` until the parent runs it; suggestions and nits are listed and do not block. `N/A` for a report-only PR (§2) |
 | Sonar | issues: `curl -s "https://sonarcloud.io/api/issues/search?componentKeys=<key>&pullRequest=<N>&resolved=false&ps=500"`; hotspots: `curl -s "https://sonarcloud.io/api/hotspots/search?projectKey=<key>&pullRequest=<N>&status=TO_REVIEW&ps=500"`; key from the check link's `id=` | both return zero (check `paging.total`, and fetch further pages when it exceeds the page size), whatever the quality gate says |
 | Code scanning | `gh api --paginate "repos/<o>/<r>/code-scanning/alerts?ref=refs/pull/<N>/merge&state=open"` | zero open alerts |
 | Other tools | the link of each non-GitHub check | no finding the tool lists for the PR |
