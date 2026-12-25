@@ -68,7 +68,8 @@ Then enable whichever plugins you want:
   Migrations, breaking API, CI, dependencies, secrets
   and auth always ask. `/babysit-pr-oss <repo>#<N> --wake` runs a PR's scheduled wake-up
   now, with its flags and counters. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head
-  and `--uncommitted` on a fix batch that changes code for a critical or major finding or a failing check, and works its verified findings; an
+  and `--uncommitted` on a fix batch that changes code for a critical or major finding or a failing check, or resolves
+  a merge conflict, and works its verified findings; an
   open critical or major one blocks `READY`. A session-start hook marks the
   state file of a merged or closed PR `CLOSED`, so the pane drops it, and
   deletes `CLOSED` files after `BABYSIT_PURGE_HOURS` hours (default 24).

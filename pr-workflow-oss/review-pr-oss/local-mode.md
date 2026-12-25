@@ -21,7 +21,8 @@ flag is a conflict: ask which one is meant.
    over 1 MB: list those as unreviewed in step 5. `git diff` omits untracked files; `--branch` alone ignores them.
    When the invocation text explicitly limits the review to named files, limit the diff and the untracked list to them.
    A file that is only mentioned, for example as a focus, does not limit the review.
-   An empty diff means nothing to review: say so and stop.
+   When the invocation text names an extra diff command, as a merge recheck does with `git diff MERGE_HEAD -- <files>`,
+   review that diff too. When the diff and any extra diff are both empty, there is nothing to review: say so and stop.
 3. With `--branch` alone and uncommitted edits present (`git status --porcelain`), read `<sha>` with
    `git rev-parse HEAD` in the current checkout, which may itself be a worktree. Run the rest of this step in a temporary
    `git -C <repo> worktree add --detach <repo>/.claude/worktrees/review-branch <sha>`, excluded from git as in §1 step 3,
@@ -34,7 +35,7 @@ flag is a conflict: ask which one is meant.
    sign-off/CLA and linked-issue bullets of §3, the requirement mapping in §4, §5, §6 except the Findings Format, and §7.
 4. Print the findings in chat, grouped by severity in the §6 Findings Format, each as `path:line — **label**: text`
    (`**label**: text` alone for a cross-cutting finding with no line). Post nothing and call no GitHub write API.
-5. Report counts by severity, which diff was reviewed (flags, base, number of untracked files), the findings cut by
+5. Report counts by severity, which diff was reviewed (flags, base, number of untracked files, the file limit when one applies), the findings cut by
    `--no-nits` and `--max-findings`, and any file left unreviewed. Without `--self`, end with `Next:` — judge each
    finding yourself, then `/create-pr-oss`, or `/land-pr-oss <pr>` when the branch already has a PR.
 6. With `--self` only: ask which findings to fix (AskUserQuestion, default none). Re-read each chosen finding's code

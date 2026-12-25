@@ -174,15 +174,16 @@ points only:
   another branch in its place. Run `review-pr-oss --branch`, naming the PR's `baseRefName` as the base in the
   invocation text when it is not the default branch (a stacked PR).
 - **A fix batch, only as a recheck**, after drafting it and before the §4 summary. A batch needs one when the fix for
-  a verified critical or major finding changed anything except comments, docs, formatting or tests with unchanged
+  a verified critical or major finding (a work-set item or a CodeRabbit CLI finding) changed anything except comments, docs, formatting or tests with unchanged
   expectations (agent-instruction files are not docs). A fix for a failing check counts as major, and a merge from
   base with resolved conflicts needs a recheck too. Then run `review-pr-oss --uncommitted` once per round, limiting it in
   the invocation text to the files of those fixes, or of the resolved conflicts. Self-review every other batch, such as
-  one that addresses only suggestions and nits, and every change in a rechecked batch that the recheck did not see.
+  one that addresses only suggestions and nits, and every change in a rechecked batch that the recheck did not see
+  and that does not meet this rule.
 
-Draft fixes for a recheck's verified findings into the batch. A fix among them that meets the rule above gets another
-recheck. The summary the user approves includes the findings and fixes. Commit the checked tree unchanged apart from
-self-reviewed fixes.
+Draft fixes for a recheck's verified findings into the batch. A change that meets the rule above and that no recheck
+saw, such as one of those fixes or a CodeRabbit CLI fix, gets another recheck before it is committed. The summary the
+user approves includes the findings and fixes. Commit the checked tree unchanged apart from self-reviewed fixes.
 
 There is no fixed number of rechecks. Stop, list each round's findings and what is open, and ask the user when two
 rechecks in a row each find a new verified critical or major defect, or a fix needs a design choice. Keep that
@@ -190,8 +191,10 @@ count as `badStreak` in the record below, so it holds across runs: add 1 for a r
 0 for one without or after the user's answer. A self-reviewed batch leaves it unchanged. At 2, nothing pushes unasked.
 
 Record the reviewed head SHA and each batch commit SHA, self-reviewed ones included, with the findings declined for
-them, and never review a recorded SHA again or re-raise a declined finding. A pushed batch therefore triggers no review of the whole PR; only a
-head that is not recorded (a rebase, or a push from elsewhere) does. Under `babysit-pr-oss` the record lives in the
+them, and never review a recorded SHA again or re-raise a declined finding. Record a batch commit, a clean merge from
+base included, only when its first parent is recorded. A recorded batch head therefore
+needs no review of the whole PR; only a head that is not recorded (a rebase or §1a squash, a push from elsewhere, or a
+batch on an unreviewed head) does. Under `babysit-pr-oss` the record lives in the
 PR's state file (its §5b `review` field). Skip the review, and the §8 and §9 items that require it, when `babysit-pr-oss` runs the
 PR report-only.
 
@@ -392,6 +395,9 @@ force-push.
 - The push also carries every pending commit of yours. Classify those as usual, before the merge, and give the push
   the highest of that tier and the merge's tier, with the cap of that tier.
 - The merge counts toward the cap of its tier. A clean merge skips the §3 recheck; a resolved one needs it, whatever findings it addresses.
+  Run that recheck before committing the merge, and have it also read `git diff MERGE_HEAD -- <conflicted files>`,
+  which shows what a resolution drops from the base. When `git diff HEAD` is empty, the recheck reviews that diff
+  alone; an empty diff is not a recheck.
   Local lint and tests for the touched area must pass before the push.
 - A conflict you cannot resolve from the two sides' intent is a design choice: abort the merge with
   `git merge --abort`, and report it as blocked.
@@ -491,7 +497,8 @@ after the merge, `/clear`, then `/next-issue`.
 - [ ] Every issue the PR should close has its own closing keyword in the description
       (`Closes #1, closes #2`, never `Closes #1, #2`; cross-repo as `closes owner/repo#3`).
 - [ ] PR head SHA in the §3 record: reviewed on a checkout where `HEAD` equals `headRefOid`, or a batch commit
-      rechecked (`--uncommitted`) or self-reviewed as §3 sets, before the §4 summary; no SHA reviewed twice, no declined finding re-raised; each finding
+      whose tree was rechecked (`--uncommitted`) or self-reviewed as §3 sets, before that commit was pushed; no SHA reviewed twice, no declined finding
+      re-raised; each finding
       verified, then fixed or reported with a reason; open critical or major findings block `READY` unless the user
       declined them (§3).
 - [ ] Fixes validated with the CodeRabbit CLI where available and pushed as one batch, not one push per fix.
