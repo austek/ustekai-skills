@@ -1,9 +1,21 @@
 {
   "name": "pr-workflow-oss",
-  "version": "1.28.0",
+  "version": "1.29.0",
   "author": { "name": "austek" },
   "description": "Plan, file and run epics across repos, pick the next issue, then open, review, land, and babysit pull requests on personal or open-source repos, with a pane that shows the PRs being babysat.",
   "types": "./types/index.d.ts",
+  "skills": [
+    "./create-pr-oss",
+    "./review-pr-oss",
+    "./review-comprehension",
+    "./land-pr-oss",
+    "./babysit-pr-oss",
+    "./next-issue",
+    "./epic-plan",
+    "./epic-file",
+    "./epic-run",
+    "./epic-status"
+  ],
   "userConfig": {
     "panel": {
       "type": "string",

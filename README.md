@@ -60,8 +60,12 @@ Then enable whichever plugins you want:
   `low` takes low-impact diffs, `medium` adds contained behavior changes, `high`
   adds one small, test-covered systemic fix (recovery, retry, concurrency,
   additive API) and merging the base branch when it conflicts or must be
-  current, and `max` adds a
-  squash-merge at `READY`. Migrations, breaking API, CI, dependencies, secrets
+  current, and `max` widens those limits, posts "Fixed in" replies and adds a
+  squash-merge at `READY` (with `--admin`, also past a missing required review).
+  At `max` it also settles the docs check itself, lets a fixed bot thread stop
+  blocking after a second agent confirms it, adds fix commits instead of
+  force-pushing one, and merges where the repo deletes the merged branch.
+  Migrations, breaking API, CI, dependencies, secrets
   and auth always ask. `/babysit-pr-oss <repo>#<N> --wake` runs a PR's scheduled wake-up
   now, with its flags and counters. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head
   and `--uncommitted` on each fix batch before its push, and works its verified findings; an

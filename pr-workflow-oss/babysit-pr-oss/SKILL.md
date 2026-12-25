@@ -5,7 +5,7 @@ description: >-
   land-pr-oss on each cycle. Target one PR (default: the current branch's), a repo, or every repo of a
   GitHub user or org. Use for "babysit my PR", "watch CI on my PRs", "keep my PRs green", or "babysit all my
   PRs in <org>". Merges only at --autonomy max or when you ask, and only at READY.
-argument-hint: "[target] [--autonomy|-a off|low|medium|high|max] [--coderabbit|-c ask|auto] [--no-watch|-W] [--wake] [--cycles|-n N] [--author|-A LOGIN|all] [--maintainer|-m] [--include-drafts|-d]"
+argument-hint: "[target] [--autonomy|-a off|low|medium|high|max] [--admin] [--coderabbit|-c ask|auto] [--no-watch|-W] [--wake] [--cycles|-n N] [--author|-A LOGIN|all] [--maintainer|-m] [--include-drafts|-d]"
 ---
 
 # Babysitting Your PRs on Personal/OSS Repos
@@ -26,7 +26,8 @@ what this skill may do.
 | `--author LOGIN\|all` (short: `-A`) | your `gh` login | Whose PRs a repo or owner target lists. `all` lists every author. A PR not authored by you is report-only unless `--maintainer` applies (§2). |
 | `--maintainer` (short: `-m`) | off | Lets the skill act, with approval for every push, on other authors' PRs in repos where you have write access (§4). It never merges them. |
 | `--cycles N` (short: `-n`) | 3 | Watch cycles per PR (§3). A bare number in the invocation text, such as "watch 5 times", sets it too. |
-| `--autonomy off\|low\|medium\|high\|max` (short: `-a`) | `low` | Which pushes on your own PRs need no approval (§4): `off` none, `low` low-impact diffs (docs, formatting, tests, log calls, renames and dead-code removal), `medium` also contained behavior changes from a failing check or any feedback, `high` also one small, test-covered change to recovery, retry, concurrency or additive API code, and merging the base branch into the PR when it conflicts or must be current, `max` is `high` plus a squash-merge at `READY` (§5c). Migrations, breaking API, CI, dependencies, secrets and auth always ask. The tier depends on the diff, never on who asked. Never inferred: `max` must be typed. |
+| `--autonomy off\|low\|medium\|high\|max` (short: `-a`) | `low` | Which pushes on your own PRs need no approval (§4): `off` none, `low` low-impact diffs (docs, formatting, tests, log calls, renames and dead-code removal), `medium` also contained behavior changes from a failing check or any feedback, `high` also one small, test-covered change to recovery, retry, concurrency or additive API code, and merging the base branch into the PR when it conflicts or must be current, `max` is `high` with wider push limits, unasked "Fixed in" replies and a squash-merge at `READY` (§5c). Migrations, breaking API, CI, dependencies, secrets and auth always ask. The tier depends on the diff, never on who asked. Never inferred: `max` must be typed. |
+| `--admin` | off | With a typed `--autonomy max` only: the merge may use `gh pr merge --admin` when a missing required review is the sole blocker (§5c). With any other level, or a repo or owner target, stop and say so. Never inferred: it must be typed. |
 | `--coderabbit ask\|auto` (short: `-c`) | `auto` | What happens when a PR's CodeRabbit window reopens with the head commit unreviewed (§3a). `auto` posts the trigger unless a guard skips it; `ask` drafts it for approval. |
 | `--no-watch` (short: `-W`) | off | Turn off the default watch (§3b). Otherwise a PR that ends in `WAITING` schedules its own next run until it reaches a terminal state or 12 wake-ups. Report-only PRs (§2) are never rescheduled. |
 | `--wake` | off | Run this PR's scheduled wake-up now (§3b "Early wake-up"). One PR target, no other flags. |
@@ -42,6 +43,7 @@ Examples (print these for `help`):
 /babysit-pr-oss 456 --autonomy off               one PR, every push needs approval
 /babysit-pr-oss 456 --coderabbit ask             one PR, draft the CodeRabbit trigger for approval
 /babysit-pr-oss 456 --autonomy max               one PR, auto-push, squash-merge at READY
+/babysit-pr-oss 456 -a max --admin               as max, and merge past a missing required review
 /babysit-pr-oss 456 -a high -n 5 -W              same as --autonomy high --cycles 5 --no-watch; also allows one guarded systemic fix and base-branch merges when conflicting or required
 /babysit-pr-oss austek/dotfiles                  all your open PRs in one repo
 /babysit-pr-oss austek --autonomy medium         all your open PRs under a user or org, auto-push contained fixes
@@ -85,8 +87,9 @@ medium fix rounds, its `next_review_at` (§3a), and the head SHA and comment URL
 and the `land-pr-oss` §3 secondary-review record, which the parent reads from the state file's `review` field (§5b)
 (zero or unset on the first run; a repeated `/loop` run starts a fresh subagent, so the parent carries them forward).
 It returns only its report row, each unasked push with SHA, tier and diff stat, the updated counts, the
-secondary-review SHAs and findings (or "secondary review not run", after which the parent runs the `land-pr-oss` §3
-secondary review inline on that PR's head before classifying it),
+whole secondary-review record, `badStreak`, `held`, `docs` and `confirmed` included (or "secondary review not run", after which the parent runs the `land-pr-oss` §3
+secondary review inline on that PR's head before classifying it), the ids of bot threads it could not confirm for lack
+of a separate agent (the parent then runs the §5a confirmation),
 `next_review_at` and triggers, the evidence for any non-`READY` state, and any drafted change awaiting approval. A single PR runs inline. Apply the 10-PR cap after the draft filter and
 report how many eligible PRs remain beyond it.
 
@@ -113,11 +116,11 @@ One cycle:
    report that and stop.
 1b. **Rule out an environmental failure (§3c)** for each failed check. A check classed environmental is left
    out of step 2: no fix, no rerun, no push for it.
-2. **Run `land-pr-oss`** on `<owner>/<repo>#N` through the Skill tool, passing `--autonomy <level>` (§4; `max` is
-   passed as `high`) and naming each environmental check as `--skip-check "<workflow name>/<job name>"`, with the
+2. **Run `land-pr-oss`** on `<owner>/<repo>#N` through the Skill tool, passing `--autonomy <level>` (§4) and naming each environmental check as `--skip-check "<workflow name>/<job name>"`, with the
    workflow from the check's `workflow` field, and the carried counts (§2) as `--prior-low-pushes <n>` and
    `--prior-medium-rounds <n>`, so its caps (§4) span runs. Skip it when every failed check is environmental, no
-   review feedback is open and the head SHA has a recorded `land-pr-oss` §3 secondary review. Require it to return
+   review feedback is open and the head SHA has a recorded `land-pr-oss` §3 secondary review. At `max`, on a PR this
+   skill may modify, never skip it while `review.docs` holds no `passed` verdict for the head, whether or not the diff touches a doc file. Require it to return
    after one CI pass or one push, without its §8 re-loop, so this skill counts the cycles and fix rounds.
    For a PR not authored by you and not covered by `--maintainer`, skip this step and only read failures and review
    threads: list the PR's failed checks with `gh pr checks <N> --repo <owner>/<repo> --json name,workflow,bucket,link`, take
@@ -130,8 +133,8 @@ One cycle:
 
 Consume a cycle only when CI ran to completion and the cycle fixed or investigated a failing check. A review round
 (drafting fixes or replies for reviewer threads, review bodies or bot findings, and the push that follows) does not
-count toward `--cycles`. Review-driven pushes that §4 lets through unasked are capped by `land-pr-oss` §4: 3 low
-pushes and 3 medium rounds per PR, where a guarded systemic push counts as 2 rounds. Carry the counts `land-pr-oss`
+count toward `--cycles`. Review-driven pushes that §4 lets through unasked are capped per PR by the `land-pr-oss`
+§4 low and medium caps, which are wider at `max`. Carry the counts `land-pr-oss`
 reports, never recount them. The rest wait for approval, which bounds the rounds. If CI then fails on that push, the next cycle that works the failure counts. A PR with green checks that is
 waiting on a reviewer is `WAITING`, not a reason to spend remaining cycles; report it and move on. For continuous coverage, the user pairs this with
 `/loop`, for example `/loop 20m /babysit-pr-oss owner --cycles 1`.
@@ -194,7 +197,8 @@ head or none exists, and `@coderabbitai full review` when it is not (a force-pus
 
 A pending trigger blocks another one for the same head SHA, across `/loop` runs. Only a definite rate-limit notice
 answering it releases it: post again after the window reopens. A pending trigger with no answer after 15 minutes is
-reported and left for the user to decide; never repost it unasked. At most one accepted trigger per head SHA.
+`BLOCKED: needs a decision` (§5); never repost it unasked. A `pending` CodeRabbit check or the bot's acknowledgement
+comment counts as an answer. At most one accepted trigger per head SHA.
 Report each posted trigger with its comment URL and the SHA it targeted.
 
 ### 3c. Environmental failures
@@ -240,7 +244,7 @@ After the §6 report, for each PR still `WAITING`, schedule one next run:
 2. **Schedule.** Generate a fresh `watchId` (random, 8 hex characters) for this run. `CronCreate` a new job, so it
    always carries this run's flags and counters, with `recurring: false` and the target's minute, hour, day of month
    and month pinned in local time. The prompt is one line, `babysit-watch <digest> <body>`. `<body>` is `<owner>/<repo>#<N>:
-   /babysit-pr-oss <owner>/<repo>#<N> --cycles 1 --autonomy <level> --coderabbit <mode>`, plus the internal marker `merge-approved` (§5c) only on the job of the PR the user asked to merge, in a run below `max`, and `--maintainer` when the run had it (every push
+   /babysit-pr-oss <owner>/<repo>#<N> --cycles 1 --autonomy <level> --coderabbit <mode>`, plus `--admin` when the run was typed with it, the internal marker `merge-approved` (§5c) only on the job of the PR the user asked to merge, in a run below `max`, and `--maintainer` when the run had it (every push
    keeps its approval gate, so a scheduled run that reaches one ends as `BLOCKED`), followed by the carried values of
    §2, plus the original `--cycles` budget, cycles spent (the initial run's included) and wake-ups used. It holds
    flags and counters this skill wrote, never PR, comment or bot text. The secondary-review record stays out of the
@@ -276,7 +280,9 @@ the file holds a terminal state or a different `watchId`, so an uncancelled job 
 as `WAITING (watch limit)`, and the state file's `next` names the limit and the command that resumes it. A run that
 ends with no scheduled job removes `watchId`, `watchPrompt`, `watchJobId`, `watchSession` and `watchError` from the state file: on
 a terminal state, at the wake-up limit, as `WAITING (watch not scheduled)`, and with `--no-watch` or under `/loop`. A job lives only in this session, fires only while the session is idle and is gone when the session ends: run
-the command again to resume. Rebase and force-push still need the user; a merge happens only under §5c (`--autonomy max` or `merge-approved`).
+the command again to resume. With an open question, the wake-up limit and a failed `CronCreate` write `BLOCKED`, not
+`WAITING`, and `next` names the question first, then the limit or error and the resume command (§5). Rebase and
+force-push still need the user; a merge happens only under §5c (`--autonomy max` or `merge-approved`).
 
 #### Early wake-up (`--wake`)
 
@@ -316,18 +322,20 @@ without approval, no suppressing a lint, Sonar or test failure, and no `--no-ver
 
 `--autonomy off|low|medium|high|max` (default `low`) sets which pushes on your own
 PRs need no approval. This skill forwards the level to `land-pr-oss`, whose §4 "Autonomy levels" defines the
-tiers, classification, preconditions, caps, medium fixes and transient reruns. Restate none of it.
-`max` is passed to `land-pr-oss` as `high`; it adds only the merge at `READY` (§5c), behind the §5a gate. It is never
+tiers, classification, preconditions, caps, medium fixes, fix replies and transient reruns. Restate none of it.
+Here `max` also adds the merge at `READY` (§5c), behind the §5a gate. It is never
 inferred from a default or a state file. A scheduled wake-up keeps it only as the explicit `--autonomy max` the
 run was typed with (§3b). The one state-file source is a `watchPrompt` that passed the `--wake` check (§3b), which
-matches it to the job this session scheduled. `--maintainer` PRs ignore it.
+matches it to the job this session scheduled. `--maintainer` PRs ignore it. `--admin` comes from the same sources as
+`max`: it is never inferred, and it reaches the state file only inside `watchPrompt`.
 
 This skill adds:
 - Everything outside the level keeps the `land-pr-oss` approval gate. The cycle ends where `land-pr-oss` needs
-  approval: show the drafted change and the check or thread it addresses, then stop the run as
-  `BLOCKED: needs approval`. The user re-runs the skill, or approves in session and the next cycle continues.
+  approval, after the changes the level allows are pushed (`land-pr-oss` §4 "Held changes"): show the drafted change and the check or thread it addresses. The PR's state
+  follows §5 "open question". The user re-runs the skill, or approves in session and the next cycle continues.
 - The medium cap being hit, as `land-pr-oss` reports it, is `EXHAUSTED` while checks still fail, and
-  `BLOCKED: needs approval` when checks are green and only feedback-driven changes remain.
+  `BLOCKED: needs approval` when checks are green and only feedback-driven changes remain. An open question makes it
+  `BLOCKED` either way (§5).
 - Review rounds do not count toward `--cycles`. Medium pushes at `medium` and above count toward the medium cap (§3).
 - The report lists each unasked push with its SHA, tier and diff stat, and for a medium fix the root cause.
 
@@ -352,6 +360,22 @@ report says which one.
 
 `READY` also requires the `land-pr-oss` §8 stop conditions. Never declare `READY` from a green check list alone.
 
+**An open question makes the PR `BLOCKED` once no other work remains.** An open question is a change, reply or decision
+that only the user can give and that `READY` depends on. A held change (`land-pr-oss` §4) is one, whatever its
+severity: `READY` requires `held` to be empty. A skipped suggestion or nit, a CodeRabbit trigger less than 15
+minutes old and a failed read are not open questions. Ask every open question in one message, and notify (§5b) as soon
+as one opens. Work remains while a check or bot review is pending, or a failing check can still be worked within the
+level, cycles and caps. While work remains, write `WAITING` with the question in `next` and keep watching (§3b). When
+none remains, or no watch can run and the run is ending, write `BLOCKED`, never `WAITING` or `EXHAUSTED`. `CLOSED`
+still wins. Every write carries the question in `next` until it is answered. Every "stop as `BLOCKED`" rule in this
+skill that waits for the user follows this paragraph.
+
+Before writing `CLOSED`, name each `held` patch path in the report; the patches stay on disk.
+
+**Missing review at `max`.** When a required review is the only thing left, it is an open question: write `BLOCKED` and
+name the choices, a named reviewer or `--admin`. With `--admin` typed, name the admin-eligible condition (§5c) that
+failed.
+
 ### 5a. Pre-merge gate
 
 A green check bucket does not mean clean: a Sonar quality gate can pass with open issues, and a review bot can post
@@ -361,16 +385,37 @@ earlier commit proves nothing.
 
 | Source | Read with | Clear when |
 | --- | --- | --- |
-| Review threads | the `land-pr-oss` §3 GraphQL query, following `pageInfo` cursors for threads and for each thread's comments | zero `critical` or `major` threads with `isResolved` false, outdated ones included; `suggestion` and `nit` threads with `isResolved` false are listed in the report; a thread the fix addressed but the reviewer has not resolved is reported, not ignored |
+| Review threads | the `land-pr-oss` §3 GraphQL query, following `pageInfo` cursors for threads and for each thread's comments | zero `critical` or `major` threads with `isResolved` false, outdated ones included; `suggestion` and `nit` threads with `isResolved` false are listed in the report; a thread the fix addressed but the reviewer has not resolved is reported, not ignored; at `max`, a confirmed bot thread (below) does not block |
 | Reviews | `gh api --paginate repos/<o>/<r>/pulls/<N>/reviews` | collapse the reviews per reviewer; none has a latest state of `CHANGES_REQUESTED`, whatever commit it targets. Only dismissal or that reviewer's later `APPROVED` review clears it; a later `COMMENTED` review does not. Every review on the head SHA is read |
 | Review bots | the bot's reviews, then its PR comments (`gh api --paginate repos/<o>/<r>/issues/<N>/comments`) | each configured review bot (CodeRabbit) has a review with `commit_id` equal to the head SHA, or a completion comment that names the head SHA (7 characters or more); a comment that names no SHA, or an older one, does not count, except a review of an ancestor under the §3a ancestor rule. Otherwise `WAITING`, with `next_review_at` (§3a). A rate-limit notice is not a review. A failed or warning pre-merge check in the bot's review body (for example docstring coverage) is a suggestion: list it, and it does not block |
-| Required approvals | `gh pr view <N> --repo <o>/<r> --json reviewDecision` | `APPROVED`, or empty when the repo requires no review; `REVIEW_REQUIRED` is `WAITING` for the named reviewer and `CHANGES_REQUESTED` blocks |
-| Docs drift | the `land-pr-oss` §6 docs check, run after the last push | the check flagged nothing for the head, or the user answered its prompt; an unanswered prompt is `BLOCKED: needs a decision` |
+| Required approvals | `gh pr view <N> --repo <o>/<r> --json reviewDecision` | `APPROVED`, or empty when the repo requires no review; `REVIEW_REQUIRED` is `WAITING` for the named reviewer (at `max`, §5 "Missing review") and `CHANGES_REQUESTED` blocks |
+| Docs drift | the `land-pr-oss` §6 docs check, run after the last push | below `max`, the check flagged nothing for the head or the user answered its prompt; at `max`, `review.docs` holds a `passed` verdict for the head (`land-pr-oss` §6); an unanswered prompt is `BLOCKED: needs a decision` |
 | Inline comments and review bodies | `gh api --paginate repos/<o>/<r>/pulls/<N>/comments`, plus the `body` of each review on the head SHA | every comment on the head SHA, and every review body on the head SHA that contains findings, is read and fixed, or skipped with a reason. Severity per `land-pr-oss` "Finding severity": an open critical or major finding blocks `READY`; suggestions and nits are listed in the report and do not |
 | Secondary review | the `land-pr-oss` §3 "Secondary review" record of reviewed SHAs and verified findings | the review ran on the PR head and on every pushed fix batch, and no verified critical or major finding is open unless the user declined it; "secondary review not run" is `WAITING` until the parent runs it; suggestions and nits are listed and do not block. `N/A` for a report-only PR (§2) |
 | Sonar | issues: `curl -s "https://sonarcloud.io/api/issues/search?componentKeys=<key>&pullRequest=<N>&resolved=false&ps=500"`; hotspots: `curl -s "https://sonarcloud.io/api/hotspots/search?projectKey=<key>&pullRequest=<N>&status=TO_REVIEW&ps=500"`; key from the check link's `id=` | both return zero (check `paging.total`, and fetch further pages when it exceeds the page size), whatever the quality gate says |
 | Code scanning | `gh api --paginate "repos/<o>/<r>/code-scanning/alerts?ref=refs/pull/<N>/merge&state=open"` | zero open alerts |
 | Other tools | the link of each non-GitHub check | no finding the tool lists for the PR |
+
+**Confirmed bot thread** (at `max` only). Claude never resolves it. All of these must hold:
+- every comment in the thread comes from a bot (`author{__typename}` is `Bot` in the §3 query) or the PR author, and the
+  first one from a bot;
+- the PR author's reply `Fixed in <sha>.` is in the thread, and `<sha>` is an ancestor of the head;
+- an agent other than the one that wrote the fix read the finding and every later comment against the current head,
+  and found it fixed with no objection open. This check is not a batch review, so it may read a recorded SHA.
+
+Record the reading in `review` as `confirmed` `{thread, fixSha, head, lastComment, updatedAt, result, reason}`:
+`lastComment` is the id of the last comment read, `updatedAt` is the newest `updatedAt` of the comments read, and
+`result` is `fixed` or `open`. It holds only while `head` is the PR head, `lastComment` is still the thread's last
+comment and no comment in the thread has a newer `updatedAt`, so an edited comment is read again. Only a holding `fixed` entry stops the thread blocking. An `open`
+entry returns the thread to the `land-pr-oss` §3 work set; when the level, cycles or caps leave no way to fix it, it is
+an open question (§5). Without a separate agent, the thread blocks.
+
+A repo requires resolved conversations when a `pull_request` rule in `gh api repos/<o>/<r>/rules/branches/<base>` has
+`required_review_thread_resolution`, or `gh api repos/<o>/<r>/branches/<base>/protection` has
+`required_conversation_resolution` enabled. A `Branch not protected` response means no classic requirement. When it
+does, and unresolved bot threads are all that is left, that is an open question (§5): name the threads for the user or
+the reviewer to resolve. When the protection read is refused, a `CLEAN` `mergeStateStatus` shows nothing required
+blocks; otherwise that too is an open question, naming the unreadable source.
 
 **Fail closed.** An API error, a rate limit, an unparsable response or a page that cannot be fetched is `WAITING`
 with the failing source named, never zero findings.
@@ -383,7 +428,8 @@ tool whose check is `skipping`, `pending` or absent from `gh pr checks` is not a
 `WAITING`.
 
 A rate-limited review bot is triggered per §3a: with approval at `ask`, without it at `auto`. When the user asks to
-merge, or the level is `max`, run this gate first; if anything is open, report it and ask instead of merging.
+merge, or the level is `max`, run this gate first; if anything is open, report it and ask instead of merging. The one
+exception is the missing review on an admin-eligible PR (§5c).
 
 ### 5c. Merge (`--autonomy max`, or when the user asks)
 
@@ -392,34 +438,71 @@ Only your own PRs, and only from `READY`. A `babysit-watch` or `babysit-merge` p
 goes on another PR's job. Then:
 1. Capture the gated `headRefOid` and wait 5 minutes, so a late bot comment can still block. Keep the wait in the
    active run when it can stay open. Otherwise schedule a separate one-shot job whose prompt starts
-   `babysit-merge <owner>/<repo>#<N>: <gated-sha>` and carries `--autonomy max` or the `merge-approved` marker. §3b deletes only `babysit-watch` jobs, so
+   `babysit-merge <owner>/<repo>#<N>: <gated-sha>` and carries `--autonomy max` (with `--admin` when typed) or the `merge-approved` marker. §3b deletes only `babysit-watch` jobs, so
    it survives `READY`. When it runs it proceeds from a `READY` state file only if the head still equals the gated
    SHA. Otherwise it writes `WAITING` for the new head to the state file (§5b), runs a fresh §3 cycle on it, and ends.
 2. Reclassify the PR against the current head: every §5 `READY` condition (all checks pass, `mergeStateStatus`
-   `CLEAN`, no pending drafted reply), the `land-pr-oss` §8 stop conditions, and the full §5a gate. A head SHA that
+   `CLEAN`, no pending drafted reply), the `land-pr-oss` §8 stop conditions, and the full §5a gate. An admin-eligible
+   PR is instead checked against every admin-eligible condition (below), both branch-rule reads included. A head SHA that
    did not change proves nothing: a check can fail or mergeability can change during the wait. If anything is no
    longer true, do not merge: report it, and treat a new head as a fresh cycle.
 3. Check what the merge can do beyond squashing. GitHub applies the base repository's `deleteBranchOnMerge`, and
    only to a head branch in that same repository, so a fork PR (`isCrossRepository` true) is unaffected. Otherwise
-   read `gh repo view <o>/<r> --json deleteBranchOnMerge`: when it is true the merge would delete the head branch, so
-   stop as `BLOCKED: needs a decision` (the user changes the setting or approves).
+   read `gh repo view <o>/<r> --json deleteBranchOnMerge`: when it is true the merge would delete the head branch.
+   Below `max`, stop as `BLOCKED: needs a decision` (the user changes the setting or approves). At `max`, merge when all
+   hold, else stop likewise:
+   - the head branch is neither the default branch nor the PR's base;
+   - `gh pr list --repo <o>/<r> --state open --base <head> --json number` exits 0 and prints `[]`;
+   - `gh pr list --repo <o>/<r> --state open --head <head> --limit 200 --json number,isCrossRepository` exits 0,
+     returns fewer than 200 PRs and lists no other PR with `isCrossRepository` false;
+   - a backup exists outside the clone, which may be a scratchpad one. Run `git fetch <base-remote> pull/<N>/head`,
+     `git branch -f backup/<head>-pre-merge-<short-sha> <gated-sha>`, then `git bundle create
+     ~/.cache/babysit-pr/<owner>__<repo>__<N>-<short-sha>.bundle backup/<head>-pre-merge-<short-sha>` and
+     `git bundle verify` on that file, which must report a complete history. Exclude no ref: the backup must restore
+     the head without this clone or any remote branch. A shallow clone cannot make it. Name the bundle in the report.
+
    A merge queue picks the method itself, whether a ruleset or classic branch protection requires it. Ask GraphQL,
    which covers both: `gh api graphql -f query='query($o:String!,$r:String!,$b:String!){repository(owner:$o,name:$r){
    mergeQueue(branch:$b){id}}}' -f o=<o> -f r=<r> -f b=<base>`. A non-null `mergeQueue` means stop likewise.
 4. Squash-merge bound to the gated SHA, with the message set explicitly so the repository default cannot drop the
-   breaking-change footers. Run `git fetch <base-remote> <base>` (§3) first and read `<base-remote>/<base>..<head>`,
-   since a fork's copy of the base can lag and leak merged commits' footers; when the fetch or
-   the log read fails, stop as `BLOCKED`. Write the PR title, followed by ` (#<N>)` unless it already ends so, as
+   breaking-change footers. Run `git fetch <base-remote> <base> pull/<N>/head` first and read
+   `<base-remote>/<base>..<gated-sha>`, never a local head branch, which can be behind; a fork's copy of the base can
+   lag and leak merged commits' footers. When the fetch or the log read fails, stop as `BLOCKED`. Write the PR title, followed by ` (#<N>)` unless it already ends so, as
    GitHub's default squash subject does, and every `BREAKING CHANGE:` footer from
-   `git log <base-remote>/<base>..<head> --format=%b` (none: an empty file) to scratchpad files with the Write tool, then
+   `git log <base-remote>/<base>..<gated-sha> --format=%b` (none: an empty file) to scratchpad files with the Write tool, then
    run `gh pr merge <N> --repo
    <o>/<r> --squash --match-head-commit <gated-sha> --subject "$(cat <title-file>)" --body-file <footer-file>`.
    Never put PR or commit text into the command line itself.
-   Never `--admin`, never `--delete-branch`, never another merge method.
+   Never `--delete-branch`, never another merge method, and never `--admin` except on an admin-eligible PR (below):
+   add it to the command, keep `--match-head-commit`, and report that the merge skipped the required review.
+   `--match-head-commit` does not stop a review posted on the same head, so right before an `--admin` merge read the
+   reviews and threads again, and do not merge when any admin-eligible condition on them no longer holds.
 5. Read `gh pr view <N> --repo <o>/<r> --json state,mergedAt,mergeCommit`. Write `CLOSED` to the state file (§5b)
-   and report the merge commit only when `state` is `MERGED`; otherwise report what GitHub says and keep `WAITING`.
+   and report the merge commit only when `state` is `MERGED`. A merge refused because the head moved is `WAITING` for
+   the new head. Any other refusal is `BLOCKED` with GitHub's message in the report; never retry it. Otherwise report
+   what GitHub says and keep `WAITING`.
 
 Below `max` and without a request from the user, never merge.
+
+**Admin-eligible** (only when `--admin` was typed with `--autonomy max`). The one thing missing is a required review
+that nobody has given; a required code-owner or last-push approval is part of that review. Treat such a PR as `READY`,
+here and in §5: write `READY`, with `next` saying that the merge skips the required review. All of these must hold:
+- every other §5 `READY` condition, `land-pr-oss` §8 stop condition and §5a row, except those that wait only on that
+  review. "Required approvals" reads `REVIEW_REQUIRED` and `mergeStateStatus` is `CLEAN` or `BLOCKED`;
+- no review thread of any severity is unresolved, confirmed bot threads included, and no reviewer's latest state is
+  `CHANGES_REQUESTED`;
+- every other rule of the base branch is verified as met. Read both `gh api repos/<o>/<r>/rules/branches/<base>`
+  (rulesets) and `gh api repos/<o>/<r>/branches/<base>/protection` (classic protection). Only a `Branch not protected`
+  response means there is no classic protection;
+- every required status check from both sources is present and successful on the gated SHA, and where either requires
+  an up-to-date branch, `gh api repos/<o>/<r>/compare/<base>...<gated-sha> --jq .behind_by` is `0`;
+- GitHub will let you skip the review. For each ruleset that requires it, `gh api repos/<o>/<r>/rulesets/<ruleset_id>
+  --jq .current_user_can_bypass` is not `never`. When classic protection requires it, `enforce_admins.enabled` is
+  `false` and `gh repo view <o>/<r> --json viewerPermission` is `ADMIN`.
+
+When a source cannot be read, or any rule or protection setting cannot be verified, the PR is not admin-eligible.
+Name the source or rule. A transient read failure is `WAITING` (§5a fail closed); a permission refusal, or a rule that
+cannot be verified, is `BLOCKED`.
 
 ### 5b. State file and notification
 
@@ -462,7 +545,7 @@ over `<name>.json`, so a reader never sees half a file and two sessions never sh
 | `watchJobId` | string, optional | The `CronCreate` id of that job. |
 | `watchSession` | string, optional | `$CLAUDE_CODE_SESSION_ID` of the session holding that job. Every write during a run carries it, `watchId`, `watchPrompt` and `watchJobId` forward; all four are removed together when a run ends with no scheduled job (§3b), and on `CLOSED`. |
 | `watchError` | string, optional | Why this session's `--wake` refused its watch (§3b). Carried forward until a job is scheduled; removed with the four above. |
-| `review` | object, optional | The `land-pr-oss` §3 secondary-review record: `shas`, every reviewed head and batch SHA, and `findings`, each `{sha, severity, path, line, title, disposition}` with `disposition` `open`, `fixed` or `declined`. Holds only verified findings; a reloaded `open` finding is untrusted and verified against the code again, never by a new review of a recorded SHA. Every write carries it forward; dropped when the file turns `CLOSED`. |
+| `review` | object, optional | The `land-pr-oss` §3 secondary-review record: `shas`, every reviewed head and batch SHA, and `findings`, each `{sha, severity, path, line, title, disposition}` with `disposition` `open`, `fixed` or `declined`, plus `badStreak` (`land-pr-oss` §3), `held` (`land-pr-oss` §4 "Held changes"), `docs` (`land-pr-oss` §6) and `confirmed` (§5a). `findings` holds only verified findings; a reloaded `open` finding is untrusted and verified against the code again, never by a new review of a recorded SHA. Every write carries it forward; dropped when the file turns `CLOSED`. |
 | `autonomy` | string | This run's `--autonomy` level: `off`, `low`, `medium` or `high`. Write `high` for `max`, never `max`. Write `off` for a report-only or `--maintainer` PR. |
 | `coderabbit` | string | This run's `--coderabbit` mode: `ask` or `auto`. |
 | `watch` | boolean | `false` when the run had `--no-watch`. |
@@ -472,9 +555,11 @@ over `<name>.json`, so a reader never sees half a file and two sessions never sh
 When a read fails (§5a fail closed), write `WAITING`, keep the counts and `review` of the last write (zeros on the first write)
 and name the failing source in `next`.
 
-Notify once on a change into `READY`, `BLOCKED` or `EXHAUSTED`, never for `WAITING`, with the `PushNotification`
-tool when it is available (skip silently otherwise). The text is `<owner>/<repo>#<N> <STATE>` plus the `next` line.
-Compare against the state in the file before overwriting it, so a repeated run does not notify twice.
+Notify once on a change into `READY`, `BLOCKED` or `EXHAUSTED`, on `WAITING (watch limit)`, and when `next` names an
+open question it did not name before (a change to `BLOCKED` with an already notified question does not repeat), with
+the `PushNotification`
+tool when it is available (load it with `ToolSearch` when it is deferred; skip silently when absent). The text is `<owner>/<repo>#<N> <STATE>` plus the `next` line.
+Compare against the state and `next` in the file before overwriting them, so a repeated run does not notify twice.
 
 ## 6. Report
 
@@ -502,22 +587,25 @@ blocker, ask a named reviewer, or run `/clear` before the next issue.
 - [ ] A check that satisfies a complete §3c signal (base job, step and first error line; or step and first error
       line on two other PRs) got no fix, rerun or push, spent no
       cycle, and was reported `WAITING (environmental)` with its evidence; a failed read never classed one (§3c).
-- [ ] `--autonomy <level>` forwarded to `land-pr-oss` (`max` as `high`) with the carried counts as `--prior-low-pushes`
-      and `--prior-medium-rounds`; it classified each unasked push, and each was reported with SHA and tier. Nothing else pushed or replied to without approval; none on a `--maintainer` PR.
+- [ ] `--autonomy <level>` forwarded to `land-pr-oss` with the carried counts as `--prior-low-pushes`
+      and `--prior-medium-rounds`; it classified each unasked push, and each was reported with SHA and tier. Nothing else pushed or replied to without approval, except the `max` fix replies; none on a `--maintainer` PR.
 - [ ] Review rounds did not count toward `--cycles`; medium pushes at `medium` and above counted
       toward the medium cap, and a cap hit on green checks ended as `BLOCKED: needs approval`.
+- [ ] An open question was asked and notified when it opened, all questions at once; the PR was `WAITING` only while
+      other work remained, then `BLOCKED` (§5).
 - [ ] State file written atomically after each step and on every state change, `CLOSED` on merge or close; one
-      notification on a change into `READY`, `BLOCKED` or `EXHAUSTED`, none for `WAITING`; `next` holds no
+      notification per §5b; `next` holds no
       copied PR or bot text (§5b). Only `CLOSED` files older than `$BABYSIT_PURGE_HOURS` hours (default 24) were deleted,
       by exact path, and no other file or directory (§5b).
 - [ ] §5a gate read against the current head SHA before declaring `READY` or merging at the user's request: no
-      unresolved threads, no undismissed `CHANGES_REQUESTED`, every review and inline comment read across all pages,
+      blocking unresolved threads (§5a; confirmed bot threads at `max` do not block), no undismissed `CHANGES_REQUESTED`, every review and inline comment read across all pages,
       Sonar issues, Sonar hotspots and code-scanning alerts at zero, no `skipping` or missing check for a configured
       tool, unconfigured tools recorded `N/A`, any failed read treated as `WAITING`.
 - [ ] Watching (default, off with `--no-watch`): at most one job per PR (checked case-insensitively with `CronList`), one-shot with the target time
       pinned at least 2 minutes ahead, a prompt of a script-computed digest, flags and counters only, jobs deleted and none added on a terminal
       state, 12-wake-up cap respected, report-only PRs never rescheduled, a new job saved before the earlier ones were
-      deleted, a failed `CronCreate` reported as `WAITING (watch not scheduled)` and a failed `CronList` reported, and
+      deleted, a failed `CronCreate` reported as `WAITING (watch not scheduled)`, or `BLOCKED` with an open question,
+      and a failed `CronList` reported, and
       a run with no scheduled job left no `watch*` field of a job (§3b).
 - [ ] `--wake` ran only the prompt `babysit_wake.py check` printed after passing against this session's job, with no
       other flag; first the 60-minute copy was scheduled, its id saved only while `watchId` still matched, then the old
@@ -525,7 +613,7 @@ blocker, ask a named reviewer, or run `/clear` before the next issue.
       wrote at most `watchError`, for this session's watch only, started no fresh run and suggested one at
       `--autonomy off` (§3b).
 - [ ] No merge unless the level is `max` or the user asks, the PR is yours, and §5a and §5c passed: squash only,
-      bound to the gated SHA after the 5-minute wait; no `--admin`, no branch deletion, no forge-setting changes.
+      bound to the gated SHA after the 5-minute wait; `--admin` only when typed with `max` and only past a missing review (§5c), no `--delete-branch`, no forge-setting changes; a repo that deletes the branch itself only at `max` with the backup verified, or after the user approves.
 - [ ] CodeRabbit `auto` trigger: a guard skip (§3a) was reported with the guard that fired; no trigger posted under a
       guard; an ancestor review used only under the §3a rule.
 - [ ] No AI-attribution trailers or footers in commits, PR text or comments.

@@ -5,7 +5,7 @@ description: >-
   fetch reviewer feedback (inline threads + review verdicts), run a secondary review of the PR and each
   fix batch, draft fixes, push after confirmation, reply to the threads that fix actually addresses (never
   resolving them), re-checking for docs drift each loop. Use for "check my PR", "is my PR green", "address the review comments", or "land this PR".
-argument-hint: "[PR number|owner/repo#N|URL] [--autonomy|-a off|low|medium|high] [--skip-check \"<workflow>/<job>\"]... [--prior-low-pushes N] [--prior-medium-rounds N] (default: the current branch's PR, autonomy low)"
+argument-hint: "[PR number|owner/repo#N|URL] [--autonomy|-a off|low|medium|high|max] [--skip-check \"<workflow>/<job>\"]... [--prior-low-pushes N] [--prior-medium-rounds N] (default: the current branch's PR, autonomy low)"
 ---
 
 # Landing Your Own PR on a Personal/OSS Repo
@@ -30,6 +30,7 @@ A PR behind its base runs CI against stale code, so rebase before polling:
 ```bash
 gh pr view <number> --repo <owner>/<repo> --json mergeStateStatus,baseRefName -q '.mergeStateStatus+" "+.baseRefName'
 ```
+Here and in every later section, a rule for `high` also applies at `max` unless §4 "At `max`" replaces it.
 On `BEHIND` (or `DIRTY`) below `high`, or at `high` on a stacked PR or under required linear history:
 `git fetch <base-remote> && git rebase <base-remote>/<base>`, rebuild and test locally, then show the
 user the result. Push with `--force-with-lease=<branch>:<old-sha>` only after approval (§4 rule). Stop and report on
@@ -61,6 +62,11 @@ one commit titled like the PR. Merge every commit's `BREAKING CHANGE:` footer in
 gates (japicmp, semver checks) read it. Check the result against the backup ref (`git diff
 backup/<branch>-pre-squash HEAD` is empty unless a change was intended; `git diff origin/<base> HEAD` is the PR delta)
 and re-run the build.
+
+At `max`, do not collapse: add each fix as its own Conventional Commit and push it without force. The squash-merge
+collapses the commits, and its message must carry every `BREAKING CHANGE:` footer (`babysit-pr-oss` §5c sets it; when
+the run ends without a merge, list the footers in the report). Collapse only when a check on the PR fails because the
+branch holds more than one commit; that needs a force push, which asks.
 
 ## 2. CI Status
 Poll checks (same pattern as `create-pr-oss` §7):
@@ -133,7 +139,7 @@ query($owner:String!,$repo:String!,$number:Int!,$after:String){
         pageInfo{ hasNextPage endCursor }
         nodes{ id isResolved isOutdated path line
           comments(first:50){ pageInfo{ hasNextPage endCursor }
-            nodes{ id body url author{login} } } } } } } }' \
+            nodes{ id body url updatedAt author{login __typename} } } } } } } }' \
   -f owner=<owner> -f repo=<repo> -F number=<number>
 ```
 Pass `-f after=<endCursor>` while `reviewThreads.pageInfo.hasNextPage` is true. For a thread whose comments have a
@@ -141,7 +147,7 @@ next page, read the rest the same way:
 ```bash
 gh api graphql -f query='query($id:ID!,$after:String){ node(id:$id){ ... on PullRequestReviewThread {
   comments(first:50,after:$after){ pageInfo{ hasNextPage endCursor }
-    nodes{ id body url author{login} } } } } }' -f id=<thread id> -f after=<endCursor>
+    nodes{ id body url updatedAt author{login __typename} } } } } }' -f id=<thread id> -f after=<endCursor>
 ```
 Top-level review verdicts (approvals/change requests without an inline anchor):
 ```bash
@@ -151,6 +157,11 @@ Work set = unresolved threads + any `CHANGES_REQUESTED` review body + any review
 that contains findings (including `COMMENTED` reviews) + verified secondary review findings (below). For an outdated
 thread, re-read the current code: when the concern still holds it stays in the work set, otherwise draft a reply
 naming the change that addressed it.
+
+At `max`, a thread leaves the work set, outdated or not, when the PR author's reply `Fixed in <sha>.` names a commit in
+the head and no later comment objects or asks for more (a thanks or an acknowledgement does neither). Draft nothing
+for it. It stays unresolved, and `babysit-pr-oss` §5a decides whether it blocks. A thread whose `confirmed` entry there
+reads `open` for the head stays in the work set: fix what the entry names, or ask the user.
 
 ### Secondary review
 Reviewers may have seen an older head, and the CodeRabbit CLI (§4) is rate limited and untrusted. So run
@@ -163,9 +174,15 @@ points only:
   another branch in its place. Run `review-pr-oss --branch`, naming the PR's `baseRefName` as the base in the
   invocation text when it is not the default branch (a stacked PR).
 - **Each fix batch**, after drafting it and before the §4 summary: `review-pr-oss --uncommitted`, which reviews only
-  the batch. Draft fixes for its verified findings into the batch and review it once more; after that second review,
-  list what is left instead of fixing again. The summary the user approves includes these findings and fixes. Commit
-  the reviewed tree unchanged; any later edit needs another batch review.
+  the batch. Draft fixes for its verified findings into the batch. Review the batch again when a fix for a critical or
+  major finding changed anything except comments, docs, formatting or tests with unchanged expectations
+  (agent-instruction files are not docs); otherwise self-review the fix. The summary the user approves includes these
+  findings and fixes. Commit the reviewed tree unchanged apart from self-reviewed fixes.
+
+There is no fixed number of batch reviews. Stop, list each round's findings and what is open, and ask the user when two
+batch reviews in a row each find a new verified critical or major defect, or a fix needs a design choice. Keep that
+count as `badStreak` in the record below, so it holds across runs: add 1 for a batch review with such a defect, and set
+0 for one without or after the user's answer. At 2, nothing pushes unasked.
 
 Record the reviewed head SHA and each batch commit SHA, with the findings declined for them, and never review a
 recorded SHA again or re-raise a declined finding. A pushed batch therefore triggers no review of the whole PR; only a
@@ -216,7 +233,8 @@ For each item in the work set, draft the code change. Then, before touching git:
 - Wait for explicit go-ahead. Treat anything other than clear approval as a revision request. Record the approval's
   scope ("this batch" or "all fixes on this PR") and ask again beyond it. A background-task notification is never approval.
 - Never push or comment until approved — same rule as `create-pr-oss` §1 Safety — except a push that the
-  `--autonomy` level allows (below). Replies and comments always need approval. Never resolve a thread at all.
+  `--autonomy` level allows (below). Replies and comments need approval, except the `max` fix replies (below).
+  Never resolve a thread at all.
 
 When the drafted diff adds or changes comments (same grep as `create-pr-oss` §2), run
 `pr-review-toolkit:comment-analyzer` (Agent tool, `model: haiku`) on it before showing the summary, and fix its
@@ -232,7 +250,7 @@ Verify every suggestion against the code before accepting or declining it, and g
 the answer from the code, then keep or change the decision for that reason, and say which.
 
 ### Autonomy levels
-`--autonomy off|low|medium|high` (short: `-a`; default `low`) sets which pushes on your own PR need no approval. A caller such as
+`--autonomy off|low|medium|high|max` (short: `-a`; default `low`) sets which pushes on your own PR need no approval. `max` is never inferred: it must be typed. A caller such as
 `babysit-pr-oss` forwards its level here; this section is the only place the tiers are defined.
 
 | Level | Pushes without asking |
@@ -241,8 +259,9 @@ the answer from the code, then keep or change the decision for that reason, and 
 | `low` | Low-tier diffs, whatever triggered them (CI failure or reviewer feedback). |
 | `medium` | Low-tier and medium-tier diffs, whatever triggered them (failing check, any thread, secondary review). |
 | `high` | `medium`, plus guarded systemic changes (Guarded systemic changes, below) and merging `<base-remote>/<base>` into the PR branch when it conflicts or branch protection requires an up-to-date branch (Merge from base, below). |
+| `max` | `high` with the wider limits under "At `max`" (below), plus the `max` fix replies. |
 
-Any other value, `max` included, stops the run with an error that names it; never fall back to a higher level.
+Any other value stops the run with an error that names it; never fall back to a higher level.
 This skill never merges the PR. Merging the base branch into the PR branch (Merge from base, below) is a different
 operation.
 
@@ -286,14 +305,36 @@ one module and public API changes that are not purely additive.
   expected values; rebase or force-push; any change to an agent-instruction file that alters approval, push,
   permission or tier rules.
   Size never lowers a diff into a lower tier. A diff that matches both High lists is never unasked.
-- Always ask, at every level: replying to threads, CodeRabbit PR-review triggers (except the one `babysit-pr-oss`
+- Always ask, at every level: replying to threads (except the `max` fix replies), CodeRabbit PR-review triggers (except the one `babysit-pr-oss`
   §3a posts under `--coderabbit auto`), `--use-credits`, rebase or
   force-push, anything touching CI config, secrets or branch protection.
 
 **Preconditions for an unasked push:** your own PR; non-force push to the PR's own head branch; clean tree; local
 lint and tests for the touched area pass; the CodeRabbit CLI step below run and its output read; the §3 secondary
-review run on every batch in the push, with no verified critical or major finding open. One push per pass,
-batching all pending changes.
+review run on every batch in the push, with no verified critical or major finding open against the changes the push
+sends (a finding whose fix is held does not stop the others). One push per pass,
+batching all pending changes the level allows.
+
+**Held changes.** A change that needs approval never delays one the level allows. The unit held is the whole change for
+one work-set item: never split it into hunks to fit a tier. When an allowed change shares a file with a held one,
+depends on it, or cannot be separated cleanly, hold both. When an unpushed commit that this run did not make holds held
+content, hold the whole push, and still do steps 1 to 3 so the tree stays clean. Above `off`:
+1. When this run committed held content, run `git branch backup/<branch>-pre-hold-<short-sha> HEAD`, then
+   `git reset <sha-before-this-run's-commits>`, which uncommits them and keeps their content.
+2. Save each held item to its own patch outside the repo (under `babysit-pr-oss`, beside the state file):
+   `git add -N -- <new-held-paths>` (skip when there are none), then
+   `git diff --binary --no-renames HEAD -- <held-paths> > <patch>`, naming both sides of a rename.
+   Held items that share a path go in one patch and one `held` entry.
+3. First record every patch as `held` in the §3 record; under `babysit-pr-oss`, write it to the PR's state file
+   now, in a subagent too, so an interrupted run cannot lose it. Then run `git apply --check -R <patch>`. Only when it passes, run `git reset -q -- <held-paths>` and `git apply -R <patch>`.
+   When it fails, change nothing more, hold the whole push and ask.
+4. Classify, test, review and push the rest, committing it again where step 1 uncommitted it. Then ask about all held
+   items in one question, showing each patch and its path.
+
+Leave a held patch out of the tree until the user approves it, then run `git apply --check <patch>` and, when it passes,
+`git apply <patch>`. When it fails, draft that item again, save a new patch in its place, show the new diff and ask
+again; the earlier approval does not cover it. Delete a declined patch. Record each in the §3 record as `held`, each
+`{patch, item}`, remove the entry once it is applied or declined, and otherwise never draft a recorded item again.
 
 **Caps, per PR in this session.** 3 unasked low pushes, then the next push asks. At `medium` and `high`, 3 unasked
 medium rounds, then stop and report the cap as hit. The two caps are separate. `--prior-low-pushes N` and
@@ -314,8 +355,21 @@ code (§3). A thread that is ambiguous, debatable or asks a question gets a draf
 - The diff changes 1 production file and at most 60 production lines. Its test files do not count toward either
   limit.
 - The §3 secondary review ran on the batch with no verified critical or major finding open.
-- The medium cap has room for its 2 rounds (Caps, above).
+- The medium cap has room for the rounds it counts as (Caps, above).
 Otherwise draft the change and ask. Report the push as systemic, with its SHA, diff stat and the covering test.
+
+**At `max`** these replace the `high` rules. Every other rule and precondition stays, and the "High, never unasked"
+list is unchanged. The wider limits need each batch review to run in an agent other than the one that wrote the fix, so
+start one with the Agent tool. When that is not possible, the `high` limits and caps apply.
+- A guarded systemic push has no production-file or line limit.
+- A logic change spanning more than one module is High, guarded instead of never unasked: it pushes under the
+  guarded conditions above, with a covering test for each module it changes.
+- The caps are 10 unasked low pushes and 10 unasked medium rounds, and a guarded systemic push counts as 1 round.
+- Past 3 unasked low pushes or 3 medium rounds, an unasked push also needs a passing test that covers every
+  production line it touches. Otherwise ask. A push that changes only docs, comments,
+  formatting or tests meets this; a change to an agent-instruction or config file does not.
+- **Fix replies:** after a push on your own PR, post `Fixed in <sha>.` with no other text on each thread that push fixes, without
+  asking. A declined, partly fixed or questioning thread, and any review-body comment, still needs approval.
 
 **Merge from base** (only at `high`): when `mergeStateStatus` is `DIRTY`, or `BEHIND` under a branch protection that
 requires an up-to-date branch, check out the PR head (`gh pr checkout`) and confirm `headRefOid` is an ancestor of `HEAD`
@@ -389,8 +443,16 @@ git diff <base-remote>/<base>...HEAD --name-only | grep -qiE '(^|/)(readme|chang
 git diff <base-remote>/<base>...HEAD --name-only | grep -viE '(^|/)(test|tests|spec|specs)(/|_|\.)' \
   | grep -E '\.(py|js|jsx|ts|tsx|go|rb|java|kt|kts|scala|sc|rs|c|h|cpp|hpp|cs|swift|php|sh)$'
 ```
-Same rule as before: source changed, no doc file touched → surface it and ask, never block on it
+Below `max`: source changed, no doc file touched → surface it and ask, never block on it
 alone.
+
+At `max`, do not ask. Read the full PR diff and decide whether it changes behavior a user or caller sees (flags,
+configuration, API, output, setup). When it does and the docs miss it, draft the doc change as a fix (§4 tiers, §3
+review). When it does not, or the docs already cover the change, the check passes: report the head SHA and the reason in one line. Ask only when the diff does
+not settle it. Make this judgment before the §3 batch review, so the doc change ships in that batch; with no other fix,
+the doc change is its own batch. After a push, judge the new head again. Record it in the §3 record as `docs`
+`{head, verdict, reason}`, with `verdict` `passed` or `missing`. When the user answers that no doc change is needed,
+record `passed` with that answer as the reason.
 
 ## 7. Threads Stay Open
 Never resolve a review thread, including ones the pushed commit fixed: closing a thread is the reviewer's call. The §5
@@ -411,13 +473,13 @@ after the merge, `/clear`, then `/next-issue`.
 
 ## 9. Pre-Completion Checklist
 - [ ] Branch updated from the latest base: below `high`, rebased on `BEHIND` or `DIRTY` with an approved force push;
-      at `high`, merged per "Merge from base" only on `DIRTY` or protection that requires it, and a `BEHIND` branch
+      at `high` or `max`, merged per "Merge from base" only on `DIRTY` or protection that requires it, and a `BEHIND` branch
       that need not be current stays as is; a stacked PR or a linear-history repo uses the §1a rebase with approval
       (§1a, §4).
 - [ ] Sonar issues on the PR listed and fixed or justified, not just the gate status (§2 Sonar).
 - [ ] Every failing check root-caused (log pulled), not just retried blind.
-- [ ] Docs check re-run against the full PR diff; flagged to the user if source changed with no
-      doc file touched (§6).
+- [ ] Docs check re-run against the full PR diff; if source changed with no doc file touched, flagged to the user, or
+      at `max` fixed or passed with a reported reason (§6).
 - [ ] No thread resolved; every addressed thread has a reply naming the fixing commit.
 - [ ] Debatable/ambiguous comments left open with a drafted reply, not coded around.
 - [ ] Every issue the PR should close has its own closing keyword in the description
@@ -428,13 +490,17 @@ after the merge, `/clear`, then `/next-issue`.
       declined them (§3).
 - [ ] Fixes validated with the CodeRabbit CLI where available and pushed as one batch, not one push per fix.
 - [ ] Stacked PR rebased with `--onto` and checked against its backup ref (§1a).
-- [ ] Squash-merge repos: branch is one Conventional Commit with merged breaking-change footers, plus any
-      merge-from-base commits at `high`, which are never squashed (§1a, §4).
+- [ ] Squash-merge repos: below `max`, the branch is one Conventional Commit with merged breaking-change footers, plus
+      any merge-from-base commits at `high`, which are never squashed; at `max`, fix commits are added without force
+      (§1a, §4).
 - [ ] Sonar project key read from the repo; issues re-listed after the last push (§2).
 - [ ] CodeRabbit CLI output saved and read before the push, not chained to it (§4).
 - [ ] No AI-attribution trailers or footers anywhere (§5).
 - [ ] User approved every push before it happened, within the scope they gave, except unasked pushes the
       `--autonomy` level allows.
 - [ ] Unasked pushes: tier classified from `git diff @{push}` (a base merge by its resolved hunks), a failed
-      classification treated as high, a guarded systemic push only at `high` with its covering test, preconditions
-      met, caps respected, each reported with SHA and tier. Replies were never unasked (§4 Autonomy levels).
+      classification treated as high, a guarded systemic push only at `high` or `max` with its covering test, preconditions
+      met, caps respected, each reported with SHA and tier. No reply was unasked except the `max` fix replies
+      (§4 Autonomy levels).
+- [ ] Changes the level allows were pushed without waiting for held ones, and all held items were asked in one
+      question (§4).

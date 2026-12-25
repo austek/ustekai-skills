@@ -69,5 +69,19 @@ def test_a_listed_module_that_does_not_exist_is_reported(tmp_path, monkeypatch):
     assert check_catalog.missing_modules([{"name": "mod", "source": "./mod"}]) == ["mod/hooks/gone.tsx"]
 
 
+def test_a_plugin_json_skill_list_that_differs_from_the_marketplace_is_reported(tmp_path, monkeypatch):
+    for name, skills in {"same": '["./b", "./a"]', "differs": '["./a"]'}.items():
+        manifest = tmp_path / name / ".claude-plugin"
+        manifest.mkdir(parents=True)
+        (manifest / "plugin.json").write_text(f'{{ "skills": {skills} }}')
+    monkeypatch.setattr(check_catalog, "ROOT", tmp_path)
+    plugins = [
+        {"name": "same", "source": "./same", "skills": ["./a", "./b"]},
+        {"name": "differs", "source": "./differs", "skills": ["./a", "./b"]},
+        {"name": "bare", "source": "./bare", "skills": ["./a"]},
+    ]
+    assert check_catalog.mismatched_skill_lists(plugins) == ["differs"]
+
+
 def test_the_repository_catalog_is_in_sync():
     assert check_catalog.main() == 0
