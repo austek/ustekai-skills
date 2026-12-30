@@ -23,13 +23,13 @@ h2, h3 { margin: 0; }
 @media (min-width: 1150px) { .page-main { margin-left: 250px; } }
 .sidebar {
   position: fixed; top: 0; left: 0; width: 250px; height: 100vh; overflow-y: auto;
-  background: var(--panel); border-right: 1px solid var(--line); padding: 1.6rem 1.1rem;
+  background: var(--panel); border-right: 1px solid var(--line); padding: 4.2rem 1.1rem 1.6rem;
   font-family: 'Helvetica Neue', Arial, sans-serif; z-index: 110;
   transition: transform 0.25s ease;
 }
 @media (max-width: 1149px) {
-  .sidebar { transform: translateX(-100%); box-shadow: 2px 0 16px rgba(0,0,0,0.18); }
-  .sidebar.open { transform: translateX(0); }
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); box-shadow: 2px 0 16px rgba(0,0,0,0.18); }
 }
 .sidebar-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 0.9rem; }
 .sidebar-nav { list-style: none; margin: 0; padding: 0; }
@@ -61,20 +61,49 @@ h2, h3 { margin: 0; }
 .section-header h2, .subsection-header h3 { flex: 1 1 auto; margin-top: 0; margin-bottom: 0; }
 .mark-read-btn { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 0.76rem; font-weight: 700; padding: 0.35rem 0.85rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
 .mark-read-btn:hover { background: var(--soft); }
-.subsection-header .mark-read-btn { font-size: 0.72rem; padding: 0.28rem 0.7rem; }
-.page-section.is-read > .section-header .mark-read-btn, .subsection.is-read > .subsection-header .mark-read-btn { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+.page-section > .mark-read-btn, .subsection > .mark-read-btn { display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.1rem; padding: 0; margin: 1rem 0 1.5rem auto; }
+.mark-read-btn svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.page-section.is-read > .mark-read-btn, .subsection.is-read > .mark-read-btn { background: var(--green-soft); border-color: var(--green); color: var(--green); }
 .page-section.is-collapsed > .section-body, .subsection.is-collapsed > .subsection-body { display: none; }
 .page-section.is-collapsed > .section-header h2, .subsection.is-collapsed > .subsection-header h3 { color: var(--muted); }
-.section-header { position: sticky; top: 0; z-index: 6; background: var(--paper); padding: 0.9rem 0 0.6rem; }
+.page-section.is-collapsed:not(.is-read) > .mark-read-btn, .subsection.is-collapsed:not(.is-read) > .mark-read-btn { display: none; }
+.page-section.is-collapsed.is-read, .subsection.is-collapsed.is-read { display: flex; align-items: center; gap: 1rem; }
+.page-section.is-collapsed.is-read > .section-header, .subsection.is-collapsed.is-read > .subsection-header { flex: 1; }
+.page-section.is-collapsed.is-read > .mark-read-btn, .subsection.is-collapsed.is-read > .mark-read-btn { margin: 0; }
+.fold { display: flex; align-items: center; gap: 0.55rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fold:not(:only-child) { display: inline-flex; width: auto; margin-right: 0.3rem; }
+.fold::before { content: '\25B8'; width: 1rem; flex-shrink: 0; color: var(--muted); transition: transform 0.15s ease; }
+.fold[aria-expanded="true"]::before { transform: rotate(90deg); }
+.page-section { border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.page-section.is-collapsed { padding-bottom: 0.8rem; }
+.section-header { position: sticky; top: var(--topbar, 0px); z-index: 6; background: var(--paper); padding: 0.9rem 0 0.6rem; }
 /* JS sets --sec-header-h to the section header height; 60px is the pre-JS fallback. */
-.subsection-header { position: sticky; top: var(--sec-header-h, 60px); z-index: 5; background: var(--paper); padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.subsection-header { position: sticky; top: calc(var(--topbar, 0px) + var(--sec-header-h, 60px)); z-index: 5; background: var(--paper); padding: 0.5rem 0; }
 .subsection { margin-bottom: 1.5rem; }
-/* Keeps the sticky headers' buttons out from under the theme toggle. */
-@media (min-width: 1101px) and (max-width: 1340px) { .section-header, .subsection-header { padding-right: 8rem; } }
+.theme-toggle { position: fixed; top: 0.75rem; left: 1.1rem; right: auto; }
+.wrap { max-width: 1200px; padding-left: 2rem; padding-right: 2rem; }
+td, th, td code, .card h4 { overflow-wrap: anywhere; }
+@media (max-width: 1149px) {
+  :root { --topbar: 3.6rem; }
+  body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: var(--topbar); background: var(--paper); border-bottom: 1px solid var(--line); z-index: 100; }
+  .sidebar-toggle-btn { top: 0.75rem; width: 2.4rem; height: 2.4rem; padding: 0; font-size: 1.1rem; }
+  .theme-toggle { left: 4rem; }
+  .wrap { padding-top: 5rem; }
+}
+.page-section, .subsection, h2, h3 { scroll-margin-top: var(--topbar, 0px); }
+/* Token classes that highlight.py writes. Code blocks are dark in both themes. */
+pre code :is(.k, .kd, .kt, .kn, .kc, .kr, .ow) { color: #e58a62; }
+pre code :is(.s, .s1, .s2, .sa, .sb, .sc, .sd, .dl) { color: #9ecf8f; }
+pre code :is(.nc, .nn, .nb) { color: #86b0e8; }
+pre code :is(.nf, .fm) { color: #e3c77a; }
+pre code :is(.m, .mi, .mf, .mh, .nd) { color: #c9a0dc; }
+pre code :is(.c, .c1, .cm, .ch) { color: #8f897c; font-style: italic; }
+pre code .gi { color: #9ecf8f; }
+pre code .gd { color: #e88a85; }
 </style>
 </head>
 <body>
-<button id="sidebarToggle" class="sidebar-toggle-btn" type="button" aria-label="Toggle sections menu" aria-controls="sidebar" aria-expanded="false">&#9776; Sections</button>
+<button id="sidebarToggle" class="sidebar-toggle-btn" type="button" aria-label="Toggle sections menu" aria-controls="sidebar" aria-expanded="false">&#9776;</button>
 <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 <nav id="sidebar" class="sidebar">
   <div class="sidebar-title">Contents</div>
@@ -101,57 +130,64 @@ h2, h3 { margin: 0; }
 <p class="subtitle">{{SUBTITLE_WITH_LINKS}}</p>
 
 <section class="page-section" id="sec-background" data-section="background">
-  <div class="section-header"><h2 id="background">1. Background</h2><button class="mark-read-btn" data-section="background">Mark as read</button></div>
+  <div class="section-header"><h2 id="background">1. Background</h2></div>
   <div class="section-body">
     <div class="subsection" id="subsec-background-broad" data-subsection="background-broad">
-      <div class="subsection-header"><h3 id="background-broad">The broad picture</h3><button class="mark-read-btn subsection-mark-read-btn" data-subsection="background-broad">Mark as read</button></div>
+      <div class="subsection-header"><h3 id="background-broad">The broad picture</h3></div>
       <div class="subsection-body">
         <p class="skippable">Skip this if you already know the system.</p>
         {{BROAD_BACKGROUND}}
       </div>
+      <button class="mark-read-btn" type="button" data-subsection="background-broad">Mark as read</button>
     </div>
     <div class="subsection" id="subsec-background-narrow" data-subsection="background-narrow">
-      <div class="subsection-header"><h3 id="background-narrow">What this change touches</h3><button class="mark-read-btn subsection-mark-read-btn" data-subsection="background-narrow">Mark as read</button></div>
+      <div class="subsection-header"><h3 id="background-narrow">What this change touches</h3></div>
       <div class="subsection-body">{{NARROW_BACKGROUND}}</div>
+      <button class="mark-read-btn" type="button" data-subsection="background-narrow">Mark as read</button>
     </div>
   </div>
+  <button class="mark-read-btn" type="button" data-section="background">Mark as read</button>
 </section>
 
 <section class="page-section" id="sec-intuition" data-section="intuition">
-  <div class="section-header"><h2 id="intuition">2. Intuition</h2><button class="mark-read-btn" data-section="intuition">Mark as read</button></div>
+  <div class="section-header"><h2 id="intuition">2. Intuition</h2></div>
   <div class="section-body">
     {{INTUITION}}
     <div class="diagram"><div class="flow"><span class="box old">before: {{EXAMPLE_DATA}}</span><span class="arrow"></span><span class="box new">after: {{EXAMPLE_DATA}}</span></div></div>
   </div>
+  <button class="mark-read-btn" type="button" data-section="intuition">Mark as read</button>
 </section>
 
 <section class="page-section" id="sec-code" data-section="code">
-  <div class="section-header"><h2 id="code">3. Code walkthrough</h2><button class="mark-read-btn" data-section="code">Mark as read</button></div>
+  <div class="section-header"><h2 id="code">3. Code walkthrough</h2></div>
   <div class="section-body">{{CODE_WALKTHROUGH}}</div>
+  <button class="mark-read-btn" type="button" data-section="code">Mark as read</button>
 </section>
 
 <section class="page-section" id="sec-critic" data-section="critic">
-  <div class="section-header"><h2 id="critic">4. Critic review</h2><button class="mark-read-btn" data-section="critic">Mark as read</button></div>
+  <div class="section-header"><h2 id="critic">4. Critic review</h2></div>
   <div class="section-body">
     <div class="verdict"><strong>Verdict:</strong> {{CRITIC_VERDICT}}</div>
     <div class="card sev-major"><h4><span class="badge sev-major">Major</span> {{FINDING_TITLE}}</h4><p>{{FINDING_BODY_WITH_FILE_LINE_LINKS}}</p></div>
     <div class="callout good"><strong>Checked and ruled out:</strong> {{RULED_OUT}}</div>
   </div>
+  <button class="mark-read-btn" type="button" data-section="critic">Mark as read</button>
 </section>
 
 <section class="page-section" id="sec-proof-tests" data-section="proof-tests">
-  <div class="section-header"><h2 id="proof-tests">5. Tests that prove the findings</h2><button class="mark-read-btn" data-section="proof-tests">Mark as read</button></div>
+  <div class="section-header"><h2 id="proof-tests">5. Tests that prove the findings</h2></div>
   <div class="section-body">
     <p class="sans">Test files live in <code>{{WORKTREE_PATH}}</code>. Nothing is committed.</p>
     <table><tr><th>Finding</th><th>Layer</th><th>Test</th><th>Result</th></tr>
       <tr><td>{{FINDING}}</td><td>{{LAYER}}</td><td><code>{{TEST_NAME}}</code></td><td><span class="badge res-fail">FAIL</span></td></tr></table>
-    <div class="card res-fail"><h4><span class="badge res-fail">FAIL</span> {{TEST_NAME}}</h4><pre><code>{{TEST_CODE}}</code></pre><pre><code>{{REAL_CAPTURED_OUTPUT}}</code></pre></div>
+    <div class="card res-fail"><h4><span class="badge res-fail">FAIL</span> {{TEST_NAME}}</h4><pre><code class="language-{{LANGUAGE}}">{{TEST_CODE}}</code></pre><pre><code>{{REAL_CAPTURED_OUTPUT}}</code></pre></div>
     <div class="callout warn"><strong>What these tests do not prove:</strong> {{LIMITS}}</div>
   </div>
+  <button class="mark-read-btn" type="button" data-section="proof-tests">Mark as read</button>
 </section>
 
 <section class="page-section" id="sec-quiz" data-section="quiz">
-  <div class="section-header"><h2 id="quiz">6. Quiz</h2><button class="mark-read-btn" data-section="quiz">Mark as read</button></div>
+  <div class="section-header"><h2 id="quiz">6. Quiz</h2></div>
   <div class="section-body">
     <div class="quiz-q"><p class="q">1. {{QUESTION}}</p>
       <div class="quiz-status" role="status" aria-live="polite"></div>
@@ -159,6 +195,7 @@ h2, h3 { margin: 0; }
       <button class="opt" type="button" data-correct="false">{{OPTION}}<span class="fb">{{WHY_WRONG}}</span></button>
     </div>
   </div>
+  <button class="mark-read-btn" type="button" data-section="quiz">Mark as read</button>
 </section>
 
 <p class="sans" style="color:var(--muted);font-size:0.85rem;margin-top:3rem">{{FOOTER_WITH_COMMIT_SHA_AND_LINKS}}</p>
@@ -199,14 +236,43 @@ h2, h3 { margin: 0; }
     return document.querySelector('.sidebar-' + (kind === 'section' ? 'item' : 'subitem') + '[data-' + kind + '="' + id + '"]');
   }
   function elFor(kind, id) { return kind === 'section' ? secEl(id) : subEl(id); }
-  function buttonFor(el, kind) { return el.querySelector(':scope > .' + kind + '-header .mark-read-btn'); }
+  function buttonFor(el) { return el.querySelector(':scope > .mark-read-btn'); }
+  function headingOf(el) { return el.querySelector(':scope > .section-header > h2, :scope > .subsection-header > h3'); }
+  var ICONS = { tick: 'M5 12l5 5L20 7', doubleTick: 'M2 12l5 5L17 7M12 16l1 1L23 7', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3' };
 
+  function addFold(el) {
+    var heading = headingOf(el);
+    var fold = document.createElement('button');
+    fold.type = 'button';
+    fold.className = 'fold';
+    // A link inside a button cannot be followed, so the button stops before the first one.
+    while (heading.firstChild && !holdsLink(heading.firstChild)) fold.appendChild(heading.firstChild);
+    heading.insertBefore(fold, heading.firstChild);
+    if (!fold.textContent.trim()) fold.setAttribute('aria-label', heading.textContent.trim());
+  }
+  function holdsLink(node) { return node.nodeName === 'A' || Boolean(node.querySelector && node.querySelector('a')); }
   function refreshLabel(el) {
-    var kind = el.classList.contains('subsection') ? 'subsection' : 'section';
-    var btn = buttonFor(el, kind);
+    headingOf(el).querySelector('.fold').setAttribute('aria-expanded', String(!el.classList.contains('is-collapsed')));
+    var btn = buttonFor(el);
     if (!btn) return;
-    btn.textContent = el.classList.contains('is-collapsed') ? 'Show section'
-      : el.classList.contains('is-read') ? 'Mark as unread' : 'Mark as read';
+    var isSub = el.classList.contains('subsection'), isRead = el.classList.contains('is-read');
+    var label = 'Mark ' + (isSub ? 'subsection' : 'whole section') + (isRead ? ' as unread' : ' as read');
+    var unreadIcon = isSub ? 'tick' : 'doubleTick';
+    var path = ICONS[isRead ? 'undo' : unreadIcon];
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+  }
+  function collapseIfDone(sec) {
+    var subs = subsOf(sec);
+    var done = sec.classList.contains('is-read') && subs.length > 0 && subs.every(function (s) { return s.classList.contains('is-collapsed'); });
+    if (done) { sec.classList.add('is-collapsed'); refreshLabel(sec); }
+    return done;
+  }
+  // Without this, a reopened read section shows only closed subsections.
+  function openSubsections(sec) {
+    if (!sec.classList.contains('is-read')) return;
+    subsOf(sec).forEach(function (s) { s.classList.remove('is-collapsed'); refreshLabel(s); });
   }
   // Unlike applyRead, leaves .is-collapsed untouched.
   function applyReadOnly(kind, id, isRead) {
@@ -257,7 +323,8 @@ h2, h3 { margin: 0; }
     if (allRead && !sec.classList.contains('is-read')) applyReadOnly('section', secId, true);
     if (!allRead && sec.classList.contains('is-read')) applyReadOnly('section', secId, false);
     save();
-    if (direct && isRead) scrollToHeader(nextHeader(el, 'subsection'));
+    var closed = collapseIfDone(sec);
+    if (direct && isRead) scrollToHeader(closed ? nextHeader(sec, 'section') : nextHeader(el, 'subsection'));
   }
   function setSection(id, isRead) {
     var el = secEl(id);
@@ -268,7 +335,22 @@ h2, h3 { margin: 0; }
     if (isRead) scrollToHeader(nextHeader(el, 'section'));
   }
 
+  function toggleFold(el) {
+    var collapsed = el.classList.toggle('is-collapsed');
+    refreshLabel(el);
+    var block = el;
+    if (el.classList.contains('subsection')) {
+      var sec = el.closest('.page-section');
+      if (collapseIfDone(sec)) block = sec;
+    } else if (!collapsed) openSubsections(el);
+    var header = headingOf(block).parentElement;
+    var stuckTop = Number.parseFloat(getComputedStyle(header).top) || 0;
+    if (collapsed && block.getBoundingClientRect().top < stuckTop) scrollToHeader(header);
+  }
+
   document.addEventListener('click', function (e) {
+    var fold = e.target.closest('.fold');
+    if (fold) return toggleFold(fold.closest('.page-section, .subsection'));
     var btn = e.target.closest('.mark-read-btn');
     if (!btn) return;
     if (btn.dataset.subsection) {
@@ -349,6 +431,7 @@ h2, h3 { margin: 0; }
       e.preventDefault();
       var sec = target.closest('.page-section'), sub = target.closest('.subsection');
       if (sec) { sec.classList.remove('is-collapsed'); refreshLabel(sec); }
+      if (sec && !sub) openSubsections(sec);
       if (sub) { sub.classList.remove('is-collapsed'); refreshLabel(sub); }
       (sub || sec || target).scrollIntoView();
       setOpen(false);
@@ -356,7 +439,7 @@ h2, h3 { margin: 0; }
   });
 
   document.getElementById('resetProgress').addEventListener('click', function () {
-    document.querySelectorAll('.is-collapsed').forEach(function (el) { el.classList.remove('is-collapsed'); });
+    document.querySelectorAll('.is-collapsed').forEach(function (el) { el.classList.remove('is-collapsed'); refreshLabel(el); });
     Array.from(read).forEach(function (k) {
       var kind = k.split(':')[0], id = k.slice(kind.length + 1);
       applyReadOnly(kind, id, false);
@@ -365,6 +448,7 @@ h2, h3 { margin: 0; }
     save();
   });
 
+  document.querySelectorAll('.page-section, .subsection').forEach(function (el) { addFold(el); refreshLabel(el); });
   restore();
   syncHeaderHeights();
   window.addEventListener('resize', syncHeaderHeights);
