@@ -104,6 +104,16 @@ def test_missing_pygments_warns_and_leaves_the_page(tmp_path):
     assert "WARN: Pygments" in r.stderr
 
 
+def test_a_file_that_is_not_a_page_is_refused(tmp_path):
+    target = tmp_path / "notes.md"
+    target.write_text(block("java", "int x;"))
+    r = subprocess.run([sys.executable, "-I", str(HIGHLIGHT), str(target)],
+                       capture_output=True, text=True, check=False)
+    assert r.returncode == 2
+    assert "not an .html file" in r.stderr
+    assert target.read_text() == block("java", "int x;")
+
+
 def test_a_missing_page_exits_2(tmp_path):
     r = subprocess.run([sys.executable, "-I", str(HIGHLIGHT), str(tmp_path / "absent.html")],
                        capture_output=True, text=True, check=False)

@@ -46,6 +46,9 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("page", type=Path, help="the filled HTML page")
     args = parser.parse_args(argv)
+    if args.page.resolve().suffix != ".html":
+        print(f"highlight: not an .html file: {args.page}", file=sys.stderr)
+        return 2
     try:
         page = args.page.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:

@@ -107,7 +107,7 @@ Then enable whichever plugins you want:
   `grill-with-docs` needs the `architecture` plugin for its glossary and ADR
   writing.
 - `dev-utilities` — misc skills: IDE MCP tool selection, comment
-  cleanup, code-claim verification, business analysis, HTML diff explanations,
+  cleanup, code-claim verification, business analysis, HTML diff explanations (folding sections, highlighted code),
   themed light/dark HTML pages (`to-html`), starting remote Claude sessions in tmux, moving settings changes into a
   profile file (`claude-settings-split`), CodeRabbit audits (`/coderabbit-audit`),
   budgeted sharded repo audits (`/audit`, `/full-audit`), and `context-spend` (context cost report plus a

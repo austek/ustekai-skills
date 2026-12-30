@@ -182,7 +182,7 @@ def check_sidebar(html: str) -> list[str]:
 def check_placeholders(html: str) -> list[str]:
     # highlight.py splits a placeholder left in a code block into token spans.
     text = re.sub(r"</?span\b[^>]*>", "", html)
-    unfilled = sorted(set(re.findall(r"[{][{][A-Z_]+[}][}]", html + text)))
+    unfilled = sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", html + text)))
     return [f"unfilled placeholders: {unfilled}"] if unfilled else []
 
 

@@ -23,7 +23,7 @@ h2, h3 { margin: 0; }
 @media (min-width: 1150px) { .page-main { margin-left: 250px; } }
 .sidebar {
   position: fixed; top: 0; left: 0; width: 250px; height: 100vh; overflow-y: auto;
-  background: var(--panel); border-right: 1px solid var(--line); padding: 1.6rem 1.1rem;
+  background: var(--panel); border-right: 1px solid var(--line); padding: 4.2rem 1.1rem 1.6rem;
   font-family: 'Helvetica Neue', Arial, sans-serif; z-index: 110;
   transition: transform 0.25s ease;
 }
@@ -81,7 +81,6 @@ h2, h3 { margin: 0; }
 .subsection-header { position: sticky; top: calc(var(--topbar, 0px) + var(--sec-header-h, 60px)); z-index: 5; background: var(--paper); padding: 0.5rem 0; }
 .subsection { margin-bottom: 1.5rem; }
 .theme-toggle { position: fixed; top: 0.75rem; left: 1.1rem; right: auto; }
-.sidebar { padding-top: 4.2rem; }
 .wrap { max-width: 1200px; padding-left: 2rem; padding-right: 2rem; }
 td, th, td code, .card h4 { overflow-wrap: anywhere; }
 @media (max-width: 1149px) {
@@ -258,7 +257,8 @@ pre code .gd { color: #e88a85; }
     if (!btn) return;
     var isSub = el.classList.contains('subsection'), isRead = el.classList.contains('is-read');
     var label = 'Mark ' + (isSub ? 'subsection' : 'whole section') + (isRead ? ' as unread' : ' as read');
-    var path = ICONS[isRead ? 'undo' : isSub ? 'tick' : 'doubleTick'];
+    var unreadIcon = isSub ? 'tick' : 'doubleTick';
+    var path = ICONS[isRead ? 'undo' : unreadIcon];
     btn.setAttribute('aria-label', label);
     btn.title = label;
     btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
@@ -344,7 +344,7 @@ pre code .gd { color: #e88a85; }
       if (collapseIfDone(sec)) block = sec;
     } else if (!collapsed) openSubsections(el);
     var header = headingOf(block).parentElement;
-    var stuckTop = parseFloat(getComputedStyle(header).top) || 0;
+    var stuckTop = Number.parseFloat(getComputedStyle(header).top) || 0;
     if (collapsed && block.getBoundingClientRect().top < stuckTop) scrollToHeader(header);
   }
 
