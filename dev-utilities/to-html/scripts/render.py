@@ -6,6 +6,7 @@ import argparse
 import html
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
@@ -21,16 +22,40 @@ def theme_block() -> str:
     return f"{START}\n<style>\n{_asset('theme.css')}</style>\n<script>\n{_asset('theme.js')}</script>\n{END}\n"
 
 
+class _Anchors(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.stylesheet: tuple[int, int] | None = None
+        self.head_end: tuple[int, int] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        rel = (dict(attrs).get("rel") or "").lower().split()
+        if tag == "style" or (tag == "link" and "stylesheet" in rel):
+            self.stylesheet = self.stylesheet or self.getpos()
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            self.head_end = self.head_end or self.getpos()
+
+
+def _insertion_point(page: str) -> int:
+    anchors = _Anchors()
+    anchors.feed(page)
+    anchors.close()
+    if anchors.head_end is None:
+        raise ValueError("page has no </head>")
+    line, column = min(anchors.stylesheet or anchors.head_end, anchors.head_end)
+    return sum(len(text) + 1 for text in page.split("\n")[:line - 1]) + column
+
+
 def themed(page: str) -> str:
     """Place the theme ahead of the page's own styles, replacing any earlier copy.
 
     Raises ValueError when the page has no </head>.
     """
     bare = BLOCK.sub("", page)
-    anchor = re.search(r"<style\b|</head>", bare)
-    if "</head>" not in bare or anchor is None:
-        raise ValueError("page has no </head>")
-    return bare[:anchor.start()] + theme_block() + bare[anchor.start():]
+    point = _insertion_point(bare)
+    return bare[:point] + theme_block() + bare[point:]
 
 
 def _meta_tag(pair: str) -> str:

@@ -2,6 +2,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SKILL = Path(__file__).resolve().parents[1]
 RENDER = SKILL / "scripts" / "render.py"
 EXPLAIN_TEMPLATE = SKILL.parent / "explain-diff-html" / "assets" / "template.html"
@@ -66,10 +68,31 @@ def test_theme_goes_before_page_styles_so_the_page_can_override(tmp_path):
 def test_theme_is_idempotent(tmp_path):
     target = tmp_path / "p.html"
     target.write_text(EXPLAIN_TEMPLATE.read_text())
-    render("theme", str(target))
+    first = render("theme", str(target))
+    assert first.returncode == 0, first.stderr
     once = target.read_text()
-    render("theme", str(target))
+    second = render("theme", str(target))
+    assert second.returncode == 0, second.stderr
     assert target.read_text() == once
+
+
+@pytest.mark.parametrize(
+    ("head", "page_style"),
+    [
+        ('<script>const s = "<style>p{}</style>";</script><style>.own{}</style></head>', "<style>.own{}"),
+        ('<!-- <style> --><link rel="stylesheet" href="own.css"></head>', '<link rel="stylesheet"'),
+        ("<title>t</title></HEAD >", "</HEAD >"),
+    ],
+)
+def test_theme_goes_before_the_first_real_stylesheet_or_head_end(tmp_path, head, page_style):
+    target = tmp_path / "p.html"
+    target.write_text(f"<html>\n<head>\n{head}\n<body></body></html>")
+    result = render("theme", str(target))
+    assert result.returncode == 0, result.stderr
+    themed = target.read_text()
+    start, end = themed.index("<!-- ustekai-theme:start -->"), themed.index("<!-- ustekai-theme:end -->\n")
+    assert themed[end:].startswith(f"<!-- ustekai-theme:end -->\n{page_style}")
+    assert themed[:start] + themed[end + len("<!-- ustekai-theme:end -->\n"):] == f"<html>\n<head>\n{head}\n<body></body></html>"
 
 
 def test_theme_without_a_head_fails_and_leaves_the_file(tmp_path):
