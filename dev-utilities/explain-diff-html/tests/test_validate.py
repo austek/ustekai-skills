@@ -69,6 +69,23 @@ def test_a_theme_marker_without_the_theme_is_not_enough(tmp_path):
     assert "shared theme missing" in validate(page(tmp_path, html)).stdout
 
 
+@pytest.mark.parametrize(("old", "new", "problem"), [
+    ('<h2 id="intuition">2. Intuition</h2>', '<div><h2 id="intuition">2. Intuition</h2></div>',
+     "section-header without a direct <h2>"),
+    ('<div class="subsection-header"><h3 id="background-broad">The broad picture</h3></div>',
+     '<div class="subsection-header"></div><h3 id="background-broad">The broad picture</h3>',
+     "subsection-header without a direct <h3>"),
+    ('<button class="mark-read-btn" type="button" data-section="quiz">Mark as read</button>', "",
+     "without a .mark-read-btn as its last child: ['sec-quiz']"),
+])
+def test_blocks_the_page_script_cannot_drive_fail(tmp_path, old, new, problem):
+    source = TEMPLATE.read_text()
+    assert old in source
+    r = validate("--template", page(tmp_path, source.replace(old, new)))
+    assert r.returncode == 1
+    assert problem in r.stdout
+
+
 def test_wrong_argument_count_prints_usage():
     assert validate().returncode == 2
 

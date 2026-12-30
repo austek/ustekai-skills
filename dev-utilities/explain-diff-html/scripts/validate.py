@@ -49,6 +49,51 @@ class Structure(HTMLParser):
                 pass
 
 
+class Tree(HTMLParser):
+    """Elements as (tag, attributes, children), for checks on direct children."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.root: tuple[str, dict, list] = ("", {}, [])
+        self.stack = [self.root]
+        self.nodes: list[tuple[str, dict, list]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        node = (tag, dict(attrs), [])
+        self.stack[-1][2].append(node)
+        self.nodes.append(node)
+        if tag not in VOID:
+            self.stack.append(node)
+
+    def handle_endtag(self, tag: str) -> None:
+        open_tags = [node[0] for node in self.stack]
+        if tag in open_tags[1:]:
+            del self.stack[len(open_tags) - 1 - open_tags[::-1].index(tag):]
+
+
+def _has_class(node: tuple[str, dict, list], name: str) -> bool:
+    return name in (node[1].get("class") or "").split()
+
+
+def _has_heading(block: tuple[str, dict, list], header: str, heading: str) -> bool:
+    return any(child[0] == heading for part in block[2] if _has_class(part, header) for child in part[2])
+
+
+def _block_problems(nodes: list, kind: str, header: str, heading: str) -> list[str]:
+    blocks = [node for node in nodes if _has_class(node, kind)]
+    errors = [f"{header} without a direct <{heading}>: {b[1].get('id')}" for b in blocks if not _has_heading(b, header, heading)]
+    loose = [b[1].get("id") for b in blocks if not (b[2] and _has_class(b[2][-1], "mark-read-btn"))]
+    return errors + ([f"{kind} without a .mark-read-btn as its last child: {loose}"] if loose else [])
+
+
+def check_blocks(html: str) -> list[str]:
+    tree = Tree()
+    tree.feed(strip_comments(html))
+    tree.close()
+    return [*_block_problems(tree.nodes, "page-section", "section-header", "h2"),
+            *_block_problems(tree.nodes, "subsection", "subsection-header", "h3")]
+
+
 def strip_comments(html: str) -> str:
     return re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
 
@@ -135,7 +180,9 @@ def check_sidebar(html: str) -> list[str]:
 
 
 def check_placeholders(html: str) -> list[str]:
-    unfilled = sorted(set(re.findall(r"[{][{][A-Z_]+[}][}]", html)))
+    # highlight.py splits a placeholder left in a code block into token spans.
+    text = re.sub(r"</?span\b[^>]*>", "", html)
+    unfilled = sorted(set(re.findall(r"[{][{][A-Z_]+[}][}]", text)))
     return [f"unfilled placeholders: {unfilled}"] if unfilled else []
 
 
@@ -173,7 +220,7 @@ def check_code_divs(html: str) -> list[str]:
 
 def checks(allow_placeholders: bool) -> tuple[Check, ...]:
     placeholders: tuple[Check, ...] = () if allow_placeholders else (check_placeholders, check_theme)
-    return (check_structure, check_quiz, check_syntax, check_sidebar, *placeholders,
+    return (check_structure, check_quiz, check_syntax, check_sidebar, check_blocks, *placeholders,
             check_pre_escaped, check_links, check_storage_key, check_code_divs)
 
 

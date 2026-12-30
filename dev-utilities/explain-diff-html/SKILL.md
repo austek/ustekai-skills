@@ -1,6 +1,6 @@
 ---
 name: explain-diff-html
-description: Use when the user asks for a rich explanation of a code change, diff, branch, or PR (including a stack of related PRs). Produces a single HTML page with a scrollspy sidebar and per-section "mark as read" collapsing, and by default includes an independent critic review plus tests that prove the critic's findings (opt out by asking for just the explanation).
+description: Use when the user asks for a rich explanation of a code change, diff, branch, or PR (including a stack of related PRs). Produces a single HTML page with a scrollspy sidebar, collapsible sections with "mark as read" progress, and highlighted code, and by default includes an independent critic review plus tests that prove the critic's findings (opt out by asking for just the explanation).
 ---
 
 # Explain Diff
@@ -25,7 +25,7 @@ deliverable. Skip them only when the user explicitly opts out ("just explain it"
 3. **Run the critic** (see "Critic review") while you draft the narrative sections.
 4. **Write and run proof-tests** (see "Tests that prove the findings").
 5. **Build the page** by copying `assets/template.html` and filling it in (see "Building the page").
-6. **Validate** with `scripts/validate.py` and fix every failure.
+6. **Theme, highlight and validate** (see "Theme, highlight and validate") and fix every failure.
 7. **Report** the output path, and ask before cleaning up the test worktree.
 
 ## The narrative sections
@@ -103,10 +103,11 @@ Every citation of a specific external item is a real `<a href>` to the exact ite
 Copy `assets/template.html` and fill it in. The CSS, sidebar, scrollspy, mark-as-read and quiz scripts in it are tested scaffolding. Do not rewrite or "improve" them per page.
 
 - **Replace every `{{PLACEHOLDER}}`.** `{{SLUG}}` becomes a page-unique slug (for example `<repo>-pr<n>`), because it keys the reader's saved progress in `localStorage`.
-- **Sections** are `<section class="page-section" id="sec-X" data-section="X">`, with a `.section-header` holding `<h2 id="X">` and a button, and a `.section-body`. Optional `<h3>` subsections follow the same pattern one level down (`subsec-X`, `data-subsection`). Every `<h2>` and `<h3>` carries its own bare `id`. The sidebar links resolve against it, not against the `sec-` wrapper id.
+- **Sections** are `<section class="page-section" id="sec-X" data-section="X">`, with a `.section-header` holding `<h2 id="X">`, a `.section-body`, and a `.mark-read-btn` as the section's last child. The page script turns each heading into a fold toggle and each button into an icon, so add neither yourself. Optional `<h3>` subsections follow the same pattern one level down (`subsec-X`, `data-subsection`). Every `<h2>` and `<h3>` carries its own bare `id`. The sidebar links resolve against it, not against the `sec-` wrapper id.
 - **Sidebar**: one `<li class="sidebar-item">` per section, in page order, with a `.sidebar-dot` span. Add, remove, or renumber sections and sidebar items together, and keep the `<h2>` numbers sequential.
 - **Optional sections**: delete the Critic and Proof-tests sections and their sidebar items together on an opt-out.
 - **HTML-escape every code excerpt and captured output** (`html.escape`) before it goes inside `<pre><code>`. Raw test code or output such as `List<String>` breaks the layout, and `</code></pre><script>` executes when the page is opened. The validator flags raw tags inside `<pre>`.
+- **Name the language of every code block**: `<pre><code class="language-java">`, with any Pygments lexer name (`python`, `kotlin`, `typescript`, `diff`). Leave captured output without a class.
 - Use the template's classes for callouts, `.pill`, `.badge`, `.card`, `.verdict`, and the `.diagram`/`.flow`/`.box` family. Do not add a separate table of contents.
 
 ## Format
@@ -120,17 +121,20 @@ Copy `assets/template.html` and fill it in. The CSS, sidebar, scrollspy, mark-as
 - Critic and proof-test items use severity/result badges and bordered cards with a matching left border, so the reader can scan for the verdict.
 - **Large HTML in one `Write` call can hang** with no output and no prompt. If it does, do not retry the same call. Build the file with `cat >> file <<'EOF'` appends, or fill the template in pieces.
 
-## Theme and validate
+## Theme, highlight and validate
 
-The template carries layout CSS only. The colours, the shared components and the System/Light/Dark toggle come from the `to-html` skill. Add them to the filled page, then validate, before reporting:
+The template carries layout and code-token CSS only. The colours, the shared components and the System/Light/Dark toggle come from the `to-html` skill. Run all three on the filled page before reporting:
 
 ```bash
 python3 -I <skill-dir>/../to-html/scripts/render.py theme <page.html>
+python3 -I <skill-dir>/scripts/highlight.py <page.html>
 python3 -I <skill-dir>/scripts/validate.py <page.html>
 ```
 
+`highlight.py` needs Pygments. Without it, the script prints a `WARN` and the code stays plain. Report that warning.
+
 Use theme variables such as `var(--ink)` in inline styles and SVG, never fixed colours.
 
-It checks tag balance, `node --check` on every script block (skipped with a `WARN` on stderr when `node` is not installed), sidebar links against ids, `id`/`data-*` consistency, h2 numbering, leftover placeholders and placeholder hrefs, the shared theme, the storage-key slug, and custom code-block CSS. Fix every `FAIL` and rerun until it prints `OK`.
+It checks tag balance, `node --check` on every script block (skipped with a `WARN` on stderr when `node` is not installed), sidebar links against ids, `id`/`data-*` consistency, h2 numbering, leftover placeholders and placeholder hrefs, the header, heading and read button of each section, the shared theme, the storage-key slug, and custom code-block CSS. Fix every `FAIL` and rerun until it prints `OK`.
 
 The validator is static and cannot exercise the page's JavaScript. Do not install a browser-automation tool to compensate. Run an interactive check only if the user asks or a working Playwright is already installed.
