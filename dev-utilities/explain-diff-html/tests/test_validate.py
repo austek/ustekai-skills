@@ -54,6 +54,21 @@ def test_placeholders_fail_outside_template_mode():
     assert r.returncode == 1
 
 
+def test_a_filled_page_needs_the_shared_theme(tmp_path):
+    bare = validate(page(tmp_path, TEMPLATE.read_text()))
+    assert "shared theme missing" in bare.stdout
+    render = SKILL.parent / "to-html" / "scripts" / "render.py"
+    target = page(tmp_path, TEMPLATE.read_text())
+    subprocess.run([sys.executable, "-I", str(render), "theme", target], check=True)
+    assert "shared theme missing" not in validate(target).stdout
+
+
+def test_a_theme_marker_without_the_theme_is_not_enough(tmp_path):
+    marker = "<!-- ustekai-theme:start -->\n<style>"
+    html = TEMPLATE.read_text().replace("<style>", marker, 1)
+    assert "shared theme missing" in validate(page(tmp_path, html)).stdout
+
+
 def test_wrong_argument_count_prints_usage():
     assert validate().returncode == 2
 

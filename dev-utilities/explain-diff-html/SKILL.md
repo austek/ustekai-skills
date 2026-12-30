@@ -120,14 +120,17 @@ Copy `assets/template.html` and fill it in. The CSS, sidebar, scrollspy, mark-as
 - Critic and proof-test items use severity/result badges and bordered cards with a matching left border, so the reader can scan for the verdict.
 - **Large HTML in one `Write` call can hang** with no output and no prompt. If it does, do not retry the same call. Build the file with `cat >> file <<'EOF'` appends, or fill the template in pieces.
 
-## Validate
+## Theme and validate
 
-Run before reporting:
+The template carries layout CSS only. The colours, the shared components and the System/Light/Dark toggle come from the `to-html` skill. Add them to the filled page, then validate, before reporting:
 
 ```bash
+python3 -I <skill-dir>/../to-html/scripts/render.py theme <page.html>
 python3 -I <skill-dir>/scripts/validate.py <page.html>
 ```
 
-It checks tag balance, `node --check` on every script block (skipped with a `WARN` on stderr when `node` is not installed), sidebar links against ids, `id`/`data-*` consistency, h2 numbering, leftover placeholders and placeholder hrefs, the storage-key slug, and custom code-block CSS. Fix every `FAIL` and rerun until it prints `OK`.
+Use theme variables such as `var(--ink)` in inline styles and SVG, never fixed colours.
+
+It checks tag balance, `node --check` on every script block (skipped with a `WARN` on stderr when `node` is not installed), sidebar links against ids, `id`/`data-*` consistency, h2 numbering, leftover placeholders and placeholder hrefs, the shared theme, the storage-key slug, and custom code-block CSS. Fix every `FAIL` and rerun until it prints `OK`.
 
 The validator is static and cannot exercise the page's JavaScript. Do not install a browser-automation tool to compensate. Run an interactive check only if the user asks or a working Playwright is already installed.

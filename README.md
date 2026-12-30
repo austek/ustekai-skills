@@ -67,7 +67,8 @@ Then enable whichever plugins you want:
   force-pushing one, and merges where the repo deletes the merged branch.
   Migrations, breaking API, CI, dependencies, secrets
   and auth always ask. `/babysit-pr-oss <repo>#<N> --wake` runs a PR's scheduled wake-up
-  now, with its flags and counters. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head
+  now, with its flags and counters. `epic-status --html` and a local `/review-pr-oss --html` also write an HTML page
+  through `dev-utilities`' `to-html`, when installed. `/land-pr-oss` also runs `/review-pr-oss --branch` on the PR head
   and `--uncommitted` on a fix batch that changes code for a critical or major finding or a failing check, or resolves
   a merge conflict, and works its verified findings; an
   open critical or major one blocks `READY`. A session-start hook marks the
@@ -97,7 +98,7 @@ Then enable whichever plugins you want:
   `/plugin uninstall babysit-pane`.
 - `architecture` — deep-module design, domain modeling, architecture
   improvement, spikes, design docs, and scaffolding a repo from a reference.
-  `improve-codebase-architecture` uses `productivity`'s `grilling` when
+  `improve-codebase-architecture` uses `productivity`'s `grilling`, and `dev-utilities`' `to-html` for its report, when
   installed.
 - `productivity` — plan-sharpening interviews, agent handoffs, questionnaire
   generation, `wait-what` to re-pitch an unclear reply in simpler words, and
@@ -107,7 +108,7 @@ Then enable whichever plugins you want:
   writing.
 - `dev-utilities` — misc skills: IDE MCP tool selection, comment
   cleanup, code-claim verification, business analysis, HTML diff explanations,
-  starting remote Claude sessions in tmux, moving settings changes into a
+  themed light/dark HTML pages (`to-html`), starting remote Claude sessions in tmux, moving settings changes into a
   profile file (`claude-settings-split`), CodeRabbit audits (`/coderabbit-audit`),
   budgeted sharded repo audits (`/audit`, `/full-audit`), and `context-spend` (context cost report plus a
   `UserPromptSubmit` warning once per `CTX_GUARD_THRESHOLD` crossing, plus an

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import shutil
@@ -426,13 +427,27 @@ def _metrics(root: Path) -> dict:
     return metrics
 
 
+def _page_builder():
+    """Return to-html's `build`. Assumes to-html ships in the same plugin."""
+    path = Path(__file__).resolve().parents[2] / "to-html" / "scripts" / "render.py"
+    spec = importlib.util.spec_from_file_location("to_html_render", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.build
+
+
 def cmd_report(a: argparse.Namespace) -> int:
     root = _root(a)
     st = _load_state(root)
     items = findings.load_all(audit_dir(root) / "findings")
+    data = (items, st.budget, st.spent, _metrics(root))
     out = audit_dir(root) / "report.md"
-    out.write_text(report.render(items, st.budget, st.spent, _metrics(root)))
+    out.write_text(report.render(*data))
     print(out)
+    if a.html:
+        page = audit_dir(root) / "report.html"
+        page.write_text(_page_builder()("Repository audit", report.render_html(*data)), encoding="utf-8")
+        print(page)
     return 0
 
 
@@ -531,6 +546,8 @@ def _build_basic_parsers(sub: argparse._SubParsersAction) -> None:
         p = sub.add_parser(name, help=text)
         _add_common(p)
         p.set_defaults(handler=handler)
+        if name == "report":
+            p.add_argument("--html", action="store_true", help="also write .audit/report.html")
 
 
 def _build_record_parsers(sub: argparse._SubParsersAction) -> None:

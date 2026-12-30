@@ -139,6 +139,12 @@ def check_placeholders(html: str) -> list[str]:
     return [f"unfilled placeholders: {unfilled}"] if unfilled else []
 
 
+def check_theme(html: str) -> list[str]:
+    block = re.search(r"<!-- ustekai-theme:start -->(.*?)<!-- ustekai-theme:end -->", html, re.DOTALL)
+    complete = block and "color-scheme: light dark" in block[1] and "'theme-toggle'" in block[1]
+    return [] if complete else ["shared theme missing: run to-html/scripts/render.py theme <page.html>"]
+
+
 def check_pre_escaped(html: str) -> list[str]:
     blocks = (re.sub(r"</?(?:code|span)\b[^>]*>", "", b) for b in re.findall(r"<pre\b[^>]*>(.*?)</pre>", html, re.DOTALL))
     if any(re.search(r"<[A-Za-z!/]", raw) for raw in blocks):
@@ -166,7 +172,7 @@ def check_code_divs(html: str) -> list[str]:
 
 
 def checks(allow_placeholders: bool) -> tuple[Check, ...]:
-    placeholders: tuple[Check, ...] = () if allow_placeholders else (check_placeholders,)
+    placeholders: tuple[Check, ...] = () if allow_placeholders else (check_placeholders, check_theme)
     return (check_structure, check_quiz, check_syntax, check_sidebar, *placeholders,
             check_pre_escaped, check_links, check_storage_key, check_code_divs)
 

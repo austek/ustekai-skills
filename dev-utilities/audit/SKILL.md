@@ -1,7 +1,7 @@
 ---
 name: audit
 description: Budget-fenced, sharded repo audit that can report, file issues, fix in worktrees or open PRs. Use for "audit this repo", "improve this repo", "full audit", or scheduled repo-health runs.
-argument-hint: "[path] [--act report|issues|fix|pr] [--budget 2M|30%|$5] [--lanes ci,docs,deps,security,arch,tests|all] [--since REF] [--max-shards N] [--with skill=args] [--resume] [--schedule CRON]"
+argument-hint: "[path] [--act report|issues|fix|pr] [--budget 2M|30%|$5] [--lanes ci,docs,deps,security,arch,tests|all] [--since REF] [--max-shards N] [--with skill=args] [--resume] [--schedule CRON] [--html]"
 ---
 
 # audit
@@ -67,7 +67,7 @@ Record each lane with `AUDIT record-lane <path> --lane <name> --spent <tokens> -
 - `fix`: one git worktree per shard with fixable findings, apply fixes, run the project's tests and lint, leave edits uncommitted, summarize per worktree.
 - `pr`: only with `--confirm`: as `fix`, then one PR per shard via `create-pr-collibra` or `create-pr-oss`.
 
-Always finish with `AUDIT report <path>` and the budget summary.
+Always finish with `AUDIT report <path>` and the budget summary. With `--html`, run `AUDIT report <path> --html` instead: it also writes `.audit/report.html`, themed by `to-html` and filterable by severity, at no token cost. Show both paths.
 
 ## 6. Forwarding args to other skills
 

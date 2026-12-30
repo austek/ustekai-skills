@@ -155,6 +155,18 @@ def test_report_renders_markdown(repo):
     assert "# Repository Health & Quality Audit Report" in (root / ".audit" / "report.md").read_text()
 
 
+def test_report_html_is_themed_and_keeps_the_markdown(repo):
+    root, git = repo
+    populate(root, git)
+    run(root, "plan", "--budget", "1M", "--small-repo-bytes", "1")
+    result = run(root, "report", "--html")
+    assert result.returncode == 0, result.stderr
+    assert (root / ".audit" / "report.md").exists()
+    page = (root / ".audit" / "report.html").read_text()
+    assert "color-scheme: light dark" in page
+    assert str(root / ".audit" / "report.html") in result.stdout
+
+
 def test_reset_prints_iso_time():
     r = run(".", "reset", "--message", "resets 3:50am (Europe/London)")
     assert r.returncode == 0 and "T03:50" in r.stdout
