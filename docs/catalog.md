@@ -98,10 +98,10 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 | `epic-plan` | skill | Turn a brief that spans several repos into one reviewed plan file: epic, issues, repo of each, order | Reads every repo in scope and starts one reviewer agent; files nothing |
 | `epic-file` | skill | File an approved plan: epic issue, sub-issues in their repos, "blocked by" links | One approval covers the whole list; needs triage rights to link; needs `gh` 2.108 or later |
 | `epic-run` | skill | Take one wave of an epic's unblocked issues to reviewed commits, one agent and worktree per issue, then deliver per repo | Spawns up to 3 implementers plus reviewers; asks before each wave and each push; never merges |
-| `epic-status` | skill | Progress, next, blocked, in progress, merge order or a standup for an epic across repos | Read-only; lists are incomplete above 100 sub-issues per parent |
+| `epic-status` | skill | Progress, next, blocked, in progress, merge order or a standup for an epic across repos; `--html` also writes a page | Read-only on GitHub; lists are incomplete above 100 sub-issues per parent |
 | `next-issue` | skill | Triage open issues and take the next workable one to a pushed commit | Commits and pushes without asking, and labels and comments where you can triage; asks before it forks, opens a PR where you cannot push, or comments elsewhere; never merges |
 | `create-pr-oss` | skill | Open a PR on a personal or open-source repo | Detects forks and conventions; asks before pushing |
-| `review-pr-oss` | skill | Review any PR, or your own branch with `--branch` or `--uncommitted`; `--self` does both, then fixes the findings you pick locally | Thorough but spawns several review agents |
+| `review-pr-oss` | skill | Review any PR, or your own branch with `--branch` or `--uncommitted`; `--self` does both, then fixes the findings you pick locally; `--html` writes local findings to a page | Thorough but spawns several review agents |
 | `land-pr-oss` | skill | Drive one PR to green: read CI logs and feedback, draft fixes, push after confirmation, reply to threads | Asks before pushing and replying, so it needs you present |
 | `babysit-pr-oss` | skill | Run `land-pr-oss` for a bounded number of CI cycles across a PR, repo, user or org | Costs tokens while CI runs; merges only at `--autonomy max` or when you ask |
 | `review-comprehension` | skill | Not user-invoked. A host review skill that supplies its Context Contract adds a predict-and-quiz layer through it; `review-pr-oss` does not | None |
@@ -133,11 +133,12 @@ Choose a skill when you want rules applied automatically by context. Choose a co
 
 | Name | Type | Use when | Trade-off |
 |---|---|---|---|
-| `audit` / `/audit` | skill | Budgeted, sharded repo audit that reports, files issues, fixes in worktrees or opens PRs | Report mode is safe; `--act fix` and `--act pr` change the repo |
+| `audit` / `/audit` | skill | Budgeted, sharded repo audit that reports, files issues, fixes in worktrees or opens PRs; `--html` also writes a themed report page | Report mode is safe; `--act fix` and `--act pr` change the repo |
 | `/full-audit` | command | `/audit` with every lane enabled | Broadest and most expensive |
 | `/coderabbit-audit` | command | Run CodeRabbit on uncommitted changes, a path, PR or branch and summarize | Needs the CodeRabbit CLI and auth |
 | `verifying-code-claims` | skill | Before approving a "mechanical" refactor, rename, version bump or suppression | Slower than skimming the diff |
 | `explain-diff-html` | skill | Rich single-page explanation of a diff, branch or PR stack, with an independent critic | Produces an artifact, not review comments |
+| `to-html` | skill | Turn an answer, report or file into a self-contained page that follows the system light or dark setting | Static page; not for charting live data |
 | `nuke-comments` | skill | Delete every comment in one mechanical pass | No judgment: license headers and load-bearing comments go too |
 | `prune-comments` | skill | Delete comments and refactor so the code states what the comment said | Slower; rewrites code |
 | `business-analysis` | skill | Impact analysis and acceptance criteria for a Jira ticket | Jira-oriented |

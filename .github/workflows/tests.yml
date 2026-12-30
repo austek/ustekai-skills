@@ -23,6 +23,7 @@ jobs:
       - run: python -m pytest dev-utilities/audit/tests -q
       - run: python -m pytest dev-utilities/nuke-comments/tests -q
       - run: python -m pytest dev-utilities/explain-diff-html/tests -q
+      - run: python -m pytest dev-utilities/to-html/tests -q
       - run: python -m pytest pr-workflow-oss/tests -q
       - run: python -m pytest scripts/tests -q
 

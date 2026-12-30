@@ -7,7 +7,7 @@ description: >-
   DCO/CLA sign-off, and delegates to pr-review-toolkit agents. With `--branch` and/or `--uncommitted` it reviews your
   own local work with no PR and posts nothing. `--self` does both, then offers to fix the findings locally.
   Use for "review this PR", "review PR #N", "review my branch/changes", or "review and fix my own work".
-argument-hint: "[PR number|URL|branch] [--full] [--team @org/team] [--my-teams] [--external] [--pending] [--ci] [--no-nits] [--max-findings <n>] [--branch] [--uncommitted] [--self] (all optional; defaults to the current branch's PR, full diff; --branch/--uncommitted review local work instead; --self = both, then fix)"
+argument-hint: "[PR number|URL|branch] [--full] [--team @org/team] [--my-teams] [--external] [--pending] [--ci] [--no-nits] [--max-findings <n>] [--branch] [--uncommitted] [--self] [--html] (all optional; defaults to the current branch's PR, full diff; --branch/--uncommitted review local work instead; --self = both, then fix)"
 ---
 
 # Reviewing a PR
@@ -32,6 +32,8 @@ someone else wrote the PR.
 - `--self`: Local Mode with `--branch` and `--uncommitted` together, then the fix step (Local Mode step 6). It
   conflicts with `--ci` and `--pending`: stop with an error that names both flags.
 - Local Mode without `--self` posts nothing, so it ignores `--ci` and `--pending`.
+- `--html`: Local Mode only; also write the findings as an HTML page (Local Mode step 4). Without a local flag, say that
+  `--html` has no effect on a PR review and go on.
 
 ## Local Mode (`--branch` / `--uncommitted` / `--self`)
 With any of these flags, read [local-mode.md](local-mode.md) and follow it: it reviews your own work in the current

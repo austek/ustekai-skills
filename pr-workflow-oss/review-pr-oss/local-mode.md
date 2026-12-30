@@ -35,6 +35,11 @@ flag is a conflict: ask which one is meant.
    sign-off/CLA and linked-issue bullets of §3, the requirement mapping in §4, §5, §6 except the Findings Format, and §7.
 4. Print the findings in chat, grouped by severity in the §6 Findings Format, each as `path:line — **label**: text`
    (`**label**: text` alone for a cross-cutting finding with no line). Post nothing and call no GitHub write API.
+   With `--html`, also call the `dev-utilities:to-html` skill: title `Review: <repo> <branch>`, one card per finding
+   grouped by severity, each with its `path:line`, label, text and `current_code`, all HTML-escaped, written to
+   `${TO_HTML_DIR:-$HOME/notes/html}/<YYYY-MM-DD>-review-<repo>-<branch>.html`. In the file name, replace every
+   character of the branch outside `A-Za-z0-9._-` with `-`.
+   Add no finding that the chat list lacks. When the skill is not installed, say so and keep the chat output only.
 5. Report counts by severity, which diff was reviewed (flags, base, number of untracked files, the file limit when one applies), the findings cut by
    `--no-nits` and `--max-findings`, and any file left unreviewed. Without `--self`, end with `Next:` — judge each
    finding yourself, then `/create-pr-oss`, or `/land-pr-oss <pr>` when the branch already has a PR.

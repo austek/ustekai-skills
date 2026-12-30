@@ -1,47 +1,41 @@
 # HTML Report Format
 
-Single-file HTML in OS temp dir. Use Tailwind (CDN) and Mermaid (CDN); the page needs network access to render. Mix Mermaid (graphs/flows) with hand-built HTML/SVG (mass/editorial diagrams).
+One self-contained HTML file in the OS temp dir. No CDN, external script, stylesheet, font or image.
 
-## Scaffold
+## Build
+
+Call the `dev-utilities:to-html` skill with the title, the body below and the output path. It adds the theme and the light/dark toggle.
+
+When that skill is not installed, write a self-contained page yourself: inline CSS with `color-scheme: light dark` and `light-dark()` colours, inline SVG, no network.
+
+## Body
+
 ```html
-<!doctype html>
-<html lang="en">
-  <head>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script type="module">
-      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-      mermaid.initialize({ startOnLoad: true, theme: "neutral" });
-    </script>
-    <style> .seam { stroke-dasharray: 4 4; } .leak { stroke: #dc2626; } .deep { background: linear-gradient(135deg, #0f172a, #1e293b); } </style>
-  </head>
-  <body class="bg-stone-50 text-slate-900 font-sans">
-    <main class="max-w-5xl mx-auto px-6 py-12 space-y-12">
-      <header><!-- Repo name, date, compact legend --></header>
-      <section id="candidates" class="space-y-10"><!-- Cards --></section>
-      <section id="top-recommendation"><!-- Top pick --></section>
-    </main>
-  </body>
-</html>
+<h1><!-- Repo name --></h1>
+<p class="subtitle"><!-- Date and a compact legend --></p>
+<section id="candidates"><!-- One <article class="card"> per candidate --></section>
+<section id="top-recommendation"><!-- One <div class="verdict"> --></section>
 ```
+
+HTML-escape file paths, code and any text quoted from the repo. Do not set colours: use the theme classes, and theme variables such as `var(--ink)` inside SVG.
 
 ## Candidate Card (`<article>`)
 - **Title**: Short (e.g., "Collapse Order intake").
-- **Badge row**: Strength (Strong=emerald, Worth exploring=amber, Speculative=slate) + dependency category.
-- **Files**: Monospaced (`font-mono text-sm`).
-- **Before/After Diagram**: Side-by-side columns (~320px tall).
+- **Badge row**: Strength (Strong=`badge res-pass`, Worth exploring=`badge sev-medium`, Speculative=`badge sev-low`) + dependency category.
+- **Files**: In `<code>`.
+- **Before/After Diagram**: Side-by-side columns (`<div class="cols">`, each a `.diagram`).
 - **Problem/Solution**: 1 sentence each.
 - **Wins**: Bullets, ≤6 words each. Use glossary terms (locality, leverage).
-- **ADR callout**: Amber-tinted box if applicable.
+- **ADR callout**: `callout warn` if applicable.
 
 ## Diagram Patterns
-Mix patterns. Do not solely rely on Mermaid.
-- **Mermaid Graph**: Good for dependencies/calls. Style nodes with Mermaid `classDef leak stroke:#dc2626` and `classDef deep fill:#0f172a,color:#fff`; the CSS `.leak`/`.deep` classes apply to hand-built HTML/SVG only.
-- **Hand-built Boxes/Arrows**: HTML/SVG. Good for thick-bordered deep modules with grayed-out internals.
-- **Cross-section**: Stacked horizontal bands (thin layers consolidating into one thick band).
-- **Mass Diagram**: Interface size vs. Implementation size rectangles (shallow = equal; deep = tall implementation).
-- **Call-graph Collapse**: Nested tree collapsed into single box.
+Mix patterns.
+- **Dependency graph**: `.flow` of `.box` elements, or inline SVG when edges cross. On a `.box`, mark a leak with `.leak`, a deep module with `.deep`, a seam with `.seam`. SVG ignores these classes: use `stroke="var(--red)"`, `stroke-width="3"` and `stroke-dasharray="6 4"`.
+- **Cross-section**: Stacked `.band` layers (thin layers consolidating into one `.band deep`).
+- **Mass Diagram**: Inline SVG rectangles for interface size vs. implementation size (shallow = equal; deep = tall implementation).
+- **Call-graph Collapse**: Nested list collapsed into a single `.box deep`.
 
 ## Style & Tone
-- **Visuals**: Editorial, generous whitespace, sparing color (accent + red/amber). Label text: `text-xs uppercase tracking-wider`.
+- **Visuals**: Editorial, generous whitespace, sparing colour.
 - **Tone**: Plain English. Strict Glossary: module, interface, implementation, depth, seam, adapter, leverage, locality. (Never: component, service, API, boundary).
-- **Top recommendation**: 1 large card, candidate name, 1 sentence rationale, anchor link.
+- **Top recommendation**: 1 `.verdict` block, candidate name, 1 sentence rationale, anchor link.

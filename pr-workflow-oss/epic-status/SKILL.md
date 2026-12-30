@@ -3,12 +3,13 @@ name: epic-status
 description: >-
   Use when asked where an epic stands, what is next, what is blocked, what is in progress, in which order to merge
   its pull requests, or for a standup, on an epic whose sub-issues sit in one repo or in many.
-argument-hint: "<owner/repo#epic> [standup]"
+argument-hint: "<owner/repo#epic> [standup] [--html]"
 ---
 
 # Epic status
 
-Reads an epic's state from GitHub and reports it. It changes nothing, on GitHub or on disk.
+Reads an epic's state from GitHub and reports it. It changes nothing on GitHub. The one file it writes is the page
+asked for with `--html` (§4).
 
 The state is the sub-issue tree, the "blocked by" links, assignees and linked pull requests. Do not read a local
 plan file for status, and do not rebuild the lists by hand: run the script.
@@ -74,3 +75,10 @@ End with one line that starts with `Next:`.
 | PRs are open and red | `/land-pr-oss <pr>` for the first one in merge order |
 | Everything waits on a person | who to ask, and the question to send |
 | All sub-issues closed | close the epic |
+
+## 4. HTML page
+
+With `--html`, keep the chat report and also call the `dev-utilities:to-html` skill: title `Epic <owner>/<repo>#<epic>`,
+the same lists and tables plus a diagram of which issue blocks which, written to
+`${TO_HTML_DIR:-$HOME/notes/html}/<YYYY-MM-DD>-epic-<repo>-<epic>.html`. Escape issue and PR titles. When the skill is
+not installed, say so and keep the chat report only.

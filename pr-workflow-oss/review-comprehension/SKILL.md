@@ -47,7 +47,7 @@ Run after the host's Step 3, before delegation. Skip when `huntBase...head` is e
 1. **Read the calibration log** and compute the area flags for every touched area. Show a "weak area" or "unproven area" banner per flagged area.
 2. **Build or reuse a primer per touched area** (see Area Primer).
 3. **Gather the brief in parallel.** Dispatch read-only subagents with `model: haiku` for the area map, history and repo traps. Run the primer subagents (`model: sonnet`) in the same batch. Never gather serially in one agent.
-4. **Write one self-contained HTML file** (inline CSS and SVG, no network) to `$HOME/.claude/scratches/review-briefs/<repo>-<number>-<shortHead>.html` and open it with `xdg-open`.
+4. **Write one self-contained HTML file** to `$HOME/.claude/scratches/review-briefs/<repo>-<number>-<shortHead>.html` and open it with `xdg-open`. Build it by calling the `dev-utilities:to-html` skill with the title, body and that path; when the skill is not installed, write the page yourself with inline CSS and SVG, no network, and `color-scheme: light dark`. Primers are built the same way.
 5. **Ask the predict prompt** in chat, verbatim: "Before I run the review: where do you think the risk is? List files or concerns, or say `skip`." Store the answer verbatim as `predictions`. Add no commentary.
 
 The brief has seven sections, in this order:
@@ -73,7 +73,7 @@ Brief rules:
 
 A conceptual page per touched area, independent of any PR. Contents: purpose and dependents; 5-10 domain terms the diff will use; the normal end-to-end flow; invariants and known traps.
 
-- **Cache:** `$HOME/.claude/scratches/area-primers/<repo>-<areaSlug>.html`, with the build commit in `<meta name="primer-commit">`.
+- **Cache:** `$HOME/.claude/scratches/area-primers/<repo>-<areaSlug>.html`, with the build commit in `<meta name="primer-commit">` (pass it to `to-html` as the `primer-commit` meta value).
 - **Reuse:** reuse when `git rev-list --count <primerCommit>..<head> -- <areaDir>` is below 20. Otherwise rebuild. The user can force a rebuild.
 - **Sources, in order:** area `CLAUDE.md` and rules, `docs/` and architecture pages, READMEs and ADRs, then code. Label anything drawn from code alone "inferred from code, unverified". With no authoritative source, label every section so.
 - **Citations:** every claim cites a source path or `path:line`. Drop unresolvable claims.

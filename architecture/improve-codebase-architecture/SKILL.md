@@ -22,7 +22,7 @@ Propose **deepening opportunities** to turn shallow modules into deep ones.
 ## 2. HTML Report
 - **Output**: Write single-file HTML to `<tmpdir>/architecture-review-<timestamp>.html` (`$TMPDIR`, `/tmp`, or `%TEMP%`).
 - **Open**: Auto-open via `xdg-open <path>`, `open <path>`, or `start <path>`. Print absolute path.
-- **Content**: See `HTML-REPORT.md` for Tailwind/Mermaid scaffolding and diagram patterns.
+- **Content**: See `HTML-REPORT.md` for the body structure, the build step and diagram patterns.
 - **Cards**: Include Files, Problem, Solution, Benefits, Before/After diagram, Recommendation badge.
 - **ADRs**: Call out conflicts only if friction justifies reopening.
 - **Next**: Do NOT propose interfaces. Ask: "Which of these would you like to explore?"

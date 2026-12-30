@@ -1,3 +1,5 @@
+import re
+
 from auditlib import report
 from auditlib.budget import Budget, BudgetUnit
 
@@ -27,6 +29,28 @@ def test_status_levels():
 def test_roadmap_has_priorities_in_order():
     md = report.render([f("low"), f("blocker")], BUDGET, 40, {})
     assert md.index("[P0 - Blocker]") < md.index("[P3 - Low]")
+
+
+def test_html_body_orders_by_severity_and_escapes_text():
+    bad = f("low", file="<img>.js")
+    body = report.render_html([bad, f("blocker", file="top.js")], BUDGET, 40, {"Code Duplication": "<1%"})
+    assert body.index("top.js") < body.index("&lt;img&gt;.js")
+    assert "<img>" not in body
+    assert "&lt;1%" in body
+
+
+def test_html_body_offers_one_filter_per_severity_present():
+    body = report.render_html([f("low"), f("blocker"), f("low")], BUDGET, 0, {})
+    assert re.findall(r'<input type="checkbox" value="(\w+)" checked', body) == ["blocker", "low"]
+    assert "(2)" in body and "<script>" in body
+
+
+def test_html_body_accepts_a_summary_that_is_not_text():
+    assert "None" in report.render_html([{**f(), "summary": None}], BUDGET, 0, {})
+
+
+def test_html_body_without_findings_has_no_filter():
+    assert "<input" not in report.render_html([], BUDGET, 0, {})
 
 
 def test_unmeasured_metrics_are_labelled():

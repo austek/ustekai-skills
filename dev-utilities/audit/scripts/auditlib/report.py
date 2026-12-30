@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+from collections import Counter
+from html import escape
+
 from auditlib.budget import Budget, BudgetUnit
 
+BADGES = {"blocker": "sev-blocker", "high": "sev-major", "medium": "sev-medium", "low": "sev-low"}
 SEVERITY_ORDER = {"blocker": 0, "high": 1, "medium": 2, "low": 3}
 PRIORITY = {
     "blocker": "[P0 - Blocker]",
@@ -62,6 +66,70 @@ def _summary(items: list[dict], budget: Budget, spent: float) -> str:
         f"- **Overall Status**: `{status(items)}`\n"
         f"- **Findings**: {len(items)}\n"
         f"- **Budget used**: {_usage(spent, budget)}"
+    )
+
+
+def _table(head: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:
+    """Cells are HTML: callers escape any finding or metric text."""
+    header = "".join(f"<th>{h}</th>" for h in head)
+    body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in rows)
+    return f"<table><tr>{header}</tr>{body}</table>"
+
+
+def _finding_row(item: dict) -> tuple[str, ...]:
+    severity = item["severity"]
+    return (
+        f'<span class="badge {BADGES[severity]}">{severity}</span>',
+        f"<code>{escape(item['file'])}</code>",
+        escape(item["rule"]),
+        escape(str(item["summary"])),
+        f"{item['confidence']:.2f}",
+        escape(str(item["effort"])),
+    )
+
+
+FILTER_SCRIPT = """<script>
+document.getElementById('severity-filter').addEventListener('change', (event) => {
+  for (const badge of document.querySelectorAll('td .badge')) {
+    if (badge.textContent === event.target.value) badge.closest('tr').hidden = !event.target.checked;
+  }
+});
+</script>"""
+
+
+def _severity_filter(items: list[dict]) -> str:
+    counts = Counter(i["severity"] for i in items)
+    boxes = " ".join(
+        f'<label><input type="checkbox" value="{s}" checked autocomplete="off"> {s} ({counts[s]})</label>'
+        for s in SEVERITY_ORDER
+        if counts[s]
+    )
+    return f'<p id="severity-filter">Show: {boxes}</p>'
+
+
+def _findings_html(items: list[dict]) -> str:
+    if not items:
+        return "<p>None.</p>"
+    head = ("Severity", "File", "Rule", "Summary", "Confidence", "Effort")
+    table = _table(head, [_finding_row(i) for i in _ordered(items)])
+    return "\n".join((_severity_filter(items), table, FILTER_SCRIPT))
+
+
+def render_html(items: list[dict], budget: Budget, spent: float, metrics: dict) -> str:
+    """Return the report as an HTML body fragment, findings ordered and filterable by severity."""
+    measured = [(escape(m), escape(str(metrics.get(m, "not measured")))) for m in METRICS]
+    return "\n".join(
+        [
+            "<h1>Repository Health &amp; Quality Audit Report</h1>",
+            (
+                f'<div class="verdict"><strong>{status(items)}</strong>: {len(items)} findings. '
+                f"Budget used: {escape(_usage(spent, budget))}.</div>"
+            ),
+            "<h2>Metrics</h2>",
+            _table(("Metric", "Current value"), measured),
+            "<h2>Findings</h2>",
+            _findings_html(items),
+        ]
     )
 
 
