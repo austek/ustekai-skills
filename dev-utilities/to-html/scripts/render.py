@@ -12,6 +12,7 @@ from pathlib import Path
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 START, END = "<!-- ustekai-theme:start -->", "<!-- ustekai-theme:end -->"
 BLOCK = re.compile(re.escape(START) + r".*?" + re.escape(END) + r"\n?", re.DOTALL)
+INACTIVE = {"noscript", "template"}
 
 
 def _asset(name: str) -> str:
@@ -25,16 +26,21 @@ def theme_block() -> str:
 class _Anchors(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
+        self.inactive = 0
         self.stylesheet: tuple[int, int] | None = None
         self.head_end: tuple[int, int] | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         rel = (dict(attrs).get("rel") or "").lower().split()
-        if tag == "style" or (tag == "link" and "stylesheet" in rel):
+        if tag in INACTIVE:
+            self.inactive += 1
+        elif not self.inactive and (tag == "style" or (tag == "link" and "stylesheet" in rel)):
             self.stylesheet = self.stylesheet or self.getpos()
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "head":
+        if tag in INACTIVE:
+            self.inactive -= 1
+        elif tag == "head" and not self.inactive:
             self.head_end = self.head_end or self.getpos()
 
 

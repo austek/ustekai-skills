@@ -140,8 +140,9 @@ def check_placeholders(html: str) -> list[str]:
 
 
 def check_theme(html: str) -> list[str]:
-    present = "<!-- ustekai-theme:start -->" in html
-    return [] if present else ["shared theme missing: run to-html/scripts/render.py theme <page.html>"]
+    block = re.search(r"<!-- ustekai-theme:start -->(.*?)<!-- ustekai-theme:end -->", html, re.DOTALL)
+    complete = block and "color-scheme: light dark" in block[1] and "'theme-toggle'" in block[1]
+    return [] if complete else ["shared theme missing: run to-html/scripts/render.py theme <page.html>"]
 
 
 def check_pre_escaped(html: str) -> list[str]:

@@ -5,11 +5,11 @@
   var root = document.documentElement;
   var mode = 'system';
   try { mode = localStorage.getItem(KEY) || mode; } catch (e) {}
-  if (MODES.indexOf(mode) < 0) mode = 'system';
+  if (!MODES.includes(mode)) mode = 'system';
 
   function apply() {
-    if (mode === 'system') root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', mode);
+    if (mode === 'system') delete root.dataset.theme;
+    else root.dataset.theme = mode;
   }
   apply();
 

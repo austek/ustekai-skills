@@ -42,7 +42,8 @@ def test_html_body_orders_by_severity_and_escapes_text():
 def test_html_body_offers_one_filter_per_severity_present():
     body = report.render_html([f("low"), f("blocker"), f("low")], BUDGET, 0, {})
     assert re.findall(r'<input type="checkbox" value="(\w+)" checked', body) == ["blocker", "low"]
-    assert "(2)" in body and "<script>" in body
+    assert "(2)" in body
+    assert "<script>" in body
 
 
 def test_html_body_accepts_a_summary_that_is_not_text():

@@ -54,7 +54,8 @@ def test_meta_without_a_value_fails(tmp_path):
 
 def test_page_loads_nothing_from_the_network(tmp_path):
     html = build(tmp_path, "x")
-    assert "http://" not in html and "https://" not in html
+    assert "http://" not in html
+    assert "https://" not in html
 
 
 def test_theme_goes_before_page_styles_so_the_page_can_override(tmp_path):
@@ -82,6 +83,8 @@ def test_theme_is_idempotent(tmp_path):
         ('<script>const s = "<style>p{}</style>";</script><style>.own{}</style></head>', "<style>.own{}"),
         ('<!-- <style> --><link rel="stylesheet" href="own.css"></head>', '<link rel="stylesheet"'),
         ("<title>t</title></HEAD >", "</HEAD >"),
+        ("<noscript><style>p{}</style></noscript><style>.own{}</style></head>", "<style>.own{}"),
+        ('<template><link rel="stylesheet" href="t.css"></template></head>', "</head>"),
     ],
 )
 def test_theme_goes_before_the_first_real_stylesheet_or_head_end(tmp_path, head, page_style):
