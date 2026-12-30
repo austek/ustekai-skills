@@ -86,6 +86,12 @@ def test_blocks_the_page_script_cannot_drive_fail(tmp_path, old, new, problem):
     assert problem in r.stdout
 
 
+def test_a_placeholder_in_a_span_attribute_fails(tmp_path):
+    html = TEMPLATE.read_text().replace("</body>", '<span title="{{TOOLTIP}}">a</span></body>')
+    r = validate(page(tmp_path, html))
+    assert "{{TOOLTIP}}" in r.stdout
+
+
 def test_wrong_argument_count_prints_usage():
     assert validate().returncode == 2
 

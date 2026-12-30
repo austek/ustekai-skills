@@ -69,6 +69,7 @@ def test_the_last_line_is_coloured_without_a_final_newline(tmp_path):
 
 
 def test_a_block_without_a_language_is_left_alone(tmp_path):
+    pytest.importorskip("pygments")
     source = "<pre><code>expected: 1</code></pre>"
     r, html = highlight(tmp_path, source)
     assert r.returncode == 0
